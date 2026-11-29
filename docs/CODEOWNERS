@@ -1,0 +1,735 @@
+# MultiworldGG World Code Owners Document
+#
+# This file is used to notate the creators / maintainers of any world folder bundled with MWGG as well as
+# certain documentation.
+#
+# All usernames must be GitHub usernames (and are case sensitive).
+
+# 2048
+/worlds/2048/ @Ishigh1
+
+# Archipelaballs
+/worlds/archipelaballs/ @StellatedCUBE
+
+# Adventure
+/worlds/adventure/ @JusticePS
+
+# Against the Storm
+/worlds/against_the_storm/ @Ryguy-9999
+
+# A Hat in Time
+/worlds/ahit/ @CookieCat45
+
+# A Link Between Worlds
+/worlds/albw/ @randomsalience
+
+# A Link to the Past
+/worlds/alttp/ @Berserker66
+/worlds/alttpr/ @aurabot24
+
+# AM2R
+/worlds/am2r/ @Ehseezed
+
+# Animal Well
+/worlds/animal_well @ScipioWright
+
+# An Untitled Story
+/worlds/aus/ @ThatOneGuy27
+
+# Ape Escape
+/worlds/apeescape/ @Thedragon005
+
+# APQuest
+# NewSoupVi is acting maintainer, but world belongs to core with the exception of the music
+/worlds/apquest/ @NewSoupVi
+
+
+# Archipela-Go!
+/worlds/apgo/ @agilbert1412 @aki665
+
+# Aquaria
+/worlds/aquaria/ @tioui
+
+# ArchipIDLE
+/worlds/archipidle/ @LegendaryLinux
+
+# Balatro
+/worlds/balatro/ @BurndiL
+
+# Banjo Tooie
+/worlds/banjo_tooie/ @jjjj12212
+
+# BK Simulator
+/worlds/bksim/ @EmilyV99
+
+# Blasphemous
+/worlds/blasphemous/ @TRPG0
+
+# Bomb Rush Cyberfunk
+/worlds/bomb_rush_cyberfunk/ @TRPG0
+
+# Brotato
+/worlds/brotato/ @SpenserHaddad
+
+# Build a Jetpack
+/worlds/build_a_jetpack/ @NyanMC
+
+# Bumper Stickers
+/worlds/bumpstik/ @FelicitusNeko
+
+# Candy Box 2
+/worlds/candybox2/ @vicr123
+
+# Castlevania 64
+/worlds/cv64/ @LiquidCat64
+
+# Castlevania: Circle of the Moon
+/worlds/cvcotm/ @LiquidCat64
+
+# Castlevania: Dawn of Sorrow
+/worlds/cv_dos/ @PinkSwitch
+
+# Castlevania: Symphony of the Night
+/worlds/sotn/ @fdelduque
+
+# Cat Quest
+/worlds/cat_quest/ @Nikkilites
+
+# Celeste
+/worlds/celeste/ @doshyw
+
+# Chained Echoes
+/worlds/chainedechoes/ @SergioAlonso
+
+# Chatipelago
+/worlds/chatipelago/ @lallaria
+
+# ChecksFinder
+/worlds/checksfinder/ @SunCatMC
+
+# Chrono Trigger
+/worlds/ctjot/ @Anguirel86
+
+# Choo-Choo Charles
+/worlds/cccharles/ @Yaranorgoth
+
+# Civilization VI
+/worlds/civ6/ @hesto2
+
+# Clique
+/worlds/clique/ @ThePhar
+
+# CrossCode
+/worlds/crosscode/ @CodeTriangle
+
+# Crystal Project
+/worlds/crystal_project/ @Emerassi
+
+# Cuphead
+/worlds/cuphead/ @JKLeckr
+
+# Dark Souls Remastered
+/worlds/dsr/ @ArsonAssassin
+
+# Dark Souls II
+/worlds/dark_souls_2/ @WildBunnie
+
+# Dark Souls III
+/worlds/dark_souls_3/ @Marechal-L @nex3
+
+# DELTARUNE
+/worlds/deltarune/ @theemeraldsword85
+
+# Diddy Kong Racing
+/worlds/diddy_kong_racing/ @zakwiz
+
+# DLCQuest
+/worlds/dlcquest/ @axe-y @agilbert1412
+
+# Donkey Kong Country
+/worlds/dkc/ @TheLX5
+
+# Donkey Kong Country 2
+/worlds/dkc2/ @TheLX5
+
+# Donkey Kong Country 3 (Toluca)
+/worlds/dktoluca/ @TheLX5
+
+# Donkey Kong 64
+/worlds/dk64/ @2dos @killklli @theballaam96
+
+# Don't Starve Together
+/worlds/dontstarvetogether/ @DragonWolfLeo
+
+# DOOM 1993
+/worlds/doom_1993_beta/ @Daivuk @KScl
+
+# DOOM II
+/worlds/doom_ii_beta/ @Daivuk @KScl
+
+# Doronko Wanko
+/worlds/doronko_wanko/ @Vendily
+
+# Dredge
+/worlds/dredge/ @alextric234
+
+# Duke Nukem 3D
+/worlds/duke3d/ @randomcodegen
+
+# Earthbound
+/worlds/earthbound/ @PinkSwitch
+
+# Ender Lilies
+/worlds/enderlilies/ @Trexounay
+
+# Factorio
+/worlds/factorio/ @Berserker66
+/worlds/factorio_saws/ @silasary
+
+# Faxanadu
+/worlds/faxanadu/ @Daivuk
+
+# Final Fantasy 4: Free Enterprise
+/worlds/ff4fe/ @Rosalie-A
+
+# Final Fantasy 5: Career Day
+/worlds/ff5cd/ @junglechief87
+
+# Final Fantasy (1)
+/worlds/ff1/ @Rosalie-A
+
+# Final Fantasy Mystic Quest
+/worlds/ffmq/ @Alchav @wildham0
+
+# Final Fantasy Tactics Advance
+/worlds/ffta/ @spicynun
+
+# Flipwitch
+/worlds/flipwitch/ @Witchybun
+
+# Frogmonster
+/worlds/frogmonster @Rooby-Roo
+
+# Funi Raccoon Game
+/worlds/funi_raccoon/ @robotzurg
+
+# Gauntlet Legends
+/worlds/gl/ @jamesbrq
+
+# Getting Over It
+/worlds/getting_over_it/ @BlastSlimey
+
+# Glass Animals Discography
+/worlds/glassanimals/ @benny-dreamly
+
+# Golden Sun: The Lost Age
+/worlds/gstla/ @cjmang
+
+# The Grinch
+/worlds/grinch/ @MarioSpore
+
+# Hades
+/worlds/hades/ @Naixgames
+
+# Hades II (Rogue)
+/worlds/hades2rouge/ @BrittisH39
+
+# Hatsune Miku Project Diva Mega Mix+
+/worlds/megamix/ @Cynichill
+
+# Here comes Niko!
+/worlds/hcniko/ @niieli
+
+# Heretic
+/worlds/heretic_beta/ @Daivuk @KScl
+
+# HITMAN World of Assassination
+/worlds/hitman_woa/ @BenDipp
+
+# Hollow Knight
+/worlds/hk/ @BadMagic100 @qwint
+
+# Hollow Knight: Silksong
+/worlds/silksong/ @Batatvideogames
+
+# HuniePop
+/worlds/huniepop/ @DotsofdarknessArchipelago
+
+# HuniePop 2
+/worlds/huniepop2/ @DotsofdarknessArchipelago
+
+# Hylics 2
+/worlds/hylics2/ @TRPG0
+
+# Inscryption
+/worlds/inscryption/ @DrBibop @Glowbuzz
+
+# Into the Breach
+/worlds/into_the_breach/ @Ishigh1
+
+# Isles of Trials
+/worlds/isles_of_trials/ @NyanMC
+
+# Jak & Dexter: The Precursor Legacy
+/worlds/jakanddexter/ @massimilianodelliubaldini
+
+# Jigsaw
+/worlds/jigsaw/ @spinerak
+
+# Kindergarten 2
+/worlds/kindergarten_2 @agilbert1412
+
+# Kirby 64
+/worlds/k64/ @Silvris
+
+# Kirby's Dream Land 3
+/worlds/kdl3/ @Silvris
+
+# Kingdom Hearts
+/worlds/kh1/ @gaithern
+
+# Kingdom Hearts 2
+/worlds/kh2/ @JaredWeakStrike
+
+# Landstalker: The Treasures of King Nole
+/worlds/landstalker/ @Dinopony
+
+# Lego Star Wars: The Complete Saga
+/worlds/lego_star_wars_tcs/ @Mysteryem
+
+# Lethal Company
+/worlds/lethal_company/ @T0r1nn
+
+# Lingo
+/worlds/lingo/ @hatkirby
+
+# Links Awakening DX
+/worlds/ladx_beta/ @threeandthreee
+
+# Lufia II Ancient Cave
+/worlds/lufia2ac/ @el-u
+/worlds/lufia2ac/docs/ @wordfcuk @el-u
+
+# Luigi's Mansion
+/worlds/luigismansion/ @BootsinSoots
+
+# Lunacid
+/worlds/lunacid/ @Witchybun
+
+# Madou Monogatari Hanamaru Daiyouchienji
+/worlds/madou/ @Witchybun
+
+# Majora's Mask (Recompiled)
+/worlds/mm_recomp/ @LittleCube-hax
+
+# Mario Kart: Double Dash
+/worlds/mario_kart_double_dash/ @aXu-AP
+
+# Mario Kart 64
+/worlds/mk64/ @Edsploration
+
+# Mario & Luigi: Superstar Saga
+/worlds/mlss/ @jamesbrq
+
+# Mega Man 2
+/worlds/mm2/ @Silvris
+
+# Mega Man 3
+/worlds/mm3/ @Silvris
+
+# MegaMan Battle Network 3
+/worlds/mmbn3/ @digiholic
+
+# Mega Man X3
+/worlds/mmx3/ @TheLX5
+
+# Mega Man Zero 3
+/worlds/mmzero3/ @brodieberger
+
+# Meritous
+/worlds/meritous/ @FelicitusNeko
+
+# Metroid Fusion
+/worlds/metroidfusion/ @Rosalie-A
+
+# Metroid Prime
+/worlds/metroidprime/ @Electro1512
+
+# Metroid Zero Mission
+/worlds/mzm/ @NoiseCrush
+
+# Momodora Moonlit Farewell
+/worlds/momodoramoonlitfarewell/ @alditoOt 
+
+# The Messenger
+/worlds/messenger/ @alwaysintreble
+
+# Minecraft
+/worlds/minecraft/ @KonoTyran @espeon65536 (currently unmaintained)
+
+# Monster Sanctuary
+/worlds/monster_sanctuary/ @Gtaray
+
+# Muse Dash
+/worlds/musedash/ @DeamonHunter
+
+# Nine Sols
+/worlds/nine_sols/ @Ixrec
+
+# Noita
+/worlds/noita/ @ScipioWright @heinermann
+
+# Ocarina of Time
+/worlds/oot/ @trezc0_
+
+# Old School Runescape
+/worlds/osrs/ @digiholic
+
+# OpenRCT 2
+/worlds/openrct2/ @Crazycolbster
+
+# Oracle of Ages
+/worlds/tloz_ooa/ @SenPierre
+
+# Oracle of Seasons
+/worlds/tloz_oos/ @Ishigh1
+
+# Ori and the Blind Forest
+/worlds/oribf/ @c-ostic
+
+# Ori and the Will of the Wisps
+/worlds/ori_wotw/ @Satisha10
+
+# osu!
+/worlds/osu/ @lilymnky-F
+
+# Outer Wilds
+/worlds/outer_wilds/ @Ixrec
+
+# Overcooked! 2
+/worlds/overcooked2/ @toasterparty
+
+# Paint (JSPaint)
+/worlds/paint/ @MarioManTAW
+
+# Paper Mario
+/worlds/papermario/ @JKBSunshine
+
+# Paper Mario: TTYD
+/worlds/ttyd/ @jamesbrq
+
+# Path of Exile
+/worlds/poe/ @stubobis1
+
+# PEAK
+/worlds/peak/ @Mickemoose
+
+# Peaks of Yore
+/worlds/peaks_of_yore/ @c0der23
+
+# Peggle Deluxe
+/worlds/peggle_deluxe/ @SerpentAI
+
+# Peggle Nights
+/worlds/peggle_nights/ @SerpentAI
+
+# Phantom Hourglass
+/worlds/tloz_ph/ @carrotinator
+
+# Phoenotopia
+/worlds/phoa/ @Amphyros
+
+# Pikuniku
+/worlds/pikuniku/ @@robotzurg
+
+# Pinball FX3
+/worlds/pinball_fx3/ @SerpentAI
+
+# Placid Plastic Duck Simulator
+/worlds/placidplasticducksim/ @SWCreeperKing
+
+# Pokemon Crystal
+/worlds/pokemon_crystal/ @gerbiljames
+
+# Pokemon Emerald
+/worlds/pokemon_emerald/ @Zunawe
+
+# Pokemon Firered and Leafgreen
+/worlds/pokemon_frlg/ @vyneras
+
+# Pokemon Mystery Dungeon: Explorers of Sky
+/worlds/pmd_eos/ @CrypticMonkey33
+
+# Pokemon Red and Blue
+/worlds/pokemon_rb/ @Alchav
+
+# Pokemon Snap
+/worlds/pokemon_snap/ @nielrenned
+
+# Portal 2
+/worlds/portal2/ @GlassToadstool
+
+# Powerwash Simulator
+/worlds/powerwashsimulator/ @SWCreeperKing
+
+# Pseudoregalia 
+/worlds/pseudoregalia/ @qwint
+
+# Quake 1
+/worlds/quake/ @randomcodegen
+
+# Rabi Ribi
+/worlds/rabi_ribi/ @tdkollins
+
+# Raft
+/worlds/raft/ @SunnyBat
+
+# Ratchet & Clank: The Odd Couple
+/worlds/rac_odd_couple/ @Panguu
+
+# Ratchet & Clank: Size Matters
+/worlds/rac_size_matters/ @Panguu
+
+# Ratchet & Clank 2
+/worlds/rac2/ @evilwb
+
+# Ratchet & Clank 3: Up Your Arsenal
+/worlds/rac3/ @Taoshix
+
+# Refunct
+/worlds/refunct/ @spinerak
+
+# Resident Evil 2 Remake
+/worlds/residentevil2remake/ @FuzzyGamesOn
+
+# Resident Evil 3 Remake
+/worlds/residentevil3remake/ @therealsolidussnake
+
+# Rimworld
+/worlds/rimworld/ @PhantomOfAres
+
+# Rift of the Necrodancer
+/worlds/rotn/ @studkid
+
+# Rogue Legacy
+/worlds/rogue_legacy/ @ThePhar
+
+# Risk of Rain
+/worlds/ror1/ @studkid
+
+# Risk of Rain 2
+/worlds/ror2/ @kindasneaki
+
+# Satisfactory
+/worlds/satisfactory/ @Jarno458 @budak7273
+
+# Saving Princess
+/worlds/saving_princess/ @LeonarthCG
+
+# Schedule 1
+/worlds/schedule_i/ @MacH8s
+
+# Shapez
+/worlds/shapez/ @BlastSlimey
+
+# Shivers
+/worlds/shivers/ @GodlFire @korydondzila
+
+# A Short Hike
+/worlds/shorthike/ @chandler05 @BrandenEK
+
+# Simpsons: Hit and Run
+/worlds/simpsonshitnrun @nmize1
+
+# Sims 4
+/worlds/sims4/ @benny-dreamly
+
+# Skul: The Hero Slayer
+/worlds/skul/ @robotzurg
+
+# Skyward Sword
+/worlds/ss/ @Battlecats59
+
+# Slime Rancher
+/worlds/slime_rancher/ @SWCreeperKing
+
+# Sly Cooper and the Thievius Raccoonus
+/worlds/sly1/ @Philoffalot
+
+# Sonic Adventure DX
+/worlds/sadx/ @ClassicSpeed
+
+# Sonic Heroes
+/worlds/sonic_heroes/ @xMcacutt
+
+# Sonic Robo Blast 2
+/worlds/srb2/ @GraymonDgt
+
+# Spirit Tracks
+/worlds/tloz_st/ @carrotinator @DayKat
+
+# Spongebob Squarepants: Battle for Bikini Bottom
+/worlds/bfbb/ @Cyb3RGER
+
+# Spyro 3
+/worlds/spyro3/ @ArsonAssassin
+
+# Starcraft 2
+# Note: @Ziktofel acts as a mentor
+/worlds/sc2/ @MatthewMarinets @Snarkie @SirChuckOfTheChuckles
+
+# Star Fox 64
+/worlds/star_fox_64/ @Auztin
+
+# Star Wars Episode 1 Racer
+/worlds/swr/ @wcolding
+
+# Super Metroid
+/worlds/sm/ @lordlou
+/worlds/sm_map_rando/ @lordlou
+
+# Super Mario 64
+/worlds/sm64ex/ @N00byKing
+
+# Super Mario Land 2: 6 Golden Coins
+/worlds/marioland2/ @Alchav
+
+# Super Mario Odyssey
+/worlds/smo/ @Kgamer77
+
+# Super Mario Sunshine
+/worlds/sms/ @Joshark
+
+# Spicy Mycena Waffles (SMW Fork)
+/worlds/waffles/ @TheLX5
+
+# Super Smash Bros. Melee
+/worlds/melee/ @PinkSwitch
+
+# SMZ3
+/worlds/smz3/ @lordlou
+
+# Secret of Evermore
+/worlds/soe/ @black-sliver
+
+# Slay the Spire
+/worlds/spire/ @cjmang
+
+# Stardew Valley
+/worlds/stardew_valley/ @agilbert1412
+
+# Subnautica
+/worlds/subnautica/ @Berserker66
+
+# Taylor Swift Discography
+/worlds/glassanimals/ @benny-dreamly
+
+# Terraria
+/worlds/terraria/ @desperandos101
+
+# Tetris Attack
+/worlds/tetrisattack/ @AgStarRay
+
+# Timespinner
+/worlds/timespinner/ @Jarno458
+
+# The Binding of Isaac Repentance
+/worlds/tboir/ @Cyb3RGER
+
+# The Legend of Zelda (1)
+/worlds/tloz/ @Rosalie-A
+
+# The Minish Cap
+/worlds/tmc/ @eternalcode0
+
+# ToonTown
+/worlds/toontown/ @PIEisFANTASTIC
+
+# Trackmania
+/worlds/trackmania/ @SerialBoxes
+
+# TUNIC
+/worlds/tunic/ @silent-destroyer @ScipioWright
+
+# Twilight Princess
+/worlds/tp/ @WritingHusky
+
+# Undertale
+/worlds/undertale_beta/ @jonloveslegos
+
+# Uncanny Cat Golf
+/worlds/ucg/ @Jeffdev
+
+# Vampire Survivors
+/worlds/vampire_survivors @SWCreeperKing
+
+# VVVVVV
+/worlds/v6/ @N00byKing
+
+# Wargroove
+/worlds/wargroove/ @FlySniper
+
+# Wargroove 2
+/worlds/wargroove2/ @FlySniper
+
+# The Wind Waker
+/worlds/tww/ @tanjo3
+
+# The Witness
+/worlds/witness/ @NewSoupVi @blastron
+
+# UFO 50
+/worlds/ufo50/ @ScipioWright @LeonarthCG
+
+# ULTRAKILL
+/worlds/ultrakill/ @TPRG0
+
+# Yacht Dice
+/worlds/yachtdice/ @spinerak
+
+# Yoshi's Island
+/worlds/yoshisisland/ @PinkSwitch
+
+# Yu-Gi-Oh! Dungeon Dice Monsters
+/worlds/yugiohddm/ @JustinMarshall98
+
+# Yu-Gi-Oh! Forbidden Memories
+/worlds/fm/ @sg4e
+
+# Yu-Gi-Oh! Ultimate Masters: World Championship Tournament 2006
+/worlds/yugioh06/ @Rensen3
+
+# Wario Land
+/worlds/wl/ @randomcodegen
+
+# Wario Land 4
+/worlds/wl4/ @lilDavid
+
+# WarioWare, Inc. - Mega Microgame$!
+/worlds/wario_ware_inc/ @TheLX5
+
+# Wordipelago
+/worlds/wordipelago/ @ProfDeCube
+
+# Xenoblade Chronicles X
+/worlds/xenobladex/ @MaragonMH
+
+# Yellow Taxi Goes Vroom
+/worlds/yellowtaxi/ @soopercool101
+
+# Zelda II
+/worlds/zelda2/ @PinkSwitch
+
+# Zillion
+/worlds/zillion/ @beauxq
+
+# Zork Grand Inquisitor
+/worlds/zork_grand_inquisitor/ @nbrochu
+
+###################
+## Documentation ##
+###################
+
+# Apworld Dev Faq
+/docs/apworld_dev_faq.md @qwint @ScipioWright
+

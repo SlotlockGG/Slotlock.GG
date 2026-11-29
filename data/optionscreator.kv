@@ -1,0 +1,242 @@
+<VisualRange>:
+    id: this
+    spacing: "12dp"
+    orientation: "horizontal"
+    size_hint_y: None
+    height: "48dp"
+    slider: slider
+    tag: tag
+    MDLabel:
+        id: tag
+        text: str(this.option.default) if not isinstance(this.option.default, str) else str(this.option.range_start)
+        size_hint_x: None
+        width: "52dp"
+        halign: "center"
+    MDSlider:
+        id: slider
+        min: this.option.range_start
+        max: this.option.range_end
+        value: min(max(this.option.default, this.option.range_start), this.option.range_end) if not isinstance(this.option.default, str) else this.option.range_start
+        step: 1
+        step_point_size: 0
+        MDSliderHandle:
+
+        MDSliderValueLabel:
+
+<VisualChoice>:
+    id: this
+    text: text
+    size_hint_y: None
+    height: "44dp"
+    theme_height: "Custom"
+    radius: "10dp"
+    MDButtonText:
+        id: text
+        text: this.option.get_option_name(this.option.default if not isinstance(this.option.default, str) else list(this.option.options.values())[0])
+        theme_text_color: "Primary"
+
+<VisualNamedRange>:
+    id: this
+    orientation: "horizontal"
+    spacing: "12dp"
+    size_hint_y: None
+    height: "48dp"
+    choice: choice
+
+    MDButton:
+        id: choice
+        text: text
+        size_hint_x: None
+        width: "132dp"
+        size_hint_y: None
+        height: "44dp"
+        theme_width: "Custom"
+        theme_height: "Custom"
+        radius: "10dp"
+        MDButtonText:
+            id: text
+            text: this.option.default.title() if this.option.default in this.option.special_range_names else "Custom"
+
+<VisualFreeText>:
+    multiline: False
+    font_size: "15sp"
+    text: self.option.default if isinstance(self.option.default, str) else ""
+    theme_height: "Custom"
+    height: "44dp"
+
+
+<VisualTextChoice>:
+    id: this
+    orientation: "horizontal"
+    spacing: "10dp"
+    size_hint_y: None
+    height: "48dp"
+
+<VisualToggle>:
+    id: this
+    button: button
+    size_hint: None, None
+    size: "48dp", "48dp"
+    MDIconButton:
+        id: button
+        icon: "checkbox-outline" if this.option.default else "checkbox-blank-outline"
+
+<VisualListSetEntry@MDTextField>:
+    height: "48dp"
+
+<CounterItemValue>:
+    height: "42dp"
+
+<VisualListSetCounter>:
+    id: this
+    scrollbox: scrollbox
+    add: add
+    save: save
+    input: input
+    focus_behavior: False
+    radius: "20dp"
+
+    MDDialogHeadlineText:
+        text: getattr(this.option, "display_name", this.name)
+        halign: "left"
+
+    MDDialogSupportingText:
+        text: "Add, remove, or update entries"
+        halign: "left"
+
+    MDDialogContentContainer:
+        orientation: "vertical"
+        spacing: "14dp"
+
+        MDBoxLayout:
+            orientation: "horizontal"
+            size_hint_y: None
+            height: "52dp"
+            spacing: "10dp"
+            VisualListSetEntry:
+                id: input
+
+            MDIconButton:
+                id: add
+                icon: "plus"
+                style: "filled"
+                theme_height: "Custom"
+                size_hint: None, None
+                size: "48dp", "48dp"
+                on_press: root.validate_add(input)
+
+        MDCard:
+            style: "outlined"
+            radius: "12dp"
+            size_hint_y: None
+            height: min(dp(440), max(dp(220), app.root.height - dp(390)))
+
+            ScrollBox:
+                id: scrollbox
+                adapt_minimum: False
+
+    MDDialogButtonContainer:
+        Widget:
+        MDButton:
+            id: save
+            style: "filled"
+            size_hint_y: None
+            height: "44dp"
+            theme_height: "Custom"
+            radius: "10dp"
+            MDButtonText:
+                text: "Save Changes"
+
+ContainerLayout:
+    md_bg_color: app.theme_cls.backgroundColor
+
+    MainLayout:
+        id: main
+        cols: 2
+        padding: "16dp"
+        spacing: "16dp"
+
+        MDCard:
+            size_hint_x: None
+            width: "270dp"
+            orientation: "vertical"
+            padding: "14dp"
+            spacing: "12dp"
+            radius: "16dp"
+            style: "elevated"
+
+            MDLabel:
+                text: "Games"
+                adaptive_height: True
+                font_style: "Title"
+                role: "large"
+
+            ResizableTextField:
+                id: world_search
+                multiline: False
+                size_hint_y: None
+                height: "48dp"
+                MDTextFieldHintText:
+                    text: "Search games"
+
+            ScrollBox:
+                id: scrollbox
+
+        MainLayout:
+            id: player_layout
+            rows: 2
+            spacing: "14dp"
+
+            MDCard:
+                id: player_options
+                orientation: "horizontal"
+                height: "116dp"
+                size_hint_y: None
+                padding: "18dp"
+                spacing: "18dp"
+                radius: "16dp"
+                style: "elevated"
+
+                MDTextField:
+                    id: player_name
+                    multiline: False
+                    size_hint_y: None
+                    height: "56dp"
+                    pos_hint: {"center_y": 0.5}
+
+                    MDTextFieldHintText:
+                        text: "Player Name"
+
+                    MDTextFieldMaxLengthText:
+                        max_text_length: 16
+
+                MDBoxLayout:
+                    orientation: "vertical"
+                    spacing: "8dp"
+
+                    MDLabel:
+                        id: game
+                        text: "Game: None"
+                        adaptive_height: True
+                        halign: "center"
+                        font_style: "Title"
+                        role: "medium"
+
+                    MDButton:
+                        pos_hint: {"center_x": 0.5, "center_y": 0.5}
+                        on_press: app.export_options(self)
+                        theme_width: "Custom"
+                        theme_height: "Custom"
+                        size_hint: None, None
+                        size: "210dp", "44dp"
+                        radius: "10dp"
+                        style: "filled"
+
+                        MDButtonIcon:
+                            icon: "download-outline"
+                        MDButtonText:
+                            text: "Export Options"
+
+            MainLayout:
+                cols: 1
+                id: options

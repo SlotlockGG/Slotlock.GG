@@ -1,0 +1,25 @@
+{
+    "$schema": "https://github.com/ManualForArchipelago/Manual/raw/main/schemas/Manual.categories.schema.json",
+    "Example Logic only category": {
+        "hidden": true
+    },
+    "Example Yaml-option category": {
+        "yaml_option": ["DLC_enabled"]
+    },
+    "For_Tests_And_Examples": {
+         "hidden": true,
+         "yaml_option": ["Tests_content"]
+    },
+    "place_item_category_test": {
+         "hidden": true
+    },
+    "dont_place_item_category_test": {
+         "hidden": true
+    },
+    "Left Side":{
+        "sort-key": "Side2"
+    },
+    "Right Side":{
+        "sort-key": "Side1"
+    }
+}

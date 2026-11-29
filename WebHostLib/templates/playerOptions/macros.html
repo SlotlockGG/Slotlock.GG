@@ -1,0 +1,630 @@
+{% macro Toggle(option_name, option) %}
+    {{ OptionTitle(option_name, option) }}
+    <div class="select-container">
+        <select id="{{ option_name }}" name="{{ option_name }}" {{ "disabled" if option.default == "random" }}>
+            {% if option.default == 1 %}
+                <option value="false">No</option>
+                <option value="true" selected>Yes</option>
+            {% else %}
+                <option value="false" selected>No</option>
+                <option value="true">Yes</option>
+            {% endif %}
+        </select>
+        {{ RandomizeButton(option_name, option) }}
+    </div>
+{% endmacro %}
+
+{% macro Choice(option_name, option) %}
+    {{ OptionTitle(option_name, option) }}
+    <div class="select-container">
+        <select id="{{ option_name }}" name="{{ option_name }}" {{ "disabled" if option.default == "random" }}>
+            {% for id, name in option.name_lookup.items() %}
+                {% if name != "random" %}
+                    {% if option.default == id %}
+                        <option value="{{ name }}" selected>{{ option.get_option_name(id) }}</option>
+                    {% else %}
+                        <option value="{{ name }}">{{ option.get_option_name(id) }}</option>
+                    {% endif %}
+                {% endif %}
+            {% endfor %}
+        </select>
+        {{ RandomizeButton(option_name, option) }}
+    </div>
+{% endmacro %}
+
+{% macro Range(option_name, option) %}
+    {{ OptionTitle(option_name, option) }}
+    <div class="range-container">
+        <input
+                type="range"
+                id="{{ option_name }}"
+                name="{{ option_name }}"
+                min="{{ option.range_start }}"
+                max="{{ option.range_end }}"
+                value="{{ option.default | default(option.range_start) if option.default != "random" else option.range_start }}"
+                {{ "disabled" if option.default == "random" }}
+        />
+        <input
+                type="number"
+                id="{{ option_name }}-value"
+                class="range-value js-required"
+                min="{{ option.range_start }}"
+                max="{{ option.range_end }}"
+                value="{{ option.default | default(option.range_start) if option.default != "random" else option.range_start }}"
+                style="width: {{ ([option.range_end | string | length, option.range_start | string | length] | max) + 2 }}ch"
+                {{ "disabled" if option.default == "random" }}
+        />
+        {{ RandomizeButton(option_name, option) }}
+    </div>
+{% endmacro %}
+
+{% macro NamedRange(option_name, option) %}
+    {{ OptionTitle(option_name, option) }}
+    <div class="named-range-container">
+        <select id="{{ option_name }}-select" name="{{ option_name }}" data-option-name="{{ option_name }}" {{ "disabled" if option.default == "random" }}>
+            {% if option.default not in option.special_range_names.values() %}
+                <option value="{{ option.default }}" selected>Default ({{ option.default }})</option>
+            {% endif %}
+            {% for key, val in option.special_range_names.items() %}
+                {% if option.default == val %}
+                    <option value="{{ val }}" selected>{{ key|replace("_", " ")|title }} ({{ val }})</option>
+                {% else %}
+                    <option value="{{ val }}">{{ key|replace("_", " ")|title }} ({{ val }})</option>
+                {% endif %}
+            {% endfor %}
+            <option value="custom" hidden>Custom</option>
+        </select>
+        <div class="named-range-wrapper js-required">
+            <input
+                    type="range"
+                    id="{{ option_name }}"
+                    name="{{ option_name }}-range"
+                    min="{{ option.range_start }}"
+                    max="{{ option.range_end }}"
+                    value="{{ option.default | default(option.range_start) if option.default != "random" else option.range_start }}"
+                    {{ "disabled" if option.default == "random" }}
+            />
+            <span id="{{ option_name }}-value" class="range-value">
+                {{ option.default | default(option.range_start) if option.default != "random" else option.range_start }}
+            </span>
+            {{ RandomizeButton(option_name, option) }}
+        </div>
+    </div>
+{% endmacro %}
+
+{% macro FreeText(option_name, option) %}
+    {{ OptionTitle(option_name, option) }}
+    <div class="free-text-container">
+        <input type="text" id="{{ option_name }}" name="{{ option_name }}" value="{{ option.default }}" />
+    </div>
+{% endmacro %}
+
+{% macro TextChoice(option_name, option) %}
+    {{ OptionTitle(option_name, option) }}
+    <div class="text-choice-container">
+        <div class="text-choice-wrapper">
+            <select id="{{ option_name }}" name="{{ option_name }}" {{ "disabled" if option.default == "random" }}>
+            {% if option.default not in option.options.values()  %}
+                <option value="{{ option.default }}" selected>Default ({{ option.default }})</option>
+            {% endif %}
+            {% for id, name in option.name_lookup.items()|sort %}
+                {% if name != "random" %}
+                    {% if option.default == id %}
+                        <option value="{{ name }}" selected>{{ option.get_option_name(id) }}</option>
+                    {% else %}
+                        <option value="{{ name }}">{{ option.get_option_name(id) }}</option>
+                    {% endif %}
+                {% endif %}
+            {% endfor %}
+                <option value="custom" hidden>Custom</option>
+        </select>
+        {{ RandomizeButton(option_name, option) }}
+        </div>
+        <input type="text" id="{{ option_name }}-custom" name="{{ option_name }}-custom" data-option-name="{{ option_name }}" placeholder="Custom value..." />
+    </div>
+{% endmacro %}
+
+{% macro OptionCounter(option_name, option) %}
+    {% set relevant_keys = option.valid_keys %}
+    {% if not relevant_keys %}
+        {% if option.verify_item_name %}
+            {% set relevant_keys = world.item_names %}
+        {% elif option.verify_location_name %}
+            {% set relevant_keys = world.location_names %}
+        {% endif %}
+    {% endif %}
+
+    {{ OptionTitle(option_name, option) }}
+    <div class="option-container" name="OptionCounter">
+        {% for item_name in (relevant_keys if relevant_keys is ordered else relevant_keys|sort) %}
+            <div class="option-entry">
+                <label for="{{ option_name }}-{{ item_name }}-qty">{{ item_name }}</label>
+                <input type="number" id="{{ option_name }}-{{ item_name }}-qty" name="{{ option_name }}||{{ item_name }}||qty" value="{{ option.default[item_name]|default("0") }}" data-option-name="{{ option_name }}" data-item-name="{{ item_name }}" />
+            </div>
+        {% endfor %}
+    </div>
+{% endmacro %}
+
+{% macro OptionList(option_name, option) %}
+    {{ OptionTitle(option_name, option) }}
+    <input type="hidden" id="{{ option_name }}-{{ key }}-hidden" name="{{ option_name }}" value="_ensure-empty-list"/>
+    <div class="option-container" name="OptionList">
+        {% for key in (option.valid_keys if option.valid_keys is ordered else option.valid_keys|sort) %}
+            <div class="option-entry">
+                <input type="checkbox" id="{{ option_name }}-{{ key }}" name="{{ option_name }}" value="{{ key }}" {{ "checked" if key in option.default }} />
+                <label for="{{ option_name }}-{{ key }}">{{ key }}</label>
+            </div>
+        {% endfor %}
+    </div>
+{% endmacro %}
+
+{% macro FreeOptionList(option_name, option, value_schema) %}
+    {{ OptionTitle(option_name, option) }}
+    <div
+            class="option-container free-form-option free-option-list"
+            data-option-name="{{ option_name }}"
+            data-value-type="{{ value_schema['type'] }}"
+            data-defaults='{{ option.default|list|tojson }}'
+    >
+        <input type="hidden" name="{{ option_name }}||free-list-marker" value="1" />
+        <div class="free-form-rows">
+            {% for value in option.default %}
+                <div class="option-entry free-form-row">
+                    {% if value_schema['type'] == 'boolean' %}
+                    <select
+                            class="free-form-list-value"
+                            id="{{ option_name }}-free-list-{{ loop.index0 }}"
+                            name="{{ option_name }}||free-list"
+                            aria-label="{{ option_name }} value"
+                    >
+                        <option value="true" {{ 'selected' if value is sameas true }}>True</option>
+                        <option value="false" {{ 'selected' if value is sameas false }}>False</option>
+                    </select>
+                    {% else %}
+                    <input
+                            type="{{ 'number' if value_schema['type'] in ['integer', 'number'] else 'text' }}"
+                            class="free-form-list-value"
+                            id="{{ option_name }}-free-list-{{ loop.index0 }}"
+                            name="{{ option_name }}||free-list"
+                            value="{{ value }}"
+                            {% if value_schema['type'] == 'number' %}step="any"{% endif %}
+                            aria-label="{{ option_name }} value"
+                    />
+                    {% endif %}
+                    <button type="button" class="free-form-move-up js-required" aria-label="Move value up" title="Move up">&#8593;</button>
+                    <button type="button" class="free-form-move-down js-required" aria-label="Move value down" title="Move down">&#8595;</button>
+                    <button type="button" class="free-form-remove js-required" aria-label="Remove value" title="Remove">&times;</button>
+                </div>
+            {% endfor %}
+        </div>
+        <div class="free-form-add-row js-required">
+            {% if value_schema['type'] == 'boolean' %}
+            <select class="free-form-new-value" aria-label="New value">
+                <option value="true">True</option>
+                <option value="false">False</option>
+            </select>
+            {% else %}
+            <input
+                    type="{{ 'number' if value_schema['type'] in ['integer', 'number'] else 'text' }}"
+                    class="free-form-new-value"
+                    {% if value_schema['type'] == 'number' %}step="any"{% endif %}
+                    placeholder="Value"
+                    aria-label="New value"
+            />
+            {% endif %}
+            <button type="button" class="free-form-add">Add</button>
+        </div>
+    </div>
+{% endmacro %}
+
+{% macro FreeOptionCounter(option_name, option) %}
+    {% set counter_keys = option_counter_keys(option) %}
+    {{ OptionTitle(option_name, option) }}
+    <div
+            class="option-container free-form-option free-option-counter"
+            data-option-name="{{ option_name }}"
+            data-defaults='{{ option.default|tojson }}'
+            data-min="{{ option.min if option.min is not none else '' }}"
+            data-max="{{ option.max if option.max is not none else '' }}"
+    >
+        <input type="hidden" name="{{ option_name }}||free-counter" value="1" />
+        <div class="free-form-rows">
+            {% for key, value in option.default.items() %}
+                <div class="option-entry free-form-row">
+                    <input
+                            type="text"
+                            class="free-form-key"
+                            id="{{ option_name }}-counter-key-{{ loop.index0 }}"
+                            name="{{ option_name }}||counter-key||{{ loop.index0 }}"
+                            value="{{ key }}"
+                            {% if counter_keys %}list="{{ option_name }}-keys"{% endif %}
+                            aria-label="{{ option_name }} key"
+                    />
+                    <input
+                            type="number"
+                            class="free-form-quantity"
+                            id="{{ option_name }}-counter-value-{{ loop.index0 }}"
+                            name="{{ option_name }}||counter-value||{{ loop.index0 }}"
+                            value="{{ value }}"
+                            min="{{ option.min if option.min is not none else '' }}"
+                            max="{{ option.max if option.max is not none else '' }}"
+                            aria-label="{{ option_name }} quantity for {{ key }}"
+                    />
+                    <button type="button" class="free-form-remove js-required" aria-label="Remove entry" title="Remove">&times;</button>
+                </div>
+            {% endfor %}
+        </div>
+        <div class="free-form-add-row js-required">
+            <input
+                    type="text"
+                    class="free-form-key free-form-new-key"
+                    placeholder="Key"
+                    {% if counter_keys %}list="{{ option_name }}-keys"{% endif %}
+                    aria-label="New key"
+            />
+            <input type="number" class="free-form-quantity free-form-new-quantity" value="1" aria-label="Quantity" />
+            <button type="button" class="free-form-add">Add</button>
+        </div>
+        {% if counter_keys %}
+            <datalist id="{{ option_name }}-keys">
+                {% for key in counter_keys %}
+                    <option value="{{ key }}"></option>
+                {% endfor %}
+            </datalist>
+        {% endif %}
+    </div>
+{% endmacro %}
+
+{% macro FreeOptionDictValue(option_name, row_id, key, value, value_schema) %}
+    {% if value_schema["choices"] is defined %}
+        <select
+                class="free-form-dict-value"
+                id="{{ option_name }}-dict-value-{{ row_id }}"
+                name="{{ option_name }}||dict-value-{{ value_schema['type'] }}||{{ row_id }}"
+                data-value-type="{{ value_schema['type'] }}"
+                aria-label="{{ option_name }} value for {{ key }}"
+        >
+            {% for choice in value_schema["choices"] %}
+                {% if value_schema["type"] == "boolean" %}
+                    <option value="{{ 'true' if choice else 'false' }}" {% if choice == value %}selected{% endif %}>{{ choice }}</option>
+                {% else %}
+                    <option value="{{ choice }}" {% if choice == value %}selected{% endif %}>{{ choice }}</option>
+                {% endif %}
+            {% endfor %}
+        </select>
+    {% elif value_schema["type"] == "boolean" %}
+        <select
+                class="free-form-dict-value"
+                id="{{ option_name }}-dict-value-{{ row_id }}"
+                name="{{ option_name }}||dict-value-boolean||{{ row_id }}"
+                data-value-type="boolean"
+                aria-label="{{ option_name }} value for {{ key }}"
+        >
+            <option value="true" {% if value is sameas true %}selected{% endif %}>True</option>
+            <option value="false" {% if value is sameas false %}selected{% endif %}>False</option>
+        </select>
+    {% elif value_schema["type"] in ["integer", "number"] %}
+        <input
+                type="number"
+                class="free-form-dict-value"
+                id="{{ option_name }}-dict-value-{{ row_id }}"
+                name="{{ option_name }}||dict-value-{{ value_schema['type'] }}||{{ row_id }}"
+                data-value-type="{{ value_schema['type'] }}"
+                value="{{ value }}"
+                {% if value_schema["type"] == "number" %}step="any"{% endif %}
+                aria-label="{{ option_name }} value for {{ key }}"
+        />
+    {% else %}
+        <input
+                type="text"
+                class="free-form-dict-value"
+                id="{{ option_name }}-dict-value-{{ row_id }}"
+                name="{{ option_name }}||dict-value-string||{{ row_id }}"
+                data-value-type="string"
+                value="{{ value }}"
+                aria-label="{{ option_name }} value for {{ key }}"
+        />
+    {% endif %}
+{% endmacro %}
+
+{% macro FreeOptionDict(option_name, option, dict_schema) %}
+    {{ OptionTitle(option_name, option) }}
+    <div
+            class="option-container free-form-option free-option-dict"
+            data-option-name="{{ option_name }}"
+            data-defaults='{{ option.default|tojson }}'
+            data-schema='{{ dict_schema|tojson }}'
+    >
+        <input type="hidden" name="{{ option_name }}||free-dict" value="1" />
+        <div class="free-form-rows">
+            {% for key, value in option.default.items() %}
+                {% set value_schema = dict_schema["keys"].get(key, dict_schema["additional"]) %}
+                <div class="option-entry free-form-row">
+                    {% if dict_schema["additional"] %}
+                        <input
+                                type="text"
+                                class="free-form-key"
+                                id="{{ option_name }}-dict-key-{{ loop.index0 }}"
+                                name="{{ option_name }}||dict-key||{{ loop.index0 }}"
+                                value="{{ key }}"
+                                {% if dict_schema["keys"] %}list="{{ option_name }}-dict-keys"{% endif %}
+                                aria-label="{{ option_name }} key"
+                        />
+                    {% else %}
+                        <select
+                                class="free-form-key"
+                                id="{{ option_name }}-dict-key-{{ loop.index0 }}"
+                                name="{{ option_name }}||dict-key||{{ loop.index0 }}"
+                                aria-label="{{ option_name }} key"
+                        >
+                            {% for schema_key in dict_schema["keys"] %}
+                                <option value="{{ schema_key }}" {% if schema_key == key %}selected{% endif %}>{{ schema_key }}</option>
+                            {% endfor %}
+                        </select>
+                    {% endif %}
+                    {{ FreeOptionDictValue(option_name, loop.index0, key, value, value_schema) }}
+                    <button type="button" class="free-form-remove js-required" aria-label="Remove entry" title="Remove">&times;</button>
+                </div>
+            {% endfor %}
+        </div>
+        <div class="free-form-add-row js-required">
+            {% if dict_schema["additional"] %}
+                <input
+                        type="text"
+                        class="free-form-key free-form-new-key"
+                        placeholder="Key"
+                        {% if dict_schema["keys"] %}list="{{ option_name }}-dict-keys"{% endif %}
+                        aria-label="New key"
+                />
+            {% else %}
+                <select class="free-form-key free-form-new-key" aria-label="New key">
+                    {% for schema_key in dict_schema["keys"] %}
+                        <option value="{{ schema_key }}">{{ schema_key }}</option>
+                    {% endfor %}
+                </select>
+            {% endif %}
+            <span class="free-form-new-value"></span>
+            <button type="button" class="free-form-add">Add</button>
+        </div>
+        {% if dict_schema["keys"] and dict_schema["additional"] %}
+            <datalist id="{{ option_name }}-dict-keys">
+                {% for schema_key in dict_schema["keys"] %}
+                    <option value="{{ schema_key }}"></option>
+                {% endfor %}
+            </datalist>
+        {% endif %}
+    </div>
+{% endmacro %}
+
+{% macro LocationSet(option_name, option) %}
+    {{ OptionTitle(option_name, option) }}
+    <input type="hidden" id="{{ option_name }}-{{ key }}-hidden" name="{{ option_name }}" value="_ensure-empty-list"/>
+    <div class="option-container"  name="LocationSet">
+        {% for group_name in world.location_name_groups.keys()|sort %}
+            {% if group_name != "Everywhere" %}
+                <div class="option-entry">
+                    <input type="checkbox" id="{{ option_name }}-{{ group_name }}" name="{{ option_name }}" value="{{ group_name }}" {{ "checked" if group_name in option.default }} />
+                    <label for="{{ option_name }}-{{ group_name }}">{{ group_name }}</label>
+                </div>
+            {% endif %}
+        {% endfor %}
+        {% if world.location_name_groups.keys()|length > 1 %}
+            <div class="option-divider">&nbsp;</div>
+        {% endif %}
+        {% for location_name in (option.valid_keys|sort if (option.valid_keys|length > 0) else world.location_names|sort) %}
+            <div class="option-entry">
+                <input type="checkbox" id="{{ option_name }}-{{ location_name }}" name="{{ option_name }}" value="{{ location_name }}" {{ "checked" if location_name in option.default }} />
+                <label for="{{ option_name }}-{{ location_name }}">{{ location_name }}</label>
+            </div>
+        {% endfor %}
+    </div>
+{% endmacro %}
+
+{% macro ItemSet(option_name, option) %}
+    {{ OptionTitle(option_name, option) }}
+    <input type="hidden" id="{{ option_name }}-{{ key }}-hidden" name="{{ option_name }}" value="_ensure-empty-list"/>
+    <div class="option-container"  name="ItemSet">
+        {% for group_name in world.item_name_groups.keys()|sort %}
+            {% if group_name != "Everything" %}
+                <div class="option-entry">
+                    <input type="checkbox" id="{{ option_name }}-{{ group_name }}" name="{{ option_name }}" value="{{ group_name }}" {{ "checked" if group_name in option.default }} />
+                    <label for="{{ option_name }}-{{ group_name }}">{{ group_name }}</label>
+                </div>
+            {% endif %}
+        {% endfor %}
+        {% if world.item_name_groups.keys()|length > 1 %}
+            <div class="option-divider">&nbsp;</div>
+        {% endif %}
+        {% for item_name in (option.valid_keys|sort if (option.valid_keys|length > 0) else world.item_names|sort) %}
+            <div class="option-entry">
+                <input type="checkbox" id="{{ option_name }}-{{ item_name }}" name="{{ option_name }}" value="{{ item_name }}" {{ "checked" if item_name in option.default }} />
+                <label for="{{ option_name }}-{{ item_name }}">{{ item_name }}</label>
+            </div>
+        {% endfor %}
+    </div>
+{% endmacro %}
+
+{% macro OptionSet(option_name, option) %}
+    {{ OptionTitle(option_name, option) }}
+    <input type="hidden" id="{{ option_name }}-{{ key }}-hidden" name="{{ option_name }}" value="_ensure-empty-list"/>
+    <div class="option-container"  name="OptionSet">
+        {% for key in (option.valid_keys if option.valid_keys is ordered else option.valid_keys|sort) %}
+            <div class="option-entry">
+                <input type="checkbox" id="{{ option_name }}-{{ key }}" name="{{ option_name }}" value="{{ key }}" {{ "checked" if key in option.default }} />
+                <label for="{{ option_name }}-{{ key }}">{{ key }}</label>
+            </div>
+        {% endfor %}
+    </div>
+{% endmacro %}
+
+{% macro OptionTitle(option_name, option) %}
+    <label for="{{ option_name }}">
+        {{ option.display_name|default(option_name) }}:
+        {% set rich_text = option.rich_text_doc or (option.rich_text_doc is none and world.web.rich_text_options_doc) %}
+        <span
+            class="interactive tooltip-container"
+            {% if not rich_text %}
+              data-tooltip="{{(option.__doc__ | default("Please document me!"))|replace('\n    ', '\n')|escape|trim}}"
+            {% endif %}>
+          (?)
+          {% if rich_text %}
+            <div class="tooltip">
+              {{ option.__doc__ | default("**Please document me!**") | rst_to_html | safe }}
+            </div>
+          {% endif %}
+        </span>
+    </label>
+{% endmacro %}
+
+{%- macro MassLocationSet(option_name, option) -%}
+  {{ OptionTitle(option_name, option) }}
+
+  {% set relevant_list = (option.valid_keys|sort if option.valid_keys|length > 0 else world.location_names|sort) %}
+
+  {% set filtered_location_groups = world.location_name_groups.items()|selectattr("0", "ne", "Everywhere")|list|sort(attribute="0") %}
+  <div class="option-container multi-selector"
+       data-option-name="{{ option_name }}"
+       data-defaults='{{ option.default|list|tojson }}'
+       data-names='{{ relevant_list|tojson }}'
+       data-groups='{
+         {%- for g,members in filtered_location_groups %}
+           "{{ g }}": {{ members|list|sort|tojson }}{{ "," if not loop.last }}
+         {%- endfor %}
+       }'>
+
+    <input type="text" class="multi-search" placeholder="Search locations…" />
+    <div class="multi-list"></div>
+  </div>
+{%- endmacro -%}
+
+
+{%- macro MassItemSet(option_name, option) -%}
+  {{ OptionTitle(option_name, option) }}
+
+  {% set relevant_list = (option.valid_keys|sort if option.valid_keys|length > 0 else world.item_names|sort) %}
+
+  {% set filtered_item_groups = world.item_name_groups.items()|selectattr("0", "ne", "Everything")|list|sort(attribute="0") %}
+  <div class="option-container multi-selector item-selector"
+       data-option-name="{{ option_name }}"
+       data-defaults='{{ option.default|list|tojson }}'
+       data-names='{{ relevant_list|tojson }}'
+       data-groups='{
+         {%- for g,members in filtered_item_groups %}
+           "{{ g }}": {{ members|list|sort|tojson }}{{ "," if not loop.last }}
+         {%- endfor %}
+       }'>
+
+    <input type="text" class="multi-search" placeholder="Search items…" />
+    <div class="multi-list"></div>
+  </div>
+{%- endmacro -%}
+
+{% macro MassOptionCounter(option_name, option) %}
+        {{ OptionTitle(option_name, option) }}
+
+        {% set relevant_keys = option.valid_keys %}
+        {% if not relevant_keys %}
+            {% if option.verify_item_name %}
+                {% set relevant_keys = world.item_names %}
+            {% elif option.verify_location_name %}
+                {% set relevant_keys = world.location_names %}
+            {% endif %}
+        {% endif %}
+
+        <div class="option-container multi-counter"
+            data-option-name="{{ option_name }}"
+            data-names='{{ relevant_keys|list|tojson }}'
+            data-defaults='{{ option.default|tojson }}'>
+
+        <input type="text"
+                class="multi-search"
+                placeholder="Search…" />
+
+        <div class="multi-list"></div>
+        </div>
+{% endmacro %}
+
+{% macro OptionInputDecisionEngine(option_name, option, mass=False) %}
+    {% if issubclass(option, Options.Toggle) %}
+        {{ Toggle(option_name, option) }}
+
+    {% elif issubclass(option, Options.TextChoice) %}
+        {{ TextChoice(option_name, option) }}
+
+    {% elif issubclass(option, Options.Choice) %}
+        {{ Choice(option_name, option) }}
+
+    {% elif issubclass(option, Options.NamedRange) %}
+        {{ NamedRange(option_name, option) }}
+
+    {% elif issubclass(option, Options.Range) %}
+        {{ Range(option_name, option) }}
+
+        {% elif issubclass(option, Options.FreeText) %}
+        {{ FreeText(option_name, option) }}
+
+    {% elif issubclass(option, Options.OptionCounter) and (option.valid_keys or option.verify_item_name or option.verify_location_name) %}
+        {% if mass %}
+            {{ MassOptionCounter(option_name, option) }}
+        {% else %}
+            {{ OptionCounter(option_name, option) }}
+        {% endif %}
+
+    {% elif issubclass(option, Options.OptionCounter) %}
+        {{ FreeOptionCounter(option_name, option) }}
+
+    {% elif issubclass(option, Options.OptionList) and option.valid_keys %}
+        {{ OptionList(option_name, option) }}
+
+    {% elif issubclass(option, Options.OptionList) %}
+        {% set list_schema = option_list_schema(option) %}
+        {% if list_schema %}
+            {{ FreeOptionList(option_name, option, list_schema) }}
+        {% else %}
+            {{ ManualConfigOption(option_name, option) }}
+        {% endif %}
+
+    {% elif issubclass(option, Options.OptionDict) %}
+        {% set dict_schema = option_dict_schema(option) %}
+        {% if dict_schema %}
+            {{ FreeOptionDict(option_name, option, dict_schema) }}
+        {% else %}
+            {{ ManualConfigOption(option_name, option) }}
+        {% endif %}
+
+    {% elif issubclass(option, Options.LocationSet) and option.verify_location_name %}
+        {% if mass %}
+            {{ MassLocationSet(option_name, option) }}
+        {% else %}
+            {{ LocationSet(option_name, option) }}
+        {% endif %}
+
+    {% elif issubclass(option, Options.ItemSet) and option.verify_item_name %}
+        {% if mass %}
+            {{ MassItemSet(option_name, option) }}
+        {% else %}
+            {{ ItemSet(option_name, option) }}
+        {% endif %}
+        
+    {% elif issubclass(option, Options.OptionSet) and option.valid_keys %}
+        {{ OptionSet(option_name, option) }}
+    {% endif %}
+{% endmacro %}
+
+{% macro RandomizeButton(option_name, option) %}
+    <div class="randomize-button" data-tooltip="Pick a random value for this option.">
+        <label for="random-{{ option_name }}">
+            <input type="checkbox" id="random-{{ option_name }}" name="random-{{ option_name }}" class="randomize-checkbox" data-option-name="{{ option_name }}" {{ "checked" if option.default == "random" }} />
+            🎲
+        </label>
+    </div>
+{% endmacro %}
+
+{% macro ManualConfigOption(option_name, option) %}
+    {{ OptionTitle(option_name, option) }}
+    <div class="manual-container">
+        <div class="manual-config-message">
+            This option needs to be configured manually in the YAML file.
+        </div>
+    </div>
+{% endmacro %}
