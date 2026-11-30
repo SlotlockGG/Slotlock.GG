@@ -19,11 +19,11 @@ from pony.orm import commit, count, select
 
 from Utils import utcnow
 from . import app, apworld_tester, limiter, release_inclusion
-from .models import (AdminSession, ApworldSubmission, ReleaseInclusion, SUBMISSION_ERROR, SUBMISSION_FAILED, SUBMISSION_PASSED,
+from .models import (AdminSession, ApworldSubmission, ReleaseInclusion, PASSED_STATES, SUBMISSION_ADMIN_PASSED, SUBMISSION_ERROR, SUBMISSION_FAILED, SUBMISSION_PASSED,
                      SUBMISSION_QUEUED, SUBMISSION_RUNNING)
 
 STATE_NAMES = {SUBMISSION_QUEUED: "Queued", SUBMISSION_RUNNING: "Testing", SUBMISSION_PASSED: "Passed",
-               SUBMISSION_FAILED: "Failed", SUBMISSION_ERROR: "Tester error"}
+               SUBMISSION_FAILED: "Failed", SUBMISSION_ERROR: "Tester error", SUBMISSION_ADMIN_PASSED: "Passed by Admin"}
 BUILTIN_WORLDS = {"generic", "tracker", "tracker_addons"}
 ADMIN_SESSION_DAYS = 7
 DISCORD_API = "https://discord.com/api/v10"
@@ -256,10 +256,11 @@ def admin_logout():
 # Admin pages
 
 ADMIN_FILTERS = {
-    "passed": ("Passed", (SUBMISSION_PASSED,)),
+    "passed": ("Passed", PASSED_STATES),
     "failed": ("Failed", (SUBMISSION_FAILED, SUBMISSION_ERROR)),
     "pending": ("Queued and testing", (SUBMISSION_QUEUED, SUBMISSION_RUNNING)),
-    "all": ("All", (SUBMISSION_QUEUED, SUBMISSION_RUNNING, SUBMISSION_PASSED, SUBMISSION_FAILED, SUBMISSION_ERROR)),
+    "all": ("All", (SUBMISSION_QUEUED, SUBMISSION_RUNNING, SUBMISSION_PASSED, SUBMISSION_FAILED, SUBMISSION_ERROR,
+                     SUBMISSION_ADMIN_PASSED)),
     "release": ("In the next release", ()),  # submissions committed with "Include in next release"
 }
 
@@ -320,6 +321,26 @@ def admin_retest_apworld(submission: UUID):
     return redirect(url_for("view_apworld_submission", submission=found.id))
 
 
+@app.route("/admin/apworlds/<suuid:submission>/mark-passed", methods=["POST"])
+@admin_required
+def admin_mark_passed(submission: UUID):
+    found = _get_submission(submission)
+    if found.state in (SUBMISSION_FAILED, SUBMISSION_ERROR):
+        found.state = SUBMISSION_ADMIN_PASSED
+        found.progress = f"Passed by Admin ({current_admin().discord_name})"[:200]
+    return redirect(url_for("view_apworld_submission", submission=found.id))
+
+
+@app.route("/admin/apworlds/<suuid:submission>/unmark-passed", methods=["POST"])
+@admin_required
+def admin_unmark_passed(submission: UUID):
+    found = _get_submission(submission)
+    if found.state == SUBMISSION_ADMIN_PASSED:
+        found.state = SUBMISSION_FAILED
+        found.progress = "Failed"
+    return redirect(url_for("view_apworld_submission", submission=found.id))
+
+
 @app.route("/admin/apworlds/<suuid:submission>/stop", methods=["POST"])
 @admin_required
 def admin_stop_apworld(submission: UUID):
@@ -353,7 +374,7 @@ def admin_delete_apworld(submission: UUID):
 @admin_required
 def admin_include_apworld(submission: UUID):
     found = _get_submission(submission)
-    if found.state != SUBMISSION_PASSED:
+    if found.state not in PASSED_STATES:
         flash("Only worlds that passed their tests can be included in the next release.")
         return redirect(url_for("view_apworld_submission", submission=found.id))
     admin = current_admin()

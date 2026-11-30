@@ -189,6 +189,8 @@ SUBMISSION_RUNNING = 1
 SUBMISSION_PASSED = 2
 SUBMISSION_FAILED = 3
 SUBMISSION_ERROR = 4  # the tester itself broke, not the apworld
+SUBMISSION_ADMIN_PASSED = 5  # failed its tests, but an admin marked it as passed
+PASSED_STATES = (SUBMISSION_PASSED, SUBMISSION_ADMIN_PASSED)
 
 
 class ApworldSubmission(db.Entity):

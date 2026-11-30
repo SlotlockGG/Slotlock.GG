@@ -146,7 +146,7 @@
                         <input type="hidden" name="csrf" value="{{ csrf }}">
                         <button type="submit">Remove from next release</button>
                     </form>
-                {% elif submission.state == 2 %}
+                {% elif submission.state in (2, 5) %}
                     {% if inclusion and inclusion.state == "replaced" %}<p>A newer submission of this world replaced it in the repository.</p>{% endif %}
                     {% if inclusion and inclusion.state == "removed" %}<p>This world was removed from the next release.</p>{% endif %}
                     {% if release_enabled %}
@@ -157,6 +157,19 @@
                     {% else %}
                         <p>Including worlds in the next release isn't set up on this site (APWORLD_RELEASE_ENABLED).</p>
                     {% endif %}
+                {% endif %}
+                {% if submission.state in (3, 4) %}
+                    <form class="inline" method="post" action="{{ url_for('admin_mark_passed', submission=submission.id) }}"
+                          onsubmit="return confirm('Mark this world as passed even though it failed its tests?');">
+                        <input type="hidden" name="csrf" value="{{ csrf }}">
+                        <button type="submit">Mark as passed</button>
+                    </form>
+                {% elif submission.state == 5 %}
+                    <p class="apworld-state-5">{{ submission.progress or "Passed by Admin" }}: it failed its tests, but an admin marked it as passed.</p>
+                    <form class="inline" method="post" action="{{ url_for('admin_unmark_passed', submission=submission.id) }}">
+                        <input type="hidden" name="csrf" value="{{ csrf }}">
+                        <button type="submit">Undo "Passed by Admin"</button>
+                    </form>
                 {% endif %}
                 {% if submission.state in (0, 1) %}
                     <form class="inline" method="post" action="{{ url_for('admin_stop_apworld', submission=submission.id) }}"

@@ -311,3 +311,39 @@ class TestStopTest(TestBase):
         state, progress, result, report, error = outcome[0]
         self.assertEqual((state, progress, error), (SUBMISSION_FAILED, "Stopped by an admin", apworld_tester.STOPPED_ERROR))
         self.assertNotIn(submission_id, apworld_tester._running)
+
+
+class TestPassedByAdmin(TestBase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.app.config.update(APWORLD_TESTS_ENABLED=True, ADMIN_DISCORD_IDS=["111"])
+        TestApworldSubmissions.sign_in_as(self, "111")
+
+    def post(self, submission_id, action: str):
+        from WebHostLib import to_url
+        page = self.client.get(f"/apworlds/test/{to_url(submission_id)}").data.decode()
+        csrf = page.split('name="csrf" value="', 1)[1].split('"', 1)[0]
+        return self.client.post(f"/admin/apworlds/{to_url(submission_id)}/{action}", data={"csrf": csrf})
+
+    def test_mark_and_undo(self) -> None:
+        from pony.orm import db_session
+        from WebHostLib.models import SUBMISSION_ADMIN_PASSED, SUBMISSION_FAILED
+        submission_id = TestStopTest.make(self, SUBMISSION_FAILED)
+        self.assertEqual(self.post(submission_id, "mark-passed").status_code, 302)
+        with db_session:
+            from WebHostLib.models import ApworldSubmission
+            self.assertEqual(ApworldSubmission[submission_id].state, SUBMISSION_ADMIN_PASSED)
+        listing = self.client.get("/admin/apworlds?show=passed").data.decode()
+        self.assertIn("Passed by Admin", listing)
+        self.assertIn("apworld-state-5", listing)
+        self.assertEqual(self.post(submission_id, "unmark-passed").status_code, 302)
+        with db_session:
+            self.assertEqual(ApworldSubmission[submission_id].state, SUBMISSION_FAILED)
+
+    def test_only_failed_worlds_can_be_marked(self) -> None:
+        from pony.orm import db_session
+        from WebHostLib.models import ApworldSubmission, SUBMISSION_QUEUED
+        submission_id = TestStopTest.make(self, SUBMISSION_QUEUED)
+        self.post(submission_id, "mark-passed")
+        with db_session:
+            self.assertEqual(ApworldSubmission[submission_id].state, SUBMISSION_QUEUED)
