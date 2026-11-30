@@ -62,7 +62,8 @@ jobs:
             Write-Error "setup.py failed!"
             exit 1
           }
-          $NAME="$(ls build | Select-String -Pattern 'exe')".Split('.',2)[1]
+          # use the folder name only: the checkout path contains a dot (Slotlock.GG)
+          $NAME=(Get-ChildItem build -Directory -Filter 'exe.*' | Select-Object -First 1).Name.Split('.',2)[1]
           $ZIP_NAME="Slotlock_$NAME.7z"
           echo "$NAME -> $ZIP_NAME"
           echo "ZIP_NAME=$ZIP_NAME" >> $Env:GITHUB_ENV
