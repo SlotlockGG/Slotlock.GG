@@ -122,7 +122,7 @@ Will open a file browser if the file is missing when in GUI mode.
 
 If the file is used in the world's `generate_output`, make sure to add a `stage_assert_generate` that checks if the
 file is available, otherwise generation may fail at the very end.
-See also [world api.md](https://github.com/MuratDev41/Slotlock.GG/blob/main/docs/world%20api.md#generation).
+See also [world api.md](https://github.com/SlotlockGG/Slotlock.GG/blob/main/docs/world%20api.md#generation).
 
 #### class method validate(cls, path: str)
 

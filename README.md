@@ -1,4 +1,4 @@
-# Slotlock.GG | [Install](https://github.com/MuratDev41/Slotlock.GG/releases) | [Discord](https://discord.gg/yUGyhP7YrD)
+# Slotlock.GG | [Install](https://github.com/SlotlockGG/Slotlock.GG/releases) | [Discord](https://discord.gg/yUGyhP7YrD)
 
 Slotlock.GG is a cross-game modification system which randomizes different games, then uses the result to build a single unified multi-player game, or, simpler,
 a **Multi-Game Multiworld Randomizer**.
@@ -46,7 +46,7 @@ Slotlock.GG was forked from MultiworldGG in 2026.
 ## Running Slotlock.GG
 
 For most people, all you need to do is head over to
-the [releases page](https://github.com/MuratDev41/Slotlock.GG/releases), then download and run the appropriate
+the [releases page](https://github.com/SlotlockGG/Slotlock.GG/releases), then download and run the appropriate
 installer, or AppImage for Linux-based systems.
 
 If you are a developer or are running on a platform with no compiled releases available, please see our doc on

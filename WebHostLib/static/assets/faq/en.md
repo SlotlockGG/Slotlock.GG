@@ -69,12 +69,12 @@ comfortable exploiting certain glitches in the game.
 ## I want to develop a game implementation for Slotlock.GG. How do I do that?
 
 The best way to get started is to take a look at our code on GitHub:  
-[Slotlock.GG GitHub Page](https://github.com/MuratDev41/Slotlock.GG).
+[Slotlock.GG GitHub Page](https://github.com/SlotlockGG/Slotlock.GG).
 
 There, you will find examples of games in the `worlds` folder:  
-[/worlds Folder in Slotlock.GG Code](https://github.com/MuratDev41/Slotlock.GG/tree/main/worlds).
+[/worlds Folder in Slotlock.GG Code](https://github.com/SlotlockGG/Slotlock.GG/tree/main/worlds).
 
 You may also find developer documentation in the `docs` folder:  
-[/docs Folder in Slotlock.GG Code](https://github.com/MuratDev41/Slotlock.GG/tree/main/docs).
+[/docs Folder in Slotlock.GG Code](https://github.com/SlotlockGG/Slotlock.GG/tree/main/docs).
 
 If you have more questions, feel free to ask in the **#mwgg-discussion** channel on our Discord.

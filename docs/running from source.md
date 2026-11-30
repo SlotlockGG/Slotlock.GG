@@ -1,7 +1,7 @@
 # Running From Source
 
 If you just want to play and there is a compiled version available on the
-[Slotlock.GG releases page](https://github.com/MuratDev41/Slotlock.GG/releases),
+[Slotlock.GG releases page](https://github.com/SlotlockGG/Slotlock.GG/releases),
 use that version. These steps are for developers or platforms without compiled releases available.
 
 ## General
@@ -104,4 +104,4 @@ PyCharm has a built-in version control integration that supports Git.
 
 ## Running tests
 
-Information about running tests can be found in [tests.md](https://github.com/MuratDev41/Slotlock.GG/blob/main/docs/tests.md#running-tests)
+Information about running tests can be found in [tests.md](https://github.com/SlotlockGG/Slotlock.GG/blob/main/docs/tests.md#running-tests)

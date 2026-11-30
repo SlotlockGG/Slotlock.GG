@@ -17,8 +17,8 @@ There are also a number of community-supported libraries available that implemen
 
 | Language/Runtime              | Project                                                                                            | Remarks                                                                         |
 |-------------------------------|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
-| Python                        | [Slotlock.GG CommonClient](https://github.com/MuratDev41/Slotlock.GG/blob/main/CommonClient.py) |                                                                                 |
-|                               | [Slotlock.GG SNIClient](https://github.com/MuratDev41/Slotlock.GG/blob/main/SNIClient.py)       | For Super Nintendo Game Support; Utilizes [SNI](https://github.com/alttpo/sni). |
+| Python                        | [Slotlock.GG CommonClient](https://github.com/SlotlockGG/Slotlock.GG/blob/main/CommonClient.py) |                                                                                 |
+|                               | [Slotlock.GG SNIClient](https://github.com/SlotlockGG/Slotlock.GG/blob/main/SNIClient.py)       | For Super Nintendo Game Support; Utilizes [SNI](https://github.com/alttpo/sni). |
 | JVM (Java / Kotlin)           | [Archipelago.MultiClient.Java](https://github.com/Slotlock.GG/Slotlock.GG.MultiClient.Java)      |                                                                                 |
 | .NET (C# / F# / VB.NET)       | [Archipelago.MultiClient.Net](https://www.nuget.org/packages/Archipelago.MultiClient.Net)          |                                                                                 |
 | C++                           | [apclientpp](https://github.com/black-sliver/apclientpp)                                           | header-only                                                                     |

@@ -6,8 +6,8 @@ a game.
 Client implementation is out of scope of this document. Please refer to an existing game that provides a similar API to
 yours, and the following documents:
 
-* [network protocol.md](https://github.com/MuratDev41/Slotlock.GG/blob/main/docs/network%20protocol.md)
-* [adding games.md](https://github.com/MuratDev41/Slotlock.GG/blob/main/docs/adding%20games.md)
+* [network protocol.md](https://github.com/SlotlockGG/Slotlock.GG/blob/main/docs/network%20protocol.md)
+* [adding games.md](https://github.com/SlotlockGG/Slotlock.GG/blob/main/docs/adding%20games.md)
 
 Slotlock.GG will be abbreviated as "Slotlock.GG" from now on.
 
@@ -18,7 +18,7 @@ Clients that connect to the server to sync items can be in any language that all
 
 ## Coding style
 
-Slotlock.GG follows a [style guide](https://github.com/MuratDev41/Slotlock.GG/blob/main/docs/style.md).
+Slotlock.GG follows a [style guide](https://github.com/SlotlockGG/Slotlock.GG/blob/main/docs/style.md).
 When in doubt, use an IDE with a code-style linter, for example PyCharm Community Edition.
 
 ## Docstrings
@@ -42,7 +42,7 @@ class MyGameWorld(World):
 
 This section covers various classes and objects you can use for your world. While some of the attributes and methods
 are mentioned here, not all of them are, but you can find them in
-[`BaseClasses.py`](https://github.com/MuratDev41/Slotlock.GG/blob/main/BaseClasses.py).
+[`BaseClasses.py`](https://github.com/SlotlockGG/Slotlock.GG/blob/main/BaseClasses.py).
 
 ### World Class
 
@@ -209,7 +209,7 @@ These settings are accessible through `self.settings.<setting_name>` or `cls.set
 
 Users can set these in their `host.yaml` file. Some settings may automatically open a file browser if a file is missing.
 
-Refer to [settings api.md](https://github.com/MuratDev41/Slotlock.GG/blob/main/docs/settings%20api.md) for details.
+Refer to [settings api.md](https://github.com/SlotlockGG/Slotlock.GG/blob/main/docs/settings%20api.md) for details.
 
 ### Locations
 
@@ -273,7 +273,7 @@ like entrance randomization in logic.
 
 Regions have a list called `exits`, containing `Entrance` objects representing transitions to other regions.
 
-There must be one special region (Called "Menu" by default, but configurable using [origin_region_name](https://github.com/MuratDev41/Slotlock.GG/blob/main/worlds/AutoWorld.py#L310-L311)),
+There must be one special region (Called "Menu" by default, but configurable using [origin_region_name](https://github.com/SlotlockGG/Slotlock.GG/blob/main/worlds/AutoWorld.py#L310-L311)),
 from which the logic unfolds. Slotlock.GG assumes that a player will always be able to return to this starting region by resetting the game ("Save and quit").
 
 ### Entrances
@@ -288,7 +288,7 @@ generation (entrance randomization).
 An access rule is a function that returns `True` or `False` for a `Location` or `Entrance` based on the current `state`
 (items that have been collected).
 
-The two possible ways to make a [CollectionRule](https://github.com/MuratDev41/Slotlock.GG/blob/main/worlds/generic/Rules.py#L10) are:
+The two possible ways to make a [CollectionRule](https://github.com/SlotlockGG/Slotlock.GG/blob/main/worlds/generic/Rules.py#L10) are:
 - `def rule(state: CollectionState) -> bool:`
 - `lambda state: ... boolean expression ...`
 
@@ -313,7 +313,7 @@ Even doing `state.can_reach_location` or `state.can_reach_entrance` is problemat
 You can use `multiworld.register_indirect_condition(region, entrance)` to explicitly tell the generator that, when a given region becomes accessible, it is necessary to re-check a specific entrance.
 You **must** use `multiworld.register_indirect_condition` if you perform this kind of `can_reach` from an entrance access rule, unless you have a **very** good technical understanding of the relevant code and can reason why it will never lead to problems in your case.
 
-Alternatively, you can set [world.explicit_indirect_conditions = False](https://github.com/MuratDev41/Slotlock.GG/blob/main/worlds/AutoWorld.py#L301-L304),
+Alternatively, you can set [world.explicit_indirect_conditions = False](https://github.com/SlotlockGG/Slotlock.GG/blob/main/worlds/AutoWorld.py#L301-L304),
 avoiding the need for indirect conditions at the expense of performance.
 
 ### Item Rules
@@ -434,7 +434,7 @@ class MyGameItem(Item):
 
 By convention, this class definition will either be placed in your `__init__.py` or your `items.py`. For a more
 elaborate example see
-[`worlds/oot/Items.py`](https://github.com/MuratDev41/Slotlock.GG/blob/main/worlds/oot/Items.py).
+[`worlds/oot/Items.py`](https://github.com/SlotlockGG/Slotlock.GG/blob/main/worlds/oot/Items.py).
 
 ### Your Location Type
 
@@ -699,7 +699,7 @@ def set_rules(self) -> None:
 
 Custom methods can be defined for your logic rules. The access rule that ultimately gets assigned to the Location or
 Entrance should be
-a [`CollectionRule`](https://github.com/MuratDev41/Slotlock.GG/blob/main/worlds/generic/Rules.py#L10).
+a [`CollectionRule`](https://github.com/SlotlockGG/Slotlock.GG/blob/main/worlds/generic/Rules.py#L10).
 Typically, this is done by defining a lambda expression on demand at the relevant bit, typically calling other
 functions, but this can also be achieved by defining a method with the appropriate format and assigning it directly.
 For an example, see [The Messenger](/worlds/messenger/rules.py).

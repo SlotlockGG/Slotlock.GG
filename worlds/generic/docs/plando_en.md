@@ -339,9 +339,9 @@ its [plando guide](/tutorial/A%20Link%20to%20the%20Past/plando/en#connections).
   shuffle.
 * `direction` can be `both`, `entrance`, or `exit` and determines in which direction this connection will operate. `direction` defaults to `both`.
 
-[A Link to the Past connections](https://github.com/MuratDev41/Slotlock.GG/blob/main/worlds/alttp/EntranceShuffle.py#L3852)
+[A Link to the Past connections](https://github.com/SlotlockGG/Slotlock.GG/blob/main/worlds/alttp/EntranceShuffle.py#L3852)
 
-[Minecraft connections](https://github.com/MuratDev41/Slotlock.GG/blob/main/worlds/minecraft/data/regions.json#L18****)
+[Minecraft connections](https://github.com/SlotlockGG/Slotlock.GG/blob/main/worlds/minecraft/data/regions.json#L18****)
 
 ### Examples
 

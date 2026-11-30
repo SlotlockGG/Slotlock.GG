@@ -1,6 +1,6 @@
 # Deploy Using Containers
 
-If you just want to play and there is a compiled version available on the [Slotlock.GG releases page](https://github.com/MuratDev41/Slotlock.GG/releases), use that version.
+If you just want to play and there is a compiled version available on the [Slotlock.GG releases page](https://github.com/SlotlockGG/Slotlock.GG/releases), use that version.
 To build the full Slotlock.GG software stack, refer to [Running From Source](running%20from%20source.md).
 Follow these steps to build and deploy a containerized instance of the web host software, optionally integrating [Gunicorn](https://gunicorn.org/) WSGI HTTP Server running behind the [nginx](https://nginx.org/) reverse proxy.
 
