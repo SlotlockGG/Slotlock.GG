@@ -144,7 +144,7 @@ components.extend([
               description="Generate template YAMLs for currently installed games."),
     Component("Slotlock.GG Website", func=lambda: webbrowser.open("https://multiworld.gg/"),
               description="Open multiworld.gg in your browser."),
-    Component("Unofficial AP Discord", icon="discord", func=lambda: webbrowser.open("https://discord.gg/yUGyhP7YrD"),
+    Component("Slotlock.GG Discord", icon="discord", func=lambda: webbrowser.open("https://discord.gg/yUGyhP7YrD"),
               description="Join the Discord server to play public multiworlds, report issues, or just chat!"),
     Component("Browse Files", func=browse_files,
               description="Open the Slotlock.GG installation folder in your file browser."),

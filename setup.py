@@ -163,19 +163,9 @@ def _start_cxfreeze_world_output_monitor(worlds_output_dir: Path) -> Callable[[]
     return _stop
 
 
+# Worlds shipped as folders instead of .apworld files. Slotlock.GG bundles no games yet.
 non_apworlds: set[str] = {
-    "A Link to the Past",
-    "Adventure",
-    "ArchipIDLE",
-    "Clique",
-    "Lufia II Ancient Cave",
-    "Meritous",
     "Archipelago",
-    "Overcooked! 2",
-    "Raft",
-    "Slay the Spire",
-    "Super Mario 64",
-    "VVVVVV",
 }
 
 def download_SNI() -> None:
