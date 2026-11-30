@@ -46,6 +46,20 @@ class ImgUrlRewriteInlineParser(mistune.InlineParser):
         return res
 
 
+# Guides written for Archipelago send players to its client; Slotlock.GG players need ours.
+ARCHIPELAGO_RELEASES = re.compile(r"https?://github\.com/ArchipelagoMW/Archipelago/releases(/latest)?(/[^\s)\]\"'<>]*)?")
+SLOTLOCK_RELEASES = "https://github.com/SlotlockGG/Slotlock.GG/releases"
+
+
+def use_slotlock_releases(document: str) -> str:
+    """Point links to Archipelago's releases at Slotlock.GG's (a specific Archipelago tag means nothing here)."""
+    def replace(match: re.Match) -> str:
+        # a sentence can end right after the link: keep its punctuation
+        trailing = re.search(r"[.,;:!?]*$", match.group(0)).group(0)
+        return SLOTLOCK_RELEASES + ("/latest" if match.group(1) else "") + trailing
+    return ARCHIPELAGO_RELEASES.sub(replace, document)
+
+
 def render_markdown(path: str, img_url_base: str | None = None) -> str:
     markdown = mistune.create_markdown(
         escape=False,
@@ -84,7 +98,7 @@ def render_markdown(path: str, img_url_base: str | None = None) -> str:
         markdown.inline = ImgUrlRewriteInlineParser(img_url_base)
 
     with open(path, encoding="utf-8-sig") as f:
-        document = f.read()
+        document = use_slotlock_releases(f.read())
     html = markdown(document)
     assert isinstance(html, str), "Unexpected mistune renderer in render_markdown"
     return html
