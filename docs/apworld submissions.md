@@ -31,7 +31,9 @@ capabilities, and CPU, memory and process limits. The website server needs Docke
    docker build -f deploy/apworld-tester/Dockerfile -t slotlock-apworld-tester .
    ```
 
-   Rebuild it whenever you update Slotlock.GG, so submissions are tested on the current core.
+   This needs BuildKit (on Ubuntu: `apt install docker-buildx`). Docker's legacy builder ignores
+   `deploy/apworld-tester/Dockerfile.dockerignore`, which leaves the test suite out of the image and fails every
+   submission. Rebuild the image whenever you update Slotlock.GG, so submissions are tested on the current core.
 
 2. Create a Discord application at <https://discord.com/developers/applications>. Under OAuth2, add
    `https://<your site>/admin/discord/callback` as a redirect, and copy the client ID and secret.
