@@ -563,7 +563,9 @@ class BuildExeCommand(cx_Freeze.command.build_exe.build_exe):
             # Inno setup stuff
             with open("setup.ini", "w") as f:
                 min_supported_windows = "6.2.9200"
-                f.write(f"[Data]\nsource_path={self.buildfolder}\nmin_windows={min_supported_windows}\n")
+                f.write(f"[Data]\nsource_path={self.buildfolder}\nmin_windows={min_supported_windows}\n"
+                        f"app_name={instance_name}\napp_file={instance_file_name}\n"
+                        f"app_publisher={instance_publisher}\napp_guid={archipelago_guid}\n")
             with open("installdelete.iss", "w") as f:
                 f.writelines("Type: filesandordirs; Name: \"{app}\\lib\\worlds\\"+world_directory+"\"\n"
                              for world_directory in folders_to_remove)
@@ -789,17 +791,6 @@ def find_libs(*args: str) -> Sequence[tuple[str, str]]:
                 file = os.path.join(dirname, file)
     return res
 
-inno_lines = "" # Need to save unmodified inno to revert after build
-with open("inno_setup.iss", "r") as f:
-    inno_lines = f.read()
-inno_replace_lines = inno_lines
-inno_replace_lines = inno_replace_lines.replace("@APP_NAME@", instance_name)
-inno_replace_lines = inno_replace_lines.replace("@APP_FILE@", instance_file_name)
-inno_replace_lines = inno_replace_lines.replace("@APP_PUBLISHER@", instance_publisher)
-inno_replace_lines = inno_replace_lines.replace("@APP_GUID@", archipelago_guid)
-with open("inno_setup.iss", "w") as f:
-    f.write(inno_replace_lines)
-
 cmdclass={
         "build": BuildCommand,
         "build_exe": BuildExeCommand,
@@ -841,5 +832,3 @@ cx_Freeze.setup(
     },
     cmdclass=cmdclass,
 )
-with open("inno_setup.iss", "w") as f: # revert inno_setup.iss
-    f.write(inno_lines)

@@ -1,19 +1,22 @@
 #define source_path ReadIni(SourcePath + "\setup.ini", "Data", "source_path")
 #define min_windows ReadIni(SourcePath + "\setup.ini", "Data", "min_windows")
+; Branding comes from Utils.py / application.yaml; setup.py build_exe writes it to setup.ini
+#define MyAppName ReadIni(SourcePath + "\setup.ini", "Data", "app_name")
+#define MyAppFile ReadIni(SourcePath + "\setup.ini", "Data", "app_file")
+#define MyAppPublisher ReadIni(SourcePath + "\setup.ini", "Data", "app_publisher")
+#define MyAppGuid ReadIni(SourcePath + "\setup.ini", "Data", "app_guid")
 
-#define MyAppName "@APP_NAME@"
-#define MyAppPublisher "@APP_PUBLISHER@"
-#define MyAppExeName "@APP_FILE@Launcher.exe"
+#define MyAppExeName MyAppFile + "Launcher.exe"
 #define MyAppIcon "data/icon.ico"
 #dim VersionTuple[4]
-#define MyAppVersion GetVersionComponents(source_path + '\@APP_FILE@Launcher.exe', VersionTuple[0], VersionTuple[1], VersionTuple[2], VersionTuple[3])
+#define MyAppVersion GetVersionComponents(source_path + '\' + MyAppExeName, VersionTuple[0], VersionTuple[1], VersionTuple[2], VersionTuple[3])
 #define MyAppVersionText Str(VersionTuple[0])+"."+Str(VersionTuple[1])+"."+Str(VersionTuple[2])
 
 
 [Setup]
 ; NOTE: The value of AppId uniquely identifies this application.
 ; Do not use the same AppId value in installers for other applications.
-AppId=@APP_GUID@
+AppId={#MyAppGuid}
 AppName={#MyAppName}
 AppCopyright=Distributed under GPLv3 License
 AppPublisher={#MyAppPublisher}
@@ -61,18 +64,18 @@ Source: "vc_redist.x64.exe"; DestDir: {tmp}; Flags: deleteafterinstall
 
 [Icons]
 Name: "{group}\{#MyAppName} Folder"; Filename: "{app}";
-Name: "{group}\{#MyAppName} Launcher"; Filename: "{app}\@APP_FILE@Launcher.exe"
+Name: "{group}\{#MyAppName} Launcher"; Filename: "{app}\{#MyAppFile}Launcher.exe"
 
 Name: "{commondesktop}\{#MyAppName} Folder"; Filename: "{app}"; Tasks: desktopicon
-Name: "{commondesktop}\{#MyAppName} Launcher"; Filename: "{app}\@APP_FILE@Launcher.exe"; Tasks: desktopicon
+Name: "{commondesktop}\{#MyAppName} Launcher"; Filename: "{app}\{#MyAppFile}Launcher.exe"; Tasks: desktopicon
 
 [Run]
 
 Filename: "{tmp}\vc_redist.x64.exe"; Parameters: "/passive /norestart"; Check: IsVCRedist64BitNeeded; StatusMsg: "Installing VC++ redistributable..."
-Filename: "{app}\@APP_FILE@Launcher"; Parameters: "--update_settings --skip-cache"; StatusMsg: "Updating host.yaml..."; Flags: runasoriginaluser runhidden
-Filename: "{app}\@APP_FILE@Launcher"; Description: "{cm:LaunchProgram,{#StringChange('Launcher', '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppFile}Launcher"; Parameters: "--update_settings --skip-cache"; StatusMsg: "Updating host.yaml..."; Flags: runasoriginaluser runhidden
+Filename: "{app}\{#MyAppFile}Launcher"; Description: "{cm:LaunchProgram,{#StringChange('Launcher', '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 ; Silent install from updater auto starts the launcher again
-Filename: "{app}\@APP_FILE@Launcher"; StatusMsg: "Restarting {#MyAppName} Launcher..."; Flags: nowait skipifnotsilent
+Filename: "{app}\{#MyAppFile}Launcher"; StatusMsg: "Restarting {#MyAppName} Launcher..."; Flags: nowait skipifnotsilent
 
 
 [UninstallDelete]
@@ -89,28 +92,28 @@ Type: filesandordirs; Name: "{app}\SNI\lua*"
 
 Root: HKCR; Subkey: ".mwgg";                                      ValueData: "{#MyAppName}multidata";        Flags: uninsdeletevalue; ValueType: string;  ValueName: "";
 Root: HKCR; Subkey: "{#MyAppName}multidata";                     ValueData: "{#MyAppName} Server Data";      Flags: uninsdeletekey;   ValueType: string;  ValueName: "";
-Root: HKCR; Subkey: "{#MyAppName}multidata\DefaultIcon";         ValueData: "{app}\@APP_FILE@Server.exe,0";                         ValueType: string;  ValueName: "";
-Root: HKCR; Subkey: "{#MyAppName}multidata\shell\open\command";  ValueData: """{app}\@APP_FILE@Server.exe"" ""%1""";                ValueType: string;  ValueName: "";
+Root: HKCR; Subkey: "{#MyAppName}multidata\DefaultIcon";         ValueData: "{app}\{#MyAppFile}Server.exe,0";                         ValueType: string;  ValueName: "";
+Root: HKCR; Subkey: "{#MyAppName}multidata\shell\open\command";  ValueData: """{app}\{#MyAppFile}Server.exe"" ""%1""";                ValueType: string;  ValueName: "";
 
 Root: HKCR; Subkey: ".archipelago";                              ValueData: "{#MyAppName}multidata";        Flags: uninsdeletevalue; ValueType: string;  ValueName: "";
 Root: HKCR; Subkey: "{#MyAppName}multidata";                     ValueData: "{#MyAppName} Server Data";      Flags: uninsdeletekey;   ValueType: string;  ValueName: "";
-Root: HKCR; Subkey: "{#MyAppName}multidata\DefaultIcon";         ValueData: "{app}\@APP_FILE@Server.exe,0";                         ValueType: string;  ValueName: "";
-Root: HKCR; Subkey: "{#MyAppName}multidata\shell\open\command";  ValueData: """{app}\@APP_FILE@Server.exe"" ""%1""";                ValueType: string;  ValueName: "";
+Root: HKCR; Subkey: "{#MyAppName}multidata\DefaultIcon";         ValueData: "{app}\{#MyAppFile}Server.exe,0";                         ValueType: string;  ValueName: "";
+Root: HKCR; Subkey: "{#MyAppName}multidata\shell\open\command";  ValueData: """{app}\{#MyAppFile}Server.exe"" ""%1""";                ValueType: string;  ValueName: "";
 
 Root: HKCR; Subkey: ".apworld";                                 ValueData: "{#MyAppName}worlddata";  Flags: uninsdeletevalue; ValueType: string;  ValueName: "";
 Root: HKCR; Subkey: "{#MyAppName}worlddata";                    ValueData: "{#MyAppName} World Data"; Flags: uninsdeletekey;   ValueType: string;  ValueName: "";
-Root: HKCR; Subkey: "{#MyAppName}worlddata\DefaultIcon";        ValueData: "{app}\@APP_FILE@Launcher.exe,0";                 ValueType: string;  ValueName: "";
-Root: HKCR; Subkey: "{#MyAppName}worlddata\shell\open\command"; ValueData: """{app}\@APP_FILE@Launcher.exe"" ""%1""";        ValueType: string;  ValueName: "";
+Root: HKCR; Subkey: "{#MyAppName}worlddata\DefaultIcon";        ValueData: "{app}\{#MyAppFile}Launcher.exe,0";                 ValueType: string;  ValueName: "";
+Root: HKCR; Subkey: "{#MyAppName}worlddata\shell\open\command"; ValueData: """{app}\{#MyAppFile}Launcher.exe"" ""%1""";        ValueType: string;  ValueName: "";
 
 Root: HKCR; Subkey: "sllk"; ValueType: "string"; ValueData: "{#MyAppName} Protocol"; Flags: uninsdeletekey;
 Root: HKCR; Subkey: "sllk"; ValueType: "string"; ValueName: "URL Protocol"; ValueData: "";
-Root: HKCR; Subkey: "sllk\DefaultIcon"; ValueType: "string"; ValueData: "{app}\@APP_FILE@Launcher.exe,0";
-Root: HKCR; Subkey: "sllk\shell\open\command"; ValueType: "string"; ValueData: """{app}\@APP_FILE@Launcher.exe"" ""%1""";
+Root: HKCR; Subkey: "sllk\DefaultIcon"; ValueType: "string"; ValueData: "{app}\{#MyAppFile}Launcher.exe,0";
+Root: HKCR; Subkey: "sllk\shell\open\command"; ValueType: "string"; ValueData: """{app}\{#MyAppFile}Launcher.exe"" ""%1""";
 
 Root: HKCR; Subkey: "archipelago"; ValueType: "string"; ValueData: "{#MyAppName} Protocol"; Flags: uninsdeletekey;
 Root: HKCR; Subkey: "archipelago"; ValueType: "string"; ValueName: "URL Protocol"; ValueData: "";
-Root: HKCR; Subkey: "archipelago\DefaultIcon"; ValueType: "string"; ValueData: "{app}\@APP_FILE@Launcher.exe,0";
-Root: HKCR; Subkey: "archipelago\shell\open\command"; ValueType: "string"; ValueData: """{app}\@APP_FILE@Launcher.exe"" ""%1""";
+Root: HKCR; Subkey: "archipelago\DefaultIcon"; ValueType: "string"; ValueData: "{app}\{#MyAppFile}Launcher.exe,0";
+Root: HKCR; Subkey: "archipelago\shell\open\command"; ValueType: "string"; ValueData: """{app}\{#MyAppFile}Launcher.exe"" ""%1""";
 
 
 
