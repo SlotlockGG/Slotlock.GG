@@ -30,6 +30,9 @@ including the exclamation point.
   `!alias` on its own will reset the alias to the player's original name.
 - `!admin <command>` Executes a command as if you typed it into the server console. Remote administration must be
   enabled.
+- `!slotpassword <password>` Sets or changes the password needed to connect to your slot. `!slotpassword` on its own
+  removes it. Other players never see this command. The first time you connect to a slot with a password, that
+  password claims the slot.
 
 ### Information
 - `!remaining` Lists the items remaining in your game, but not where they are or who they go to.
@@ -67,6 +70,8 @@ including the exclamation point.
 - `/option <option name> <option value>` Set a server option. For a list of options, use the `/options` command.
 - `/alias <player name> <alias name>` Assign a player an alias, allowing you to reference the player by the alias in commands.
   `!alias <player name>` on its own will reset the alias to the player's original name.
+- `/reset_slot_password <player name>` Removes a player's slot password, for example when they forgot it. The next
+  connection to that slot claims it again.
 
 
 ### Collect/Release
