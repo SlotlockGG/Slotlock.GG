@@ -1,0 +1,597 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from BaseClasses import CollectionState
+from worlds.generic.Rules import add_rule, set_rule
+from rule_builder.rules import And, Has, HasAny, Or, Rule, True_
+
+from .items import SHARD_ITEMS
+from .locations import ALL_RITUAL_LOCATIONS
+
+if TYPE_CHECKING:
+    from .world import RitualWorld
+
+# def has_progressive_vertical(count: int):
+#     options = [OptionFilter(ritual_options.VerticalProgressiveMovement, "progressive")]
+#     return HasAnyCount({"Progressive Vertical": count}, options=options)
+#
+# HAS_DOUBLE_JUMP = has_progressive_vertical(1)
+# HAS_HIGH_JUMP = has_progressive_vertical(2)
+# HAS_DIMENSION_SHIFT = has_progressive_vertical(3)
+
+
+# MACROS
+HAS_DOUBLE_JUMP = Has("Double Jump")
+HAS_HIGH_JUMP = Has("High Jump")
+HAS_DIMENSION_SHIFT = Has("Dimension Shift")
+HAS_INVERT = Has("Invert")
+HAS_REFLECTION_RAY = Has("Reflector Ray")
+HAS_AQUASTREAM = Has("Aqua Stream")
+HAS_ACCELERATOR = Has("Accelerator")
+HAS_CRAFTWORK = Has("Craftwork")
+HAS_BLOODSTEAL = Has("Blood Steal")
+HAS_DEEPSINKER = Has("Deep Sinker")
+HAS_AEGIS_PLATE = Has("Aegis Plate")
+HAS_ZANGETSUTO = Has("Zangetsuto")
+HAS_BROMIDE = Has("Silver Bromide")
+
+HAS_CARPENTERS_KEY = Has("Carpenter's Key")
+HAS_WARHORSE_KEY = Has("Warhorse's Key")
+HAS_MILLIONAIRES_KEY = Has("Millionaire's Key")
+HAS_CELESTES_KEY = Has("Celeste's Key")
+
+HAS_HEIGHT = HasAny("Double Jump", "High Jump", "Invert", "Dimension Shift", "Reflector Ray")
+HAS_FLIGHT = HasAny("High Jump", "Invert", "Dimension Shift")
+HAS_WATER_MOVEMENT = HasAny("Invert", "Deep Sinker", "Aqua Stream")
+
+# Generated from data/RoomRequirement.json by generators/rules_generator.py. Do not edit by hand.
+
+ROOM_ENTRANCE_RULES = {
+    "m01SIP_001 to m01SIP_023": HAS_HEIGHT,
+    "m01SIP_019 to m01SIP_026": (HAS_HEIGHT | HAS_ACCELERATOR),
+    "m03ENT_000 to m03ENT_021": HAS_FLIGHT,
+    "m03ENT_000 to m03ENT_1201": HAS_FLIGHT,
+    "m03ENT_000 to m03ENT_022": (HAS_FLIGHT | HAS_AEGIS_PLATE | HAS_DIMENSION_SHIFT),
+    "m03ENT_000 to m03ENT_1202": (HAS_FLIGHT | HAS_AEGIS_PLATE | HAS_DIMENSION_SHIFT),
+    "m03ENT_000 to m02VIL_1200": HAS_AEGIS_PLATE,
+    "m03ENT_000 to m03ENT_001": HAS_AEGIS_PLATE,
+    "m03ENT_002 to m03ENT_023": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m03ENT_004 to m03ENT_019": HAS_BLOODSTEAL,
+    "m03ENT_004 to m03ENT_005": HAS_HEIGHT,
+    "m03ENT_007 to m03ENT_1203": HAS_DIMENSION_SHIFT,
+    "m03ENT_007 to m03ENT_009": (HAS_FLIGHT | HAS_REFLECTION_RAY | HAS_DOUBLE_JUMP | HAS_ACCELERATOR),
+    "m03ENT_007 to m03ENT_011": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m03ENT_007 to m03ENT_1204": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m03ENT_014 to m03ENT_017": (HAS_HEIGHT | HAS_CRAFTWORK),
+    "m03ENT_023 to m03ENT_024": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m04GDN_000 to m04GDN_002": HAS_FLIGHT,
+    "m04GDN_002 to m04GDN_003": (HAS_HIGH_JUMP | HAS_INVERT),
+    "m04GDN_002 to m04GDN_001": (HAS_HIGH_JUMP | HAS_INVERT),
+    "m04GDN_006 to m04GDN_1100": (HAS_FLIGHT | HAS_CRAFTWORK),
+    "m04GDN_006 to m04GDN_007": (HAS_FLIGHT | HAS_CRAFTWORK),
+    "m04GDN_006 to m88BKR_001": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m04GDN_006 to m04GDN_000": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m04GDN_006 to m04GDN_004": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m04GDN_006 to m04GDN_005": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m04GDN_009 to m04GDN_008": HAS_FLIGHT,
+    "m05SAN_003 to m05SAN_015": HAS_HEIGHT,
+    "m05SAN_003 to m05SAN_1202": HAS_DIMENSION_SHIFT,
+    "m05SAN_003 to m05SAN_002": HAS_DIMENSION_SHIFT,
+    "m05SAN_003 to m05SAN_004": HAS_DIMENSION_SHIFT,
+    "m05SAN_009 to m05SAN_019": HAS_DIMENSION_SHIFT,
+    "m05SAN_012 to m05SAN_014": (HAS_HEIGHT | HAS_CRAFTWORK),
+    "m05SAN_016 to m05SAN_018": HAS_HEIGHT,
+    "m05SAN_017 to m05SAN_019": HAS_DIMENSION_SHIFT,
+    "m05SAN_019 to m05SAN_009": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m05SAN_019 to m05SAN_020": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m05SAN_019 to m05SAN_018": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m05SAN_019 to m05SAN_017": HAS_HEIGHT,
+    "m05SAN_021 to m05SAN_1204": HAS_FLIGHT,
+    "m05SAN_021 to m05SAN_020": HAS_DIMENSION_SHIFT,
+    "m05SAN_021 to m05SAN_1002": HAS_DIMENSION_SHIFT,
+    "m05SAN_021 to m05SAN_022": HAS_DIMENSION_SHIFT,
+    "m06KNG_002 to m06KNG_001": HAS_HEIGHT,
+    "m06KNG_003 to m06KNG_002": HAS_HEIGHT,
+    "m06KNG_006 to m06KNG_007": HAS_HEIGHT,
+    "m06KNG_007 to m06KNG_006": HAS_HEIGHT,
+    "m06KNG_008 to m05SAN_1204": HAS_HEIGHT,
+    "m06KNG_008 to m06KNG_009": HAS_HEIGHT,
+    "m06KNG_010 to m06KNG_012": HAS_HEIGHT,
+    "m06KNG_013 to m88BKR_002": HAS_HEIGHT,
+    "m06KNG_013 to m06KNG_022": HAS_DIMENSION_SHIFT,
+    "m06KNG_013 to m06KNG_010": HAS_DIMENSION_SHIFT,
+    "m06KNG_013 to m06KNG_015": HAS_DIMENSION_SHIFT,
+    "m06KNG_015 to m06KNG_1100": HAS_HEIGHT,
+    "m06KNG_015 to m06KNG_018": HAS_HEIGHT,
+    "m06KNG_015 to m06KNG_016": HAS_HEIGHT,
+    "m06KNG_015 to m06KNG_017": HAS_HEIGHT,
+    "m06KNG_018 to m06KNG_019": HAS_HEIGHT,
+    "m07LIB_002 to m07LIB_003": HAS_HEIGHT,
+    "m07LIB_002 to m07LIB_001": HAS_HEIGHT,
+    "m07LIB_006 to m07LIB_044": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m07LIB_006 to m07LIB_008": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m07LIB_008 to m07LIB_006": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m07LIB_008 to m07LIB_009": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m07LIB_008 to m07LIB_007": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m07LIB_008 to m07LIB_014": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m07LIB_014 to m07LIB_015": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m07LIB_014 to m07LIB_1100": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m07LIB_014 to m07LIB_008": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m07LIB_015 to m07LIB_016": HAS_HEIGHT,
+    "m07LIB_019 to m07LIB_020": HAS_FLIGHT,
+    "m07LIB_019 to m07LIB_035": HAS_FLIGHT,
+    "m07LIB_019 to m07LIB_018": HAS_FLIGHT,
+    "m07LIB_021 to m05SAN_1205": HAS_DIMENSION_SHIFT,
+    "m07LIB_022 to m07LIB_023": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m07LIB_023 to m07LIB_042": HAS_CRAFTWORK,
+    "m07LIB_023 to m07LIB_025": HAS_HEIGHT,
+    "m07LIB_023 to m07LIB_026": HAS_HEIGHT,
+    "m07LIB_024 to m07LIB_023": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m07LIB_026 to m07LIB_027": HAS_HEIGHT,
+    "m07LIB_027 to m07LIB_028": HAS_HEIGHT,
+    "m07LIB_029 to m07LIB_040": HAS_HEIGHT,
+    "m07LIB_032 to m07LIB_041": HAS_CRAFTWORK,
+    "m07LIB_035 to m07LIB_034": (HAS_INVERT | HAS_DIMENSION_SHIFT | (HAS_DOUBLE_JUMP & HAS_REFLECTION_RAY) | (HAS_HIGH_JUMP & HAS_REFLECTION_RAY)),
+    "m07LIB_036 to m07LIB_037": HAS_HEIGHT,
+    "m07LIB_044 to m07LIB_006": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m07LIB_044 to m07LIB_022": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m08TWR_001 to m08TWR_005": HAS_HEIGHT,
+    "m08TWR_009 to m08TWR_004": HAS_FLIGHT,
+    "m08TWR_009 to m08TWR_015": HAS_DIMENSION_SHIFT,
+    "m08TWR_009 to m08TWR_008": HAS_DIMENSION_SHIFT,
+    "m08TWR_009 to m08TWR_010": HAS_DIMENSION_SHIFT,
+    "m09TRN_005 to m09TRN_004": HAS_HEIGHT,
+    "m09TRN_005 to m09TRN_1000": HAS_HEIGHT,
+    "m10BIG_006 to m10BIG_007": HAS_FLIGHT,
+    "m10BIG_006 to m10BIG_004": HAS_FLIGHT,
+    "m10BIG_006 to m10BIG_017": HAS_FLIGHT,
+    "m10BIG_007 to m10BIG_006": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m10BIG_008 to m10BIG_007": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m10BIG_009 to m10BIG_010": HAS_FLIGHT,
+    "m10BIG_009 to m10BIG_008": HAS_FLIGHT,
+    "m10BIG_011 to m10BIG_009": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m10BIG_011 to m10BIG_012": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m10BIG_012 to m10BIG_013": HAS_HEIGHT,
+    "m10BIG_012 to m10BIG_011": HAS_HEIGHT,
+    "m10BIG_012 to m10BIG_018": HAS_HEIGHT,
+    "m10BIG_013 to m10BIG_014": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m10BIG_016 to m10BIG_017": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m10BIG_017 to m10BIG_006": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m10BIG_018 to m10BIG_012": HAS_FLIGHT,
+    "m11UGD_003 to m11UGD_050": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m11UGD_003 to m11UGD_049": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m11UGD_003 to m11UGD_048": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m11UGD_003 to m11UGD_002": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m11UGD_003 to m11UGD_004": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m11UGD_005 to m11UGD_006": (HAS_WATER_MOVEMENT | HAS_DOUBLE_JUMP | HAS_DIMENSION_SHIFT),
+    "m11UGD_005 to m11UGD_004": (HAS_WATER_MOVEMENT | HAS_DOUBLE_JUMP | HAS_DIMENSION_SHIFT),
+    "m11UGD_005 to m11UGD_017": (HAS_WATER_MOVEMENT | HAS_DIMENSION_SHIFT),
+    "m11UGD_015 to m11UGD_016": HAS_DIMENSION_SHIFT,
+    "m11UGD_016 to m11UGD_015": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m11UGD_016 to m11UGD_020": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m11UGD_019 to m11UGD_021": HAS_WATER_MOVEMENT,
+    "m11UGD_021 to m11UGD_022": HAS_WATER_MOVEMENT,
+    "m11UGD_021 to m11UGD_019": (HAS_WATER_MOVEMENT | HAS_ACCELERATOR),
+    "m11UGD_022 to m11UGD_021": (HAS_WATER_MOVEMENT | HAS_DIMENSION_SHIFT),
+    "m11UGD_022 to m11UGD_023": HAS_WATER_MOVEMENT,
+    "m11UGD_023 to m11UGD_024": (HAS_WATER_MOVEMENT | HAS_DIMENSION_SHIFT),
+    "m11UGD_023 to m11UGD_022": (HAS_WATER_MOVEMENT | HAS_DIMENSION_SHIFT | HAS_AEGIS_PLATE),
+    "m11UGD_024 to m11UGD_023": (HAS_WATER_MOVEMENT | HAS_DIMENSION_SHIFT),
+    "m11UGD_024 to m11UGD_025": HAS_WATER_MOVEMENT,
+    "m11UGD_025 to m11UGD_026": HAS_WATER_MOVEMENT,
+    "m11UGD_026 to m11UGD_1203": HAS_WATER_MOVEMENT,
+    "m11UGD_032 to m11UGD_034": HAS_HEIGHT,
+    "m11UGD_032 to m11UGD_033": HAS_HEIGHT,
+    "m11UGD_036 to m11UGD_035": (HAS_WATER_MOVEMENT | HAS_DOUBLE_JUMP | HAS_DIMENSION_SHIFT),
+    "m11UGD_036 to m02VIL_1201": (HAS_WATER_MOVEMENT | HAS_DIMENSION_SHIFT),
+    "m11UGD_037 to m11UGD_032": HAS_HEIGHT,
+    "m11UGD_040 to m11UGD_039": HAS_HEIGHT,
+    "m11UGD_040 to m11UGD_041": HAS_HEIGHT,
+    "m11UGD_042 to m11UGD_044": HAS_WATER_MOVEMENT,
+    "m11UGD_042 to m11UGD_045": HAS_WATER_MOVEMENT,
+    "m11UGD_045 to m11UGD_042": (HAS_DIMENSION_SHIFT | HAS_DEEPSINKER | HAS_REFLECTION_RAY),
+    "m11UGD_045 to m11UGD_046": ((HAS_WATER_MOVEMENT & HAS_DIMENSION_SHIFT) | (HAS_DEEPSINKER & HAS_REFLECTION_RAY)),
+    "m11UGD_046 to m11UGD_1205": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m11UGD_046 to m11UGD_045": HAS_WATER_MOVEMENT,
+    "m11UGD_055 to m11UGD_054": HAS_HEIGHT,
+    "m11UGD_055 to m11UGD_1206": HAS_HEIGHT,
+    "m11UGD_056 to m11UGD_057": (HAS_INVERT | HAS_DIMENSION_SHIFT),
+    "m11UGD_056 to m11UGD_053": HAS_DIMENSION_SHIFT,
+    "m11UGD_056 to m11UGD_054": HAS_DIMENSION_SHIFT,
+    "m12SND_007 to m12SND_008": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m12SND_011 to m11UGD_1203": HAS_HEIGHT,
+    "m12SND_015 to m12SND_016": HAS_HEIGHT,
+    "m12SND_015 to m12SND_014": HAS_HEIGHT,
+    "m13ARC_002 to m13ARC_003": (HAS_FLIGHT | HAS_REFLECTION_RAY | HAS_DOUBLE_JUMP | HAS_ACCELERATOR),
+    "m13ARC_006 to m13ARC_1100": HAS_HEIGHT,
+    "m14TAR_005 to m14TAR_004": HAS_HEIGHT,
+    "m14TAR_005 to m14TAR_006": HAS_HEIGHT,
+    "m15JPN_001 to m15JPN_000": HAS_HEIGHT,
+    "m15JPN_003 to m15JPN_006": HAS_HEIGHT,
+    "m15JPN_003 to m15JPN_010": HAS_HEIGHT,
+    "m15JPN_007 to m03ENT_1202": HAS_HEIGHT,
+    "m15JPN_010 to m15JPN_011": HAS_HEIGHT,
+    "m15JPN_010 to m15JPN_009": (HAS_INVERT | HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m15JPN_010 to m15JPN_1100": (HAS_INVERT | HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m15JPN_010 to m15JPN_003": (HAS_INVERT | HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m15JPN_010 to m15JPN_008": (HAS_INVERT | HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m15JPN_011 to m15JPN_012": HAS_HEIGHT,
+    "m15JPN_011 to m88BKR_004": HAS_HEIGHT,
+    "m15JPN_012 to m15JPN_013": HAS_HEIGHT,
+    "m15JPN_012 to m15JPN_011": HAS_HEIGHT,
+    "m15JPN_013 to m15JPN_017": HAS_HEIGHT,
+    "m15JPN_015 to m15JPN_016": HAS_HEIGHT,
+    "m15JPN_015 to m15JPN_1000": HAS_HEIGHT,
+    "m17RVA_000 to m14TAR_1201": HAS_HEIGHT,
+    "m17RVA_001 to m17RVA_000": HAS_HEIGHT,
+    "m17RVA_003 to m17RVA_004": (HAS_HEIGHT | HAS_AEGIS_PLATE),
+    "m17RVA_003 to m17RVA_005": (HAS_INVERT | HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m17RVA_005 to m17RVA_006": (HAS_INVERT | HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m17RVA_005 to m17RVA_007": (HAS_INVERT | HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m17RVA_005 to m17RVA_003": (HAS_INVERT | HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m17RVA_008 to m17RVA_009": HAS_HEIGHT,
+    "m17RVA_008 to m17RVA_007": HAS_HEIGHT,
+    "m17RVA_009 to m17RVA_010": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m17RVA_009 to m17RVA_011": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m17RVA_011 to m17RVA_009": HAS_FLIGHT,
+    "m17RVA_013 to m17RVA_014": HAS_HEIGHT,
+    "m17RVA_014 to m11UGD_1207": HAS_FLIGHT,
+    "m18ICE_008 to m18ICE_012": HAS_HEIGHT,
+    "m18ICE_009 to m18ICE_008": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m18ICE_012 to m18ICE_013": HAS_HEIGHT,
+    "m18ICE_012 to m18ICE_007": HAS_HEIGHT,
+    "m18ICE_015 to m18ICE_012": HAS_DIMENSION_SHIFT,
+    "m18ICE_015 to m18ICE_016": HAS_DIMENSION_SHIFT,
+    "m18ICE_016 to m18ICE_015": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m18ICE_016 to m18ICE_017": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m20JRN_000 to m20JRN_001": HAS_FLIGHT,
+    "m20JRN_001 to m20JRN_002": HAS_FLIGHT,
+    "m20JRN_001 to m20JRN_000": HAS_FLIGHT,
+    "m20JRN_002 to m20JRN_003": HAS_FLIGHT,
+    "m04GDN_001 to m10BIG_000": HAS_ZANGETSUTO,
+    "m09TRN_001 to m09TRN_002": HAS_BROMIDE,
+}
+
+
+LOCATION_RULES = {
+    "Treasurebox_PureMiriam_Hair": HAS_FLIGHT,
+    "Treasurebox_SIP014_1": (HAS_FLIGHT | HAS_REFLECTION_RAY | HAS_DOUBLE_JUMP | HAS_ACCELERATOR),
+    "Wall_SIP014_1": (HAS_FLIGHT | HAS_REFLECTION_RAY | HAS_DOUBLE_JUMP | HAS_ACCELERATOR),
+    "Treasurebox_SIP024_1": HAS_HEIGHT,
+    "Treasurebox_SIP024_2": HAS_HEIGHT,
+    "Treasurebox_VIL006_4": (HAS_FLIGHT | HAS_REFLECTION_RAY | HAS_DOUBLE_JUMP | HAS_ACCELERATOR),
+    "Treasurebox_ENT002_3": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "Wall_ENT002_1": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "Treasurebox_ENT007_1": HAS_DIMENSION_SHIFT,
+    "Treasurebox_ENT007_2": (HAS_FLIGHT | HAS_REFLECTION_RAY | HAS_DOUBLE_JUMP | HAS_ACCELERATOR),
+    "Treasurebox_ENT007_3": (HAS_FLIGHT | HAS_REFLECTION_RAY | HAS_DOUBLE_JUMP | HAS_ACCELERATOR),
+    "Treasurebox_GDN002_1": (HAS_HIGH_JUMP | HAS_INVERT),
+    "Treasurebox_GDN006_1": (HAS_DIMENSION_SHIFT | HAS_CRAFTWORK),
+    "Treasurebox_GDN006_3": HAS_HEIGHT,
+    "Treasurebox_GDN006_4": (HAS_FLIGHT | HAS_CRAFTWORK),
+    "Treasurebox_GDN006_5": (HAS_FLIGHT | HAS_CRAFTWORK),
+    "Wall_GDN006_1": HAS_HEIGHT,
+    "Treasurebox_GDN006_2": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "Treasurebox_GDN009_1": HAS_FLIGHT,
+    "Treasurebox_GDN009_2": HAS_FLIGHT,
+    "Treasurebox_GDN013_1": (HAS_INVERT | HAS_DIMENSION_SHIFT),
+    "Treasurebox_GDN013_4": HAS_HEIGHT,
+    "Treasurebox_SAN003_1": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "Treasurebox_SAN003_2": HAS_DIMENSION_SHIFT,
+    "Treasurebox_SAN003_3": HAS_DIMENSION_SHIFT,
+    "Treasurebox_SAN003_4": HAS_HEIGHT,
+    "Treasurebox_SAN003_5": HAS_DIMENSION_SHIFT,
+    "Treasurebox_SAN003_6": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "Treasurebox_SAN003_7": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "Treasurebox_SAN003_8": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "Treasurebox_SAN009_1": HAS_DIMENSION_SHIFT,
+    "Treasurebox_SAN015_2": HAS_HEIGHT,
+    "Treasurebox_SAN015_3": HAS_HEIGHT,
+    "Treasurebox_SAN016_1": HAS_HEIGHT,
+    "Treasurebox_SAN016_2": HAS_HEIGHT,
+    "Treasurebox_SAN016_3": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "Treasurebox_SAN016_4": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "Treasurebox_SAN016_5": HAS_HEIGHT,
+    "Treasurebox_SAN017_1": HAS_DIMENSION_SHIFT,
+    "Treasurebox_SAN019_1": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "Treasurebox_SAN019_2": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "Treasurebox_SAN019_3": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "Wall_SAN019_1": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "Treasurebox_SAN020_1": HAS_HEIGHT,
+    "Treasurebox_SAN021_1": HAS_FLIGHT,
+    "Treasurebox_SAN021_2": HAS_FLIGHT,
+    "Treasurebox_SAN021_3": HAS_FLIGHT,
+    "Treasurebox_SAN021_5": HAS_FLIGHT,
+    "Treasurebox_SAN021_4": HAS_DIMENSION_SHIFT,
+    "Treasurebox_KNG002_2": HAS_HEIGHT,
+    "Treasurebox_KNG012_1": HAS_FLIGHT,
+    "Treasurebox_KNG018_2": HAS_HEIGHT,
+    "Treasurebox_KNG018_4": (HAS_FLIGHT | HAS_DOUBLE_JUMP | HAS_ACCELERATOR),
+    "Treasurebox_KNG021_1": (HAS_DOUBLE_JUMP | HAS_DIMENSION_SHIFT),
+    "Treasurebox_LIB009_1": (HAS_HIGH_JUMP | HAS_INVERT),
+    "Treasurebox_LIB009_2": (HAS_HIGH_JUMP | HAS_INVERT),
+    "Treasurebox_LIB011_1": HAS_HEIGHT,
+    "Treasurebox_LIB012_1": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "Wall_LIB019_1": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "Treasurebox_LIB022_1": (HAS_INVERT | HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "Treasurebox_TWR005_1": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "Treasurebox_TWR009_1": HAS_FLIGHT,
+    "Treasurebox_PureMiriam_Sword": HAS_DIMENSION_SHIFT,
+    "Treasurebox_TWR018_2": (HAS_DOUBLE_JUMP | HAS_HIGH_JUMP | HAS_INVERT),
+    "Treasurebox_TWR018_4": (HAS_DOUBLE_JUMP | HAS_HIGH_JUMP | HAS_INVERT),
+    "Treasurebox_TWR018_5": (HAS_DOUBLE_JUMP | HAS_HIGH_JUMP | HAS_INVERT),
+    "Treasurebox_TWR018_6": (HAS_DOUBLE_JUMP | HAS_HIGH_JUMP | HAS_INVERT),
+    "Treasurebox_TWR018_7": (HAS_DOUBLE_JUMP | HAS_HIGH_JUMP | HAS_INVERT),
+    "Treasurebox_TWR018_8": (HAS_DOUBLE_JUMP | HAS_HIGH_JUMP | HAS_INVERT),
+    "Treasurebox_TWR019_2": (HAS_HIGH_JUMP | HAS_INVERT),
+    "Treasurebox_PureMiriam_Dress": (HAS_HIGH_JUMP | HAS_INVERT),
+    "Treasurebox_TRN002_1": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "Treasurebox_TRN002_2": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "Treasurebox_TRN002_3": HAS_HEIGHT,
+    "Treasurebox_TRN002_4": HAS_HEIGHT,
+    "Wall_TRN005_1": HAS_HEIGHT,
+    "Treasurebox_BIG006_1": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "Treasurebox_BIG006_2": HAS_FLIGHT,
+    "Treasurebox_BIG006_3": HAS_FLIGHT,
+    "Treasurebox_BIG006_4": HAS_FLIGHT,
+    "Treasurebox_BIG006_5": HAS_FLIGHT,
+    "Treasurebox_BIG007_1": HAS_HEIGHT,
+    "Treasurebox_BIG008_1": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "Treasurebox_BIG011_1": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "Treasurebox_PureMiriam_Tiare": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "Treasurebox_BIG012_1": HAS_FLIGHT,
+    "Treasurebox_BIG012_2": HAS_FLIGHT,
+    "Treasurebox_BIG012_3": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "Wall_BIG012_1": HAS_HEIGHT,
+    "Treasurebox_BIG016_1": HAS_FLIGHT,
+    "Treasurebox_BIG016_2": HAS_FLIGHT,
+    "Treasurebox_BIG016_3": HAS_HEIGHT,
+    "Wall_BIG016_1": HAS_FLIGHT,
+    "Treasurebox_UGD001_1": HAS_HEIGHT,
+    "Treasurebox_UGD003_1": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "Treasurebox_UGD003_2": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "Treasurebox_UGD003_3": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "Treasurebox_UGD003_4": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "Wall_UGD003_1": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "Treasurebox_UGD005_1": HAS_DEEPSINKER,
+    "Treasurebox_UGD005_2": HAS_DEEPSINKER,
+    "Treasurebox_UGD009_2": HAS_HEIGHT,
+    "Treasurebox_UGD021_1": HAS_DEEPSINKER,
+    "Treasurebox_UGD024_1": HAS_DEEPSINKER,
+    "Treasurebox_UGD024_2": HAS_DEEPSINKER,
+    "Treasurebox_UGD024_3": HAS_DEEPSINKER,
+    "Treasurebox_UGD025_1": HAS_DEEPSINKER,
+    "Treasurebox_UGD025_2": ((HAS_DEEPSINKER & HAS_DIMENSION_SHIFT) | (HAS_DEEPSINKER & HAS_REFLECTION_RAY)),
+    "Treasurebox_UGD025_3": HAS_DEEPSINKER,
+    "Wall_UGD031_1": HAS_HEIGHT,
+    "Treasurebox_UGD036_1": (HAS_WATER_MOVEMENT | HAS_DOUBLE_JUMP | HAS_DIMENSION_SHIFT),
+    "Treasurebox_UGD036_2": HAS_DEEPSINKER,
+    "Treasurebox_UGD040_1": HAS_DEEPSINKER,
+    "Treasurebox_UGD042_1": HAS_DEEPSINKER,
+    "Treasurebox_UGD044_1": HAS_DEEPSINKER,
+    "Treasurebox_UGD044_2": HAS_DEEPSINKER,
+    "Treasurebox_UGD046_1": HAS_HEIGHT,
+    "Treasurebox_UGD046_2": HAS_DEEPSINKER,
+    "Wall_UGD046_1": HAS_HEIGHT,
+    "Treasurebox_UGD056_1": HAS_DIMENSION_SHIFT,
+    "Wall_UGD056_1": (HAS_INVERT | HAS_DIMENSION_SHIFT),
+    "Treasurebox_SND006_1": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "Treasurebox_SND017_1": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "Treasurebox_SND018_1": HAS_HEIGHT,
+    "Treasurebox_SND020_1": HAS_HEIGHT,
+    "Treasurebox_ARC006_1": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "Treasurebox_TAR006_1": HAS_HEIGHT,
+    "Treasurebox_JPN002_1": HAS_DIMENSION_SHIFT,
+    "Treasurebox_JPN010_1": (HAS_INVERT | HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "Treasurebox_JPN010_2": HAS_HEIGHT,
+    "Treasurebox_RVA001_1": HAS_HEIGHT,
+    "Treasurebox_RVA001_2": (HAS_DIMENSION_SHIFT | HAS_INVERT | HAS_REFLECTION_RAY),
+    "Treasurebox_RVA002_1": HAS_HEIGHT,
+    "Treasurebox_RVA011_1": HAS_FLIGHT,
+    "Treasurebox_RVA011_2": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "Treasurebox_RVA012_1": (HAS_INVERT | HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY | HAS_AEGIS_PLATE),
+    "Treasurebox_ICE001_2": (HAS_HEIGHT | HAS_ACCELERATOR),
+    "Treasurebox_ICE008_1": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "Treasurebox_JRN001_1": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "Treasurebox_JRN001_2": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "Treasurebox_JRN001_3": HAS_FLIGHT,
+}
+
+ENEMY_NORMAL_ENTRANCE_RULES = {
+    "m05SAN_019 to N3090_Normal_Region": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+}
+
+ENEMY_HARD_ENTRANCE_RULES = {
+    "m04GDN_002 to N3029_Hard_Region": (HAS_HIGH_JUMP | HAS_INVERT),
+    "m04GDN_006 to N3011_Hard_Region": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m05SAN_003 to N3090_Hard_Region": HAS_HEIGHT,
+    "m05SAN_019 to N3099_Hard_Region": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m06KNG_002 to N3093_Hard_Region": HAS_HEIGHT,
+    "m06KNG_006 to N3093_Hard_Region": HAS_HEIGHT,
+    "m10BIG_006 to N3016_Hard_Region": HAS_HEIGHT,
+    "m11UGD_022 to N3098_Hard_Region": HAS_WATER_MOVEMENT,
+    "m11UGD_023 to N3098_Hard_Region": HAS_WATER_MOVEMENT,
+    "m11UGD_024 to N3078_Hard_Region": HAS_WATER_MOVEMENT,
+    "m11UGD_025 to N3098_Hard_Region": HAS_WATER_MOVEMENT,
+    "m11UGD_040 to N3099_Hard_Region": HAS_HEIGHT,
+    "m14TAR_006 to N3099_Hard_Region": HAS_HEIGHT,
+    "m17RVA_011 to N3119_Hard_Region": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+}
+
+ENEMY_ENTRANCE_RULES = {
+    "m03ENT_007 to N3013_Region": (HAS_FLIGHT | HAS_REFLECTION_RAY | (HAS_DOUBLE_JUMP & HAS_ACCELERATOR)),
+    "m03ENT_007 to N3105_Region": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m04GDN_002 to N3066_Region": (HAS_HIGH_JUMP | HAS_INVERT),
+    "m04GDN_006 to N3105_Region": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m04GDN_006 to N3042_Region": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m04GDN_006 to N3065_Region": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m04GDN_009 to N3091_Region": HAS_FLIGHT,
+    "m88BKR_001 to N3107_Region": HAS_WARHORSE_KEY,
+    "m05SAN_003 to N3034_Region": HAS_HEIGHT,
+    "m05SAN_003 to N3087_Region": HAS_DIMENSION_SHIFT,
+    "m05SAN_003 to N3085_Region": HAS_HEIGHT,
+    "m05SAN_003 to N3079_Region": HAS_DIMENSION_SHIFT,
+    "m05SAN_003 to N3001_Region": HAS_DIMENSION_SHIFT,
+    "m05SAN_016 to N3090_Region": HAS_HEIGHT,
+    "m05SAN_016 to N3102_Region": HAS_HEIGHT,
+    "m05SAN_016 to N3085_Region": HAS_HEIGHT,
+    "m05SAN_017 to N3087_Region": HAS_DIMENSION_SHIFT,
+    "m05SAN_019 to N3102_Region": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m05SAN_019 to N3009_Region": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m05SAN_019 to N3012_Region": (HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m05SAN_020 to N3053_Region": HAS_HEIGHT,
+    "m05SAN_020 to N3111_Region": HAS_HEIGHT,
+    "m05SAN_021 to N3056_Region": HAS_FLIGHT,
+    "m05SAN_021 to N3009_Region": HAS_DIMENSION_SHIFT,
+    "m05SAN_021 to N3012_Region": HAS_DIMENSION_SHIFT,
+    "m06KNG_007 to N3093_Region": HAS_HEIGHT,
+    "m06KNG_008 to N3093_Region": HAS_HEIGHT,
+    "m06KNG_013 to N3093_Region": HAS_DIMENSION_SHIFT,
+    "m06KNG_015 to N3093_Region": HAS_HEIGHT,
+    "m06KNG_020 to N2013_Region": (HAS_DOUBLE_JUMP | HAS_DIMENSION_SHIFT | (HAS_HIGH_JUMP & HAS_ACCELERATOR)),
+    "m88BKR_002 to N3058_Region": HAS_MILLIONAIRES_KEY,
+    "m88BKR_002 to N3108_Region": HAS_MILLIONAIRES_KEY,
+    "m07LIB_021 to N3093_Region": HAS_HEIGHT,
+    "m09TRN_002 to N3008_Region": HAS_HEIGHT,
+    "m10BIG_006 to N3030_Region": HAS_FLIGHT,
+    "m10BIG_006 to N3081_Region": HAS_HEIGHT,
+    "m10BIG_006 to N2003_Region": HAS_HEIGHT,
+    "m10BIG_007 to N3030_Region": HAS_HEIGHT,
+    "m10BIG_007 to N3045_Region": HAS_HEIGHT,
+    "m10BIG_008 to N3030_Region": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m10BIG_009 to N3067_Region": HAS_FLIGHT,
+    "m10BIG_009 to N3016_Region": HAS_FLIGHT,
+    "m10BIG_011 to N1004_Region": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m10BIG_012 to N3030_Region": HAS_FLIGHT,
+    "m10BIG_012 to N3045_Region": HAS_HEIGHT,
+    "m10BIG_012 to N3023_Region": HAS_HEIGHT,
+    "m10BIG_012 to N3028_Region": HAS_HEIGHT,
+    "m10BIG_012 to N3081_Region": HAS_HEIGHT,
+    "m10BIG_012 to N2003_Region": HAS_HEIGHT,
+    "m10BIG_012 to N2008_Region": HAS_HEIGHT,
+    "m10BIG_015 to N3021_Region": ((HAS_FLIGHT | HAS_REFLECTION_RAY) & (HAS_AEGIS_PLATE | HAS_ACCELERATOR)),
+    "m10BIG_016 to N3045_Region": HAS_FLIGHT,
+    "m11UGD_003 to N3072_Region": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m11UGD_005 to N3029_Region": (HAS_WATER_MOVEMENT | (HAS_DOUBLE_JUMP & HAS_DIMENSION_SHIFT)),
+    "m11UGD_005 to N3010_Region": (HAS_WATER_MOVEMENT | (HAS_DOUBLE_JUMP & HAS_DIMENSION_SHIFT)),
+    "m11UGD_005 to N3078_Region": HAS_WATER_MOVEMENT,
+    "m11UGD_019 to N3076_Region": HAS_WATER_MOVEMENT,
+    "m11UGD_022 to N3078_Region": HAS_WATER_MOVEMENT,
+    "m11UGD_023 to N3076_Region": HAS_WATER_MOVEMENT,
+    "m11UGD_024 to N3098_Region": HAS_WATER_MOVEMENT,
+    "m11UGD_025 to N3078_Region": HAS_WATER_MOVEMENT,
+    "m11UGD_025 to N3076_Region": HAS_WATER_MOVEMENT,
+    "m11UGD_032 to N3056_Region": HAS_HEIGHT,
+    "m11UGD_036 to N3029_Region": (HAS_WATER_MOVEMENT | (HAS_DOUBLE_JUMP & HAS_DIMENSION_SHIFT)),
+    "m11UGD_036 to N3078_Region": HAS_WATER_MOVEMENT,
+    "m11UGD_040 to N3029_Region": HAS_HEIGHT,
+    "m11UGD_040 to N3078_Region": HAS_WATER_MOVEMENT,
+    "m11UGD_042 to N3076_Region": HAS_WATER_MOVEMENT,
+    "m11UGD_044 to N3076_Region": HAS_WATER_MOVEMENT,
+    "m11UGD_045 to N3076_Region": HAS_WATER_MOVEMENT,
+    "m11UGD_046 to N3098_Region": HAS_WATER_MOVEMENT,
+    "m12SND_015 to N3112_Region": HAS_HEIGHT,
+    "m12SND_017 to N3002_Region": (HAS_FLIGHT | HAS_REFLECTION_RAY),
+    "m12SND_027 to N2014_Region": (HAS_DOUBLE_JUMP | HAS_HIGH_JUMP | HAS_INVERT | HAS_ACCELERATOR),
+    "m14TAR_005 to N3101_Region": HAS_HEIGHT,
+    "m15JPN_007 to N3054_Region": HAS_HEIGHT,
+    "m15JPN_010 to N3035_Region": HAS_HEIGHT,
+    "m15JPN_010 to N3054_Region": HAS_HEIGHT,
+    "m15JPN_010 to N3117_Region": HAS_HEIGHT,
+    "m15JPN_010 to N3020_Region": HAS_HEIGHT,
+    "m15JPN_010 to N3074_Region": (HAS_INVERT | HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m15JPN_012 to N3117_Region": HAS_HEIGHT,
+    "m15JPN_012 to N3020_Region": HAS_HEIGHT,
+    "m88BKR_004 to N3106_1ST_Treasure_Region": HAS_CARPENTERS_KEY,
+    "m88BKR_004 to N3106_2ND_Treasure_Region": HAS_CARPENTERS_KEY,
+    "m88BKR_004 to N3057_Region": HAS_CARPENTERS_KEY,
+    "m88BKR_004 to N3106_Region": HAS_CARPENTERS_KEY,
+    "m17RVA_000 to N3032_Region": HAS_HEIGHT,
+    "m17RVA_001 to N3032_Region": HAS_HEIGHT,
+    "m17RVA_002 to N3071_Region": HAS_HEIGHT,
+    "m17RVA_003 to N3083_Region": HAS_HEIGHT,
+    "m17RVA_003 to N3032_Region": (HAS_HEIGHT | HAS_AEGIS_PLATE),
+    "m17RVA_003 to N3119_Region": (HAS_HEIGHT | HAS_AEGIS_PLATE),
+    "m17RVA_005 to N3083_Region": (HAS_INVERT | HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m17RVA_005 to N3119_Region": (HAS_INVERT | HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m17RVA_005 to N3123_Region": (HAS_INVERT | HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY),
+    "m17RVA_008 to N2006_Region": HAS_HEIGHT,
+    "m18ICE_012 to N3031_Region": HAS_HEIGHT,
+    "m18ICE_018 to N1008_Region": (HAS_INVERT | HAS_DIMENSION_SHIFT | HAS_REFLECTION_RAY | HAS_ACCELERATOR),
+    "m20JRN_000 to N3033_Region": HAS_FLIGHT,
+    "m20JRN_000 to N3032_Region": HAS_FLIGHT,
+    "m20JRN_000 to N3126_Region": HAS_FLIGHT,
+    "m20JRN_000 to N3127_Region": HAS_FLIGHT,
+    "m20JRN_001 to N3033_Region": HAS_FLIGHT,
+    "m20JRN_001 to N3102_Region": HAS_FLIGHT,
+    "m20JRN_001 to N3101_Region": HAS_FLIGHT,
+    "m20JRN_001 to N3031_Region": HAS_FLIGHT,
+    "m20JRN_001 to N3127_Region": HAS_HEIGHT,
+    "m51EBT_000 to N2015_Region": (HAS_DOUBLE_JUMP | HAS_DIMENSION_SHIFT),
+}
+
+ALL_ENTRANCE_RULES = ROOM_ENTRANCE_RULES | ENEMY_ENTRANCE_RULES
+
+
+def _without_shuffled_shards(rule: Rule) -> Rule:
+    """Treat vanilla Shards as game-side progression while preserving other requirements."""
+    if isinstance(rule, Has) and rule.item_name in SHARD_ITEMS:
+        return True_()
+    if isinstance(rule, HasAny) and any(name in SHARD_ITEMS for name in rule.item_names):
+        return True_()
+    if isinstance(rule, And):
+        children = tuple(_without_shuffled_shards(child) for child in rule.children)
+        children = tuple(child for child in children if not isinstance(child, True_))
+        return And(*children) if children else True_()
+    if isinstance(rule, Or):
+        children = tuple(_without_shuffled_shards(child) for child in rule.children)
+        return True_() if any(isinstance(child, True_) for child in children) else Or(*children)
+    return rule
+
+
+def _rule_for_world(world: RitualWorld, rule: Rule) -> Rule:
+    return rule if world.options.shuffle_shards else _without_shuffled_shards(rule)
+
+
+def set_all_rules(world: RitualWorld) -> None:
+    set_all_entrance_rules(world)
+    set_all_location_rules(world)
+    set_completion_condition(world)
+
+
+def set_all_entrance_rules(world: RitualWorld) -> None:
+    if hasattr(world, "logic_entrance_rules"):
+        for entrance_name, rule in world.logic_entrance_rules.items():
+            world.set_rule(world.get_entrance(entrance_name), _rule_for_world(world, rule))
+        return
+    global ALL_ENTRANCE_RULES
+    difficulty = world.options.difficulty
+
+    if difficulty == difficulty.option_normal:
+        ALL_ENTRANCE_RULES = ROOM_ENTRANCE_RULES | ENEMY_ENTRANCE_RULES | ENEMY_NORMAL_ENTRANCE_RULES
+    elif difficulty in (difficulty.option_hard, difficulty.option_nightmare):
+        ALL_ENTRANCE_RULES = ROOM_ENTRANCE_RULES | ENEMY_ENTRANCE_RULES | ENEMY_HARD_ENTRANCE_RULES | ENEMY_ENTRANCE_RULES
+
+
+    for entrance in world.get_entrances():
+        rule = ALL_ENTRANCE_RULES.get(entrance.name)
+        if rule is not None:
+            world.set_rule(entrance, _rule_for_world(world, rule))
+
+def set_all_location_rules(world: RitualWorld) -> None:
+    if hasattr(world, "logic_model"):
+        return
+    for location in world.get_locations():
+        data = ALL_RITUAL_LOCATIONS.get(location.name)
+        if data is None:
+            continue
+        internal_name = data.native_name
+        base_name = internal_name.rsplit(".", 1)[0] if "." in internal_name else internal_name
+        rule = LOCATION_RULES.get(internal_name, LOCATION_RULES.get(base_name))
+        if rule is None:
+            continue
+        world.set_rule(location, _rule_for_world(world, rule))
+
+def set_completion_condition(world: RitualWorld) -> None:
+    world.set_completion_rule(Has("Victory"))
