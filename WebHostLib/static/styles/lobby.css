@@ -43,7 +43,7 @@
 .lobby-title-search label {
     display: block;
     margin-bottom: 6px;
-    color: #ffdd5a;
+    color: #B9E4E8;
 }
 
 #lobby-title-search {
@@ -72,13 +72,13 @@
 }
 
 .lobby-filter-button:hover {
-    border-color: #ffdd5a;
+    border-color: #B9E4E8;
 }
 
 .lobby-filter-button[aria-pressed="true"] {
-    border-color: #ffdd5a;
+    border-color: #B9E4E8;
     background: #167D8D;
-    color: #ffdd5a;
+    color: #B9E4E8;
 }
 
 .lobby-filter-button[aria-pressed="true"]::before {
@@ -87,7 +87,7 @@
 
 #lobby-title-search:focus-visible,
 .lobby-filter-button:focus-visible {
-    outline: 2px solid #ffdd5a;
+    outline: 2px solid #B9E4E8;
     outline-offset: 3px;
 }
 
@@ -114,7 +114,7 @@
 
 #lobby-table th {
     font-family: Inter-Medium, sans-serif;
-    color: #ffdd5a;
+    color: #B9E4E8;
 }
 
 #lobby-table tr:hover {
@@ -128,7 +128,7 @@
 
 .no-lobbies {
     text-align: center !important;
-    color: #ffdd5a;
+    color: #B9E4E8;
     font-size: 20px;
 }
 
@@ -244,7 +244,7 @@
 #lobby-sidebar h3 {
     margin-top: -2px;
     margin-bottom: 10px;
-    color: #ffdd5a;
+    color: #B9E4E8;
 }
 
 .lobby-sidebar-title {
@@ -292,7 +292,7 @@
 
 .lobby-player strong {
     font-size: 1rem;
-    color: #ffdd5a;
+    color: #B9E4E8;
     flex: 1;
 }
 
@@ -335,7 +335,7 @@
 
 .yaml-game-name {
     flex: 1;
-    color: #ffdd5a;
+    color: #B9E4E8;
     font-weight: bold;
     font-size: 0.85rem;
     overflow: hidden;
@@ -447,7 +447,7 @@ a.yaml-game-name:hover {
 
 .drop-zone p {
     margin: 0;
-    color: #ffdd5a;
+    color: #B9E4E8;
     font-size: 0.8rem;
 }
 
@@ -851,7 +851,7 @@ a.lobby-btn-primary:hover {
 
 .server-password-reveal .password-value {
     display: none;
-    color: #ffdd5a;
+    color: #B9E4E8;
     font-family: monospace;
     user-select: all;
 }
@@ -972,7 +972,7 @@ a.lobby-btn-primary:hover {
     position: absolute;
     top: -0.65em;
     right: -0.65em;
-    color: #ffdd5a;
+    color: #B9E4E8;
     font-size: 0.68rem;
     line-height: 1;
     text-shadow: 0 0 2px #000, 0 0 5px #ff9d00;
@@ -1142,7 +1142,7 @@ a.lobby-btn-primary:hover {
     border: 1px solid rgba(255, 255, 255, 0.35);
     border-radius: 3px;
     background: rgba(0, 0, 0, 0.25);
-    color: #ffdd5a;
+    color: #B9E4E8;
     cursor: pointer;
     font-size: 0.9rem;
     line-height: 1;
@@ -1153,13 +1153,13 @@ a.lobby-btn-primary:hover {
 .yaml-actions-toggle.is-open,
 .yaml-actions:focus-within .yaml-actions-toggle {
     background: rgba(255, 255, 255, 0.12);
-    border-color: #ffdd5a;
+    border-color: #B9E4E8;
 }
 
 .yaml-actions-toggle:active {
     padding: 0;
     margin: 0;
-    border: 1px solid #ffdd5a;
+    border: 1px solid #B9E4E8;
 }
 
 .yaml-actions-menu {
@@ -1205,7 +1205,7 @@ a.lobby-btn-primary:hover {
 .yaml-actions-menu .yaml-menu-item:hover,
 .yaml-actions-menu .yaml-view-btn:hover {
     background: rgba(255, 255, 255, 0.12);
-    color: #ffdd5a;
+    color: #B9E4E8;
 }
 
 .yaml-actions-menu .yaml-delete-btn {
@@ -1235,7 +1235,7 @@ a.lobby-btn-primary:hover {
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    color: #ffdd5a;
+    color: #B9E4E8;
 }
 
 .yaml-submenu-arrow {
@@ -1356,7 +1356,7 @@ a.lobby-btn-primary:hover {
 #yaml-view-filename {
     font-family: monospace;
     font-size: 0.95rem;
-    color: #ffdd5a;
+    color: #B9E4E8;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1421,7 +1421,7 @@ a.lobby-btn-primary:hover {
 
 #my-lobby-table th {
     font-family: Inter-Medium, sans-serif;
-    color: #ffdd5a;
+    color: #B9E4E8;
 }
 
 #my-lobby-table tr:hover {
@@ -1899,7 +1899,7 @@ a.lobby-btn-primary:hover {
     padding: 0;
     border: 0;
     background: transparent;
-    color: #ffdd5a;
+    color: #B9E4E8;
     font: inherit;
     line-height: inherit;
     text-decoration: underline;
