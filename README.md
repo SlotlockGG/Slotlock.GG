@@ -14,7 +14,16 @@ Slotlock.GG is a fork of [MultiworldGG](https://github.com/MultiworldGG/Multiwor
 
 ## Games
 
-Slotlock.GG does not bundle any games yet. Games can be added as `.apworld` files with the "Install APWorld" option in the launcher.
+Slotlock.GG ships with these games:
+
+| Game | World version | Authors |
+| --- | --- | --- |
+| Gravity Circuit (MuratDev's Implementation) | 1.1.1 | Murat Kaan Tekeli |
+| Neon White | 0.2.0 | Badhamknibbs, stxticOVFL |
+| Ship of Harkinian | 1.4.1 | aMannus, jeromkiller, ScipioWright and the Ship of Harkinian Archipelago contributors |
+| SlotLock | 0.11.3 | Sandra (TheSandromatic) |
+
+Universal Tracker is included as well. More games can be added as `.apworld` files with the "Install APWorld" option in the launcher.
 
 ## History
 
