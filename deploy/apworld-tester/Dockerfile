@@ -35,7 +35,7 @@ WORKDIR /ap/archipelago
 
 # Some requirements build from source; the compilers are removed again once everything is installed.
 # hadolint ignore=DL3008
-RUN apt-get update && apt-get install -y --no-install-recommends gcc g++ libc6-dev && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends gcc g++ libc6-dev pkg-config libcairo2-dev libcairo2 && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
@@ -46,7 +46,7 @@ RUN find worlds -mindepth 1 -maxdepth 1 -type d \
         ! -name generic ! -name tracker ! -name tracker_addons ! -name _bizhawk ! -name _manual \
         -exec rm -rf {} + && \
     python ModuleUpdate.py -y && \
-    apt-get purge -y gcc g++ libc6-dev && apt-get autoremove -y
+    apt-get purge -y gcc g++ libc6-dev pkg-config libcairo2-dev && apt-get autoremove -y
 
 COPY --from=fuzzer /fuzzer/fuzz.py /fuzzer/fuzz.py
 COPY --from=fuzzer /fuzzer/hooks /fuzzer/hooks
