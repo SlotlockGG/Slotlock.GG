@@ -1,0 +1,236 @@
+
+// Assembly-CSharp, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+// UILocalizedStringParametrizer
+using System;
+using System.Runtime.CompilerServices;
+using Il2CppInterop.Common.Attributes;
+using Il2CppInterop.Runtime;
+using Il2CppInterop.Runtime.InteropTypes;
+using Il2CppInterop.Runtime.Runtime;
+using UnityEngine;
+
+public class UILocalizedStringParametrizer : MonoBehaviour
+{
+	public enum ParameterType
+	{
+		String,
+		Int,
+		Float,
+		Bool
+	}
+
+	private static readonly IntPtr NativeFieldInfoPtr_targetLocalizedString;
+
+	private static readonly IntPtr NativeFieldInfoPtr_parameterKey;
+
+	private static readonly IntPtr NativeFieldInfoPtr_defaultParameterType;
+
+	private static readonly IntPtr NativeFieldInfoPtr_defaultString;
+
+	private static readonly IntPtr NativeFieldInfoPtr_defaultInt;
+
+	private static readonly IntPtr NativeFieldInfoPtr_defaultFloat;
+
+	private static readonly IntPtr NativeFieldInfoPtr_defaultBool;
+
+	private static readonly IntPtr NativeMethodInfoPtr_OnEnable_Private_Void_0;
+
+	private static readonly IntPtr NativeMethodInfoPtr_SetStringVariable_Public_Void_String_0;
+
+	private static readonly IntPtr NativeMethodInfoPtr_SetIntVariable_Public_Void_Int32_0;
+
+	private static readonly IntPtr NativeMethodInfoPtr_SetFloatVariable_Public_Void_Single_0;
+
+	private static readonly IntPtr NativeMethodInfoPtr_SetBoolVariable_Public_Void_Boolean_0;
+
+	private static readonly IntPtr NativeMethodInfoPtr__ctor_Public_Void_0;
+
+	public unsafe UILocalizedString targetLocalizedString
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_targetLocalizedString);
+			IntPtr intPtr = *(IntPtr*)num;
+			return (intPtr != (IntPtr)0) ? Il2CppObjectPool.Get<UILocalizedString>(intPtr) : null;
+		}
+		set
+		{
+			IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_targetLocalizedString)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)uILocalizedString));
+		}
+	}
+
+	public unsafe string parameterKey
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_parameterKey);
+			return IL2CPP.Il2CppStringToManaged(*(IntPtr*)num);
+		}
+		set
+		{
+			IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_parameterKey)), IL2CPP.ManagedStringToIl2Cpp(text));
+		}
+	}
+
+	public unsafe ParameterType defaultParameterType
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_defaultParameterType);
+			return *(ParameterType*)num;
+		}
+		set
+		{
+			*(ParameterType*)((nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_defaultParameterType)) = parameterType;
+		}
+	}
+
+	public unsafe string defaultString
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_defaultString);
+			return IL2CPP.Il2CppStringToManaged(*(IntPtr*)num);
+		}
+		set
+		{
+			IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_defaultString)), IL2CPP.ManagedStringToIl2Cpp(text));
+		}
+	}
+
+	public unsafe int defaultInt
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_defaultInt);
+			return *(int*)num;
+		}
+		set
+		{
+			*(int*)((nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_defaultInt)) = num;
+		}
+	}
+
+	public unsafe float defaultFloat
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_defaultFloat);
+			return *(float*)num;
+		}
+		set
+		{
+			*(float*)((nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_defaultFloat)) = num;
+		}
+	}
+
+	public unsafe bool defaultBool
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_defaultBool);
+			return *(bool*)num;
+		}
+		set
+		{
+			*(bool*)((nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_defaultBool)) = flag;
+		}
+	}
+
+	static UILocalizedStringParametrizer()
+	{
+		Il2CppClassPointerStore<UILocalizedStringParametrizer>.NativeClassPtr = IL2CPP.GetIl2CppClass("Assembly-CSharp.dll", "", "UILocalizedStringParametrizer");
+		IL2CPP.il2cpp_runtime_class_init(Il2CppClassPointerStore<UILocalizedStringParametrizer>.NativeClassPtr);
+		NativeFieldInfoPtr_targetLocalizedString = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<UILocalizedStringParametrizer>.NativeClassPtr, "targetLocalizedString");
+		NativeFieldInfoPtr_parameterKey = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<UILocalizedStringParametrizer>.NativeClassPtr, "parameterKey");
+		NativeFieldInfoPtr_defaultParameterType = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<UILocalizedStringParametrizer>.NativeClassPtr, "defaultParameterType");
+		NativeFieldInfoPtr_defaultString = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<UILocalizedStringParametrizer>.NativeClassPtr, "defaultString");
+		NativeFieldInfoPtr_defaultInt = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<UILocalizedStringParametrizer>.NativeClassPtr, "defaultInt");
+		NativeFieldInfoPtr_defaultFloat = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<UILocalizedStringParametrizer>.NativeClassPtr, "defaultFloat");
+		NativeFieldInfoPtr_defaultBool = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<UILocalizedStringParametrizer>.NativeClassPtr, "defaultBool");
+		NativeMethodInfoPtr_OnEnable_Private_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<UILocalizedStringParametrizer>.NativeClassPtr, 100684430);
+		NativeMethodInfoPtr_SetStringVariable_Public_Void_String_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<UILocalizedStringParametrizer>.NativeClassPtr, 100684431);
+		NativeMethodInfoPtr_SetIntVariable_Public_Void_Int32_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<UILocalizedStringParametrizer>.NativeClassPtr, 100684432);
+		NativeMethodInfoPtr_SetFloatVariable_Public_Void_Single_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<UILocalizedStringParametrizer>.NativeClassPtr, 100684433);
+		NativeMethodInfoPtr_SetBoolVariable_Public_Void_Boolean_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<UILocalizedStringParametrizer>.NativeClassPtr, 100684434);
+		NativeMethodInfoPtr__ctor_Public_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<UILocalizedStringParametrizer>.NativeClassPtr, 100684435);
+	}
+
+	[CallerCount(0)]
+	[CachedScanResults(RefRangeStart = 0, RefRangeEnd = 0, XrefRangeStart = 201222, XrefRangeEnd = 201268, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void OnEnable()
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		IntPtr* ptr = null;
+		Unsafe.SkipInit(out IntPtr intPtr2);
+		IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_OnEnable_Private_Void_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(0)]
+	[CachedScanResults(RefRangeStart = 0, RefRangeEnd = 0, XrefRangeStart = 201268, XrefRangeEnd = 201279, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void SetStringVariable(string variable)
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		IntPtr* ptr = stackalloc IntPtr[1];
+		*ptr = IL2CPP.ManagedStringToIl2Cpp(variable);
+		Unsafe.SkipInit(out IntPtr intPtr2);
+		IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_SetStringVariable_Public_Void_String_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(0)]
+	[CachedScanResults(RefRangeStart = 0, RefRangeEnd = 0, XrefRangeStart = 201279, XrefRangeEnd = 201290, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void SetIntVariable(int variable)
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		IntPtr* ptr = stackalloc IntPtr[1];
+		*ptr = (nint)(&variable);
+		Unsafe.SkipInit(out IntPtr intPtr2);
+		IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_SetIntVariable_Public_Void_Int32_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(0)]
+	[CachedScanResults(RefRangeStart = 0, RefRangeEnd = 0, XrefRangeStart = 201290, XrefRangeEnd = 201301, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void SetFloatVariable(float variable)
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		IntPtr* ptr = stackalloc IntPtr[1];
+		*ptr = (nint)(&variable);
+		Unsafe.SkipInit(out IntPtr intPtr2);
+		IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_SetFloatVariable_Public_Void_Single_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(0)]
+	[CachedScanResults(RefRangeStart = 0, RefRangeEnd = 0, XrefRangeStart = 201301, XrefRangeEnd = 201312, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void SetBoolVariable(bool variable)
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		IntPtr* ptr = stackalloc IntPtr[1];
+		*ptr = (nint)(&variable);
+		Unsafe.SkipInit(out IntPtr intPtr2);
+		IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_SetBoolVariable_Public_Void_Boolean_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(230)]
+	[CachedScanResults(RefRangeStart = 194, RefRangeEnd = 424, XrefRangeStart = 194, XrefRangeEnd = 424, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe UILocalizedStringParametrizer()
+		: this(IL2CPP.il2cpp_object_new(Il2CppClassPointerStore<UILocalizedStringParametrizer>.NativeClassPtr))
+	{
+		IntPtr* ptr = null;
+		Unsafe.SkipInit(out IntPtr intPtr2);
+		IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr__ctor_Public_Void_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	public UILocalizedStringParametrizer(IntPtr pointer)
+		: base(pointer)
+	{
+	}
+}

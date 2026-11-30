@@ -1,0 +1,198 @@
+
+// Assembly-CSharp, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+// InventoryItemDisplayBase
+using System;
+using System.Runtime.CompilerServices;
+using Il2CppInterop.Common.Attributes;
+using Il2CppInterop.Runtime;
+using Il2CppInterop.Runtime.InteropTypes;
+using Il2CppInterop.Runtime.Runtime;
+using UnityEngine.Events;
+using UnityEngine.UI;
+
+public class InventoryItemDisplayBase : InventoryItemDisplay
+{
+	private static readonly IntPtr NativeFieldInfoPtr_itemIconImage;
+
+	private static readonly IntPtr NativeFieldInfoPtr_itemNameText;
+
+	private static readonly IntPtr NativeFieldInfoPtr_itemDescriptionText;
+
+	private static readonly IntPtr NativeFieldInfoPtr_itemSecondaryDescritpionText;
+
+	private static readonly IntPtr NativeFieldInfoPtr_onSetDisplayItemValid;
+
+	private static readonly IntPtr NativeFieldInfoPtr_onSetDisplayItemNull;
+
+	private static readonly IntPtr NativeFieldInfoPtr_onDisplayedItemWithLore;
+
+	private static readonly IntPtr NativeFieldInfoPtr_onDisplayedItemWithoutLore;
+
+	private static readonly IntPtr NativeMethodInfoPtr_SetItemToDisplay_Public_Virtual_Void_ItemData_0;
+
+	private static readonly IntPtr NativeMethodInfoPtr__ctor_Public_Void_0;
+
+	public unsafe Image itemIconImage
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_itemIconImage);
+			IntPtr intPtr = *(IntPtr*)num;
+			return (intPtr != (IntPtr)0) ? Il2CppObjectPool.Get<Image>(intPtr) : null;
+		}
+		set
+		{
+			IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_itemIconImage)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)image));
+		}
+	}
+
+	public unsafe UILocalizedString itemNameText
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_itemNameText);
+			IntPtr intPtr = *(IntPtr*)num;
+			return (intPtr != (IntPtr)0) ? Il2CppObjectPool.Get<UILocalizedString>(intPtr) : null;
+		}
+		set
+		{
+			IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_itemNameText)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)uILocalizedString));
+		}
+	}
+
+	public unsafe UILocalizedString itemDescriptionText
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_itemDescriptionText);
+			IntPtr intPtr = *(IntPtr*)num;
+			return (intPtr != (IntPtr)0) ? Il2CppObjectPool.Get<UILocalizedString>(intPtr) : null;
+		}
+		set
+		{
+			IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_itemDescriptionText)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)uILocalizedString));
+		}
+	}
+
+	public unsafe UILocalizedString itemSecondaryDescritpionText
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_itemSecondaryDescritpionText);
+			IntPtr intPtr = *(IntPtr*)num;
+			return (intPtr != (IntPtr)0) ? Il2CppObjectPool.Get<UILocalizedString>(intPtr) : null;
+		}
+		set
+		{
+			IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_itemSecondaryDescritpionText)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)uILocalizedString));
+		}
+	}
+
+	public unsafe UnityEvent onSetDisplayItemValid
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_onSetDisplayItemValid);
+			IntPtr intPtr = *(IntPtr*)num;
+			return (intPtr != (IntPtr)0) ? Il2CppObjectPool.Get<UnityEvent>(intPtr) : null;
+		}
+		set
+		{
+			IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_onSetDisplayItemValid)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)unityEvent));
+		}
+	}
+
+	public unsafe UnityEvent onSetDisplayItemNull
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_onSetDisplayItemNull);
+			IntPtr intPtr = *(IntPtr*)num;
+			return (intPtr != (IntPtr)0) ? Il2CppObjectPool.Get<UnityEvent>(intPtr) : null;
+		}
+		set
+		{
+			IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_onSetDisplayItemNull)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)unityEvent));
+		}
+	}
+
+	public unsafe UnityEvent onDisplayedItemWithLore
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_onDisplayedItemWithLore);
+			IntPtr intPtr = *(IntPtr*)num;
+			return (intPtr != (IntPtr)0) ? Il2CppObjectPool.Get<UnityEvent>(intPtr) : null;
+		}
+		set
+		{
+			IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_onDisplayedItemWithLore)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)unityEvent));
+		}
+	}
+
+	public unsafe UnityEvent onDisplayedItemWithoutLore
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_onDisplayedItemWithoutLore);
+			IntPtr intPtr = *(IntPtr*)num;
+			return (intPtr != (IntPtr)0) ? Il2CppObjectPool.Get<UnityEvent>(intPtr) : null;
+		}
+		set
+		{
+			IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_onDisplayedItemWithoutLore)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)unityEvent));
+		}
+	}
+
+	static InventoryItemDisplayBase()
+	{
+		Il2CppClassPointerStore<InventoryItemDisplayBase>.NativeClassPtr = IL2CPP.GetIl2CppClass("Assembly-CSharp.dll", "", "InventoryItemDisplayBase");
+		IL2CPP.il2cpp_runtime_class_init(Il2CppClassPointerStore<InventoryItemDisplayBase>.NativeClassPtr);
+		NativeFieldInfoPtr_itemIconImage = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<InventoryItemDisplayBase>.NativeClassPtr, "itemIconImage");
+		NativeFieldInfoPtr_itemNameText = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<InventoryItemDisplayBase>.NativeClassPtr, "itemNameText");
+		NativeFieldInfoPtr_itemDescriptionText = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<InventoryItemDisplayBase>.NativeClassPtr, "itemDescriptionText");
+		NativeFieldInfoPtr_itemSecondaryDescritpionText = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<InventoryItemDisplayBase>.NativeClassPtr, "itemSecondaryDescritpionText");
+		NativeFieldInfoPtr_onSetDisplayItemValid = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<InventoryItemDisplayBase>.NativeClassPtr, "onSetDisplayItemValid");
+		NativeFieldInfoPtr_onSetDisplayItemNull = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<InventoryItemDisplayBase>.NativeClassPtr, "onSetDisplayItemNull");
+		NativeFieldInfoPtr_onDisplayedItemWithLore = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<InventoryItemDisplayBase>.NativeClassPtr, "onDisplayedItemWithLore");
+		NativeFieldInfoPtr_onDisplayedItemWithoutLore = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<InventoryItemDisplayBase>.NativeClassPtr, "onDisplayedItemWithoutLore");
+		NativeMethodInfoPtr_SetItemToDisplay_Public_Virtual_Void_ItemData_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<InventoryItemDisplayBase>.NativeClassPtr, 100682129);
+		NativeMethodInfoPtr__ctor_Public_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<InventoryItemDisplayBase>.NativeClassPtr, 100682130);
+	}
+
+	[CallerCount(1)]
+	[CachedScanResults(RefRangeStart = 183475, RefRangeEnd = 183476, XrefRangeStart = 183443, XrefRangeEnd = 183475, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe override void SetItemToDisplay(ItemData item)
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		IntPtr* ptr = stackalloc IntPtr[1];
+		*ptr = IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)item);
+		Unsafe.SkipInit(out IntPtr intPtr2);
+		IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(IL2CPP.il2cpp_object_get_virtual_method(IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)this), NativeMethodInfoPtr_SetItemToDisplay_Public_Virtual_Void_ItemData_0), IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(230)]
+	[CachedScanResults(RefRangeStart = 194, RefRangeEnd = 424, XrefRangeStart = 194, XrefRangeEnd = 424, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe InventoryItemDisplayBase()
+		: this(IL2CPP.il2cpp_object_new(Il2CppClassPointerStore<InventoryItemDisplayBase>.NativeClassPtr))
+	{
+		IntPtr* ptr = null;
+		Unsafe.SkipInit(out IntPtr intPtr2);
+		IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr__ctor_Public_Void_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	public InventoryItemDisplayBase(IntPtr pointer)
+		: base(pointer)
+	{
+	}
+}

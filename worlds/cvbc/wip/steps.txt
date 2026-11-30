@@ -1,0 +1,127 @@
+=====================================================================
+  ARCHIPELAGO - Castlevania: Belmont's Curse (worlds/cvbc)
+  Feuille de route
+=====================================================================
+
+Infos techniques
+----------------
+- Moteur : Unity, build IL2CPP (GameAssembly.dll + global-metadata.dat)
+- Outils côté jeu : BepInEx 6 (Bleeding Edge, IL2CPP), Il2CppInterop,
+  Cpp2IL / Il2CppDumper, UnityExplorer, AssetRipper (bundles Addressables)
+- Lib client AP : Archipelago.MultiClient.Net (C#)
+- Nom du jeu (IDENTIQUE dans l'APWorld et le client) :
+  "Castlevania: Belmont's Curse"
+
+
+---------------------------------------------------------------------
+PHASE 1 - Inventaire du jeu (aucun code)
+---------------------------------------------------------------------
+[ ] Tableur avec les onglets : Items / Locations / Régions /
+    Boss / Fins / Ennemis / Effets de statut
+[ ] Lister tous les items, par catégorie :
+    Reliques, Armes, Indices, Cartes de Tarot,
+    Augmentations (PV, PM, ATK, DEF), Works of Mercy upgrades,
+    Objets clefs & capacités de déplacement
+[ ] Lister toutes les locations (zone, sous-zone, type de check,
+    item vanilla)
+[ ] Cartographier les zones / sous-zones et leurs connexions,
+    avec ce qui est requis pour passer
+[ ] Lister les salles de boss + la capacité requise pour EN SORTIR
+[ ] Noter les conditions des 3 fins (Mauvaise / Normale / Vraie)
+[ ] Groupes d'armes progressives (catégorie + ordre des tiers)
+[ ] Ennemis qui ne doivent JAMAIS être randomisés
+[ ] Effets de statut utilisables comme pièges
+[ ] (Bonus) Extraire les données du jeu (AssetRipper / dump IL2CPP)
+    pour récupérer les noms/IDs internes des items
+
+
+---------------------------------------------------------------------
+PHASE 2 - APWorld (Python)
+---------------------------------------------------------------------
+[ ] Types.py     : classes Item/Location du jeu, ItemData, LocData
+[ ] Items.py     : table complète, IDs par plages de catégorie,
+                   classifications (progression/useful/filler/trap)
+[ ] Locations.py : table complète, IDs par plages de catégorie
+[ ] Regions.py   : zones / sous-zones / connexions
+[ ] Rules.py     : règles d'accès (capacités, objets clefs,
+                   sortie des salles de boss)
+[ ] Options.py   :
+      - randomisation par catégorie entière (toggle x7)
+      - armes progressives (on/off)
+      - Works of Mercy dans la rando (on/off)
+      - objectif : Mauvaise / Normale / Vraie fin
+      - pièges (chance + poids par effet de statut)
+      - DeathLink + nombre de morts avant déclenchement (1 à 5)
+      - plus tard : rando ennemis, rando salles de boss, rando entrées
+[ ] __init__.py  : World, create_regions, create_items, set_rules,
+                   fill_slot_data, condition de victoire
+[ ] Docs : en_Castlevania Belmont's Curse.md + setup_en.md
+[ ] Générer des seeds en boucle avec un YAML de test
+[ ] Tests dans test/ (WorldTestBase) : toutes les fins atteignables,
+    pas de seed bloquée
+
+
+---------------------------------------------------------------------
+PHASE 3 - Proof of concept côté jeu
+---------------------------------------------------------------------
+[ ] Installer BepInEx 6 IL2CPP + UnityExplorer
+[ ] Dumper GameAssembly.dll (Cpp2IL / Il2CppDumper)
+[ ] Trouver : ramassage d'item, ajout à l'inventaire, sauvegarde,
+    flags de coffres / events
+[ ] Plugin minimal :
+      - détecter un pickup (patch Harmony)
+      - bloquer l'item vanilla
+      - donner un item arbitraire
+>>> Si ces 3 points marchent, le projet est viable.
+
+
+---------------------------------------------------------------------
+PHASE 4 - Client (plugin BepInEx)
+---------------------------------------------------------------------
+[ ] Archipelago.MultiClient.Net
+[ ] Menu de connexion (adresse, slot, mot de passe)
+[ ] Lecture des options via slot_data
+[ ] Envoi des checks / réception des items
+[ ] Index des items reçus sauvegardé dans la save (pas de doublons)
+[ ] Blocage physique des salles de boss tant que la capacité de
+    sortie n'est pas obtenue (anti-softlock)
+[ ] Conditions de victoire (3 fins)
+[ ] Pièges (effets de statut) + DeathLink
+[ ] Distribution simple (un zip / installeur tout-en-un)
+
+
+---------------------------------------------------------------------
+PHASE 5 - Tracker
+---------------------------------------------------------------------
+[ ] Vérifier que Universal Tracker fonctionne avec l'APWorld
+[ ] (Plus tard) Pack PopTracker avec carte
+
+
+---------------------------------------------------------------------
+Objectif v0.1 (motivation !)
+---------------------------------------------------------------------
+Capacités de déplacement + objets clefs + coffres, objectif = Fin
+Normale. Une seed jouable de bout en bout avant tout le reste.
+
+
+3. Ordre de travail conseillé
+
+Avance par petites étapes, et génère une seed après chacune :
+
+Remettre les fichiers d’aplomb et remplacer "APSkeleton" par le vrai nom du jeu, en un seul endroit (GAME_NAME).
+Écrire Types.py, puis générer Items.py et Locations.py depuis le classeur.
+Écrire Regions.py sans aucune règle. Tout est accessible, la seed doit générer. C’est ton premier jalon.
+Écrire Rules.py zone par zone : les connexions d’abord, puis les locations. Génère après chaque zone.
+Écrire Options.py et la logique de create_itempool : catégories mélangées ou vanilla, progressifs, pièges.
+Ajouter les events de fin et la condition de victoire selon le goal.
+Écrire les tests, puis la documentation.
+
+Pour tester, depuis la racine du dépôt :
+
+python Launcher.py, puis « Generate Template Options », te donne un YAML d’exemple. Mets-le dans le dossier Players/.
+python Generate.py génère la seed dans output/. Le spoiler log te montre où chaque item a atterri.
+Pour les tests : pip install pytest pytest-subtests, puis $env:AP_TEST_WORLDS="cvbc"; pytest sous PowerShell.
+
+Si tu veux, je peux préparer les deux premières étapes : remettre les fichiers en ordre et écrire le script qui génère Items.py et Locations.py depuis le classeur. Tu partirais ainsi d’une base qui génère déjà une seed. Corrige d’abord Judge/Justice et Blood/Bloody dans le classeur, ou dis-moi quelle orthographe garder.
+
+Ce contenu est déjà sur GitHub depuis que tu as mergé ta propre version (PR #1). Ma branche locale est donc obsolète : je la supprime de ma copie de travail plutôt que de la pousser.

@@ -1,0 +1,661 @@
+
+// Assembly-CSharp, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+// ItemAcquisitionGlobalController
+using System;
+using System.Runtime.CompilerServices;
+using Doozy.Runtime.UIManager.Containers;
+using Il2CppInterop.Common.Attributes;
+using Il2CppInterop.Runtime;
+using Il2CppInterop.Runtime.InteropTypes;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using Il2CppInterop.Runtime.Runtime;
+using Il2CppSystem;
+using UnityEngine;
+
+public class ItemAcquisitionGlobalController : MonoBehaviour
+{
+	private static readonly System.IntPtr NativeFieldInfoPtr__instance;
+
+	private static readonly System.IntPtr NativeFieldInfoPtr_foundEquippableView;
+
+	private static readonly System.IntPtr NativeFieldInfoPtr_arcanaAcquisitionController;
+
+	private static readonly System.IntPtr NativeFieldInfoPtr_weaponAcquisitionController;
+
+	private static readonly System.IntPtr NativeFieldInfoPtr_spellAcquisitionController;
+
+	private static readonly System.IntPtr NativeFieldInfoPtr_vaniaAcquisitionController;
+
+	private static readonly System.IntPtr NativeFieldInfoPtr_charmAcquisitionController;
+
+	private static readonly System.IntPtr NativeFieldInfoPtr_questItemAcquisitionController;
+
+	private static readonly System.IntPtr NativeFieldInfoPtr_healthCollectibleAcquisitionController;
+
+	private static readonly System.IntPtr NativeFieldInfoPtr_manaCollectibleAcquisitionController;
+
+	private static readonly System.IntPtr NativeFieldInfoPtr_arcanaDiscoveryController;
+
+	private static readonly System.IntPtr NativeFieldInfoPtr_DOOZY_STREAM_CODEX_NAME;
+
+	private static readonly System.IntPtr NativeFieldInfoPtr_DOOZY_STREAM_CLUE_PICKED;
+
+	private static readonly System.IntPtr NativeFieldInfoPtr__currentItem;
+
+	private static readonly System.IntPtr NativeFieldInfoPtr__currentItems;
+
+	private static readonly System.IntPtr NativeFieldInfoPtr__currentItemIndex;
+
+	private static readonly System.IntPtr NativeFieldInfoPtr__currentArcanaDiscoveryCharacterID;
+
+	private static readonly System.IntPtr NativeFieldInfoPtr__onViewVisible;
+
+	private static readonly System.IntPtr NativeMethodInfoPtr_InitStatic_Private_Static_Void_0;
+
+	private static readonly System.IntPtr NativeMethodInfoPtr_GetInstance_Public_Static_ItemAcquisitionGlobalController_0;
+
+	private static readonly System.IntPtr NativeMethodInfoPtr_Awake_Private_Void_0;
+
+	private static readonly System.IntPtr NativeMethodInfoPtr_OnDestroy_Private_Void_0;
+
+	private static readonly System.IntPtr NativeMethodInfoPtr_OnGameMenuClosed_Public_Void_0;
+
+	private static readonly System.IntPtr NativeMethodInfoPtr_ResumeCurrentAcquisition_Private_Void_0;
+
+	private static readonly System.IntPtr NativeMethodInfoPtr_IsAcquisitionSequenceFinished_Public_Boolean_0;
+
+	private static readonly System.IntPtr NativeMethodInfoPtr_OpenAcquisitionFromHealthCollectible_Public_Void_0;
+
+	private static readonly System.IntPtr NativeMethodInfoPtr_OpenAcquisitionFromManaCollectible_Public_Void_0;
+
+	private static readonly System.IntPtr NativeMethodInfoPtr_OpenArcanaDiscovery_Public_Void_CharacterID_0;
+
+	private static readonly System.IntPtr NativeMethodInfoPtr_ShowArcanaDiscoveryAcquisition_Private_Void_0;
+
+	private static readonly System.IntPtr NativeMethodInfoPtr_CloseArcanaDiscovery_Private_Void_0;
+
+	private static readonly System.IntPtr NativeMethodInfoPtr_OpenAcquisitionForItems_Public_Void_Il2CppReferenceArray_1_ItemData_0;
+
+	private static readonly System.IntPtr NativeMethodInfoPtr_StartItemsAcquisitionSequence_Private_Void_0;
+
+	private static readonly System.IntPtr NativeMethodInfoPtr_TryOpenNextAcquisitionView_Private_Void_0;
+
+	private static readonly System.IntPtr NativeMethodInfoPtr_ShouldShowArcanaAcquisition_Private_Boolean_byref_CharacterID_0;
+
+	private static readonly System.IntPtr NativeMethodInfoPtr_TryOpenCurrentAcquisitionView_Private_Void_0;
+
+	private static readonly System.IntPtr NativeMethodInfoPtr_OnCloseSingleAcquisition_Private_Void_0;
+
+	private static readonly System.IntPtr NativeMethodInfoPtr_OnQuickEquipOpenBuildView_Private_Void_0;
+
+	private static readonly System.IntPtr NativeMethodInfoPtr_ConcludeAcquisitionSequence_Private_Void_0;
+
+	private static readonly System.IntPtr NativeMethodInfoPtr__ctor_Public_Void_0;
+
+	private static readonly System.IntPtr NativeMethodInfoPtr__Awake_b__20_0_Private_Void_0;
+
+	public unsafe static ItemAcquisitionGlobalController _instance
+	{
+		get
+		{
+			Unsafe.SkipInit(out System.IntPtr intPtr);
+			IL2CPP.il2cpp_field_static_get_value(NativeFieldInfoPtr__instance, (void*)(&intPtr));
+			System.IntPtr intPtr2 = intPtr;
+			return (intPtr2 != (System.IntPtr)0) ? Il2CppObjectPool.Get<ItemAcquisitionGlobalController>(intPtr2) : null;
+		}
+		set
+		{
+			IL2CPP.il2cpp_field_static_set_value(NativeFieldInfoPtr__instance, (void*)IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)itemAcquisitionGlobalController));
+		}
+	}
+
+	public unsafe UIContainer foundEquippableView
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_foundEquippableView);
+			System.IntPtr intPtr = *(System.IntPtr*)num;
+			return (intPtr != (System.IntPtr)0) ? Il2CppObjectPool.Get<UIContainer>(intPtr) : null;
+		}
+		set
+		{
+			System.IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (System.IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_foundEquippableView)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)uIContainer));
+		}
+	}
+
+	public unsafe ArcanaAcquisitionController arcanaAcquisitionController
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_arcanaAcquisitionController);
+			System.IntPtr intPtr = *(System.IntPtr*)num;
+			return (intPtr != (System.IntPtr)0) ? Il2CppObjectPool.Get<ArcanaAcquisitionController>(intPtr) : null;
+		}
+		set
+		{
+			System.IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (System.IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_arcanaAcquisitionController)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)arcanaAcquisitionController));
+		}
+	}
+
+	public unsafe ItemAcquisitionController weaponAcquisitionController
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_weaponAcquisitionController);
+			System.IntPtr intPtr = *(System.IntPtr*)num;
+			return (intPtr != (System.IntPtr)0) ? Il2CppObjectPool.Get<ItemAcquisitionController>(intPtr) : null;
+		}
+		set
+		{
+			System.IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (System.IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_weaponAcquisitionController)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)itemAcquisitionController));
+		}
+	}
+
+	public unsafe ItemAcquisitionController spellAcquisitionController
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_spellAcquisitionController);
+			System.IntPtr intPtr = *(System.IntPtr*)num;
+			return (intPtr != (System.IntPtr)0) ? Il2CppObjectPool.Get<ItemAcquisitionController>(intPtr) : null;
+		}
+		set
+		{
+			System.IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (System.IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_spellAcquisitionController)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)itemAcquisitionController));
+		}
+	}
+
+	public unsafe ItemAcquisitionController vaniaAcquisitionController
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_vaniaAcquisitionController);
+			System.IntPtr intPtr = *(System.IntPtr*)num;
+			return (intPtr != (System.IntPtr)0) ? Il2CppObjectPool.Get<ItemAcquisitionController>(intPtr) : null;
+		}
+		set
+		{
+			System.IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (System.IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_vaniaAcquisitionController)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)itemAcquisitionController));
+		}
+	}
+
+	public unsafe ItemAcquisitionController charmAcquisitionController
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_charmAcquisitionController);
+			System.IntPtr intPtr = *(System.IntPtr*)num;
+			return (intPtr != (System.IntPtr)0) ? Il2CppObjectPool.Get<ItemAcquisitionController>(intPtr) : null;
+		}
+		set
+		{
+			System.IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (System.IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_charmAcquisitionController)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)itemAcquisitionController));
+		}
+	}
+
+	public unsafe ItemAcquisitionController questItemAcquisitionController
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_questItemAcquisitionController);
+			System.IntPtr intPtr = *(System.IntPtr*)num;
+			return (intPtr != (System.IntPtr)0) ? Il2CppObjectPool.Get<ItemAcquisitionController>(intPtr) : null;
+		}
+		set
+		{
+			System.IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (System.IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_questItemAcquisitionController)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)itemAcquisitionController));
+		}
+	}
+
+	public unsafe CollectibleAcquisitionController healthCollectibleAcquisitionController
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_healthCollectibleAcquisitionController);
+			System.IntPtr intPtr = *(System.IntPtr*)num;
+			return (intPtr != (System.IntPtr)0) ? Il2CppObjectPool.Get<CollectibleAcquisitionController>(intPtr) : null;
+		}
+		set
+		{
+			System.IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (System.IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_healthCollectibleAcquisitionController)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)collectibleAcquisitionController));
+		}
+	}
+
+	public unsafe CollectibleAcquisitionController manaCollectibleAcquisitionController
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_manaCollectibleAcquisitionController);
+			System.IntPtr intPtr = *(System.IntPtr*)num;
+			return (intPtr != (System.IntPtr)0) ? Il2CppObjectPool.Get<CollectibleAcquisitionController>(intPtr) : null;
+		}
+		set
+		{
+			System.IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (System.IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_manaCollectibleAcquisitionController)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)collectibleAcquisitionController));
+		}
+	}
+
+	public unsafe ArcanaAcquisitionController arcanaDiscoveryController
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_arcanaDiscoveryController);
+			System.IntPtr intPtr = *(System.IntPtr*)num;
+			return (intPtr != (System.IntPtr)0) ? Il2CppObjectPool.Get<ArcanaAcquisitionController>(intPtr) : null;
+		}
+		set
+		{
+			System.IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (System.IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_arcanaDiscoveryController)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)arcanaAcquisitionController));
+		}
+	}
+
+	public unsafe static string DOOZY_STREAM_CODEX_NAME
+	{
+		get
+		{
+			Unsafe.SkipInit(out System.IntPtr intPtr);
+			IL2CPP.il2cpp_field_static_get_value(NativeFieldInfoPtr_DOOZY_STREAM_CODEX_NAME, (void*)(&intPtr));
+			return IL2CPP.Il2CppStringToManaged(intPtr);
+		}
+		set
+		{
+			IL2CPP.il2cpp_field_static_set_value(NativeFieldInfoPtr_DOOZY_STREAM_CODEX_NAME, (void*)IL2CPP.ManagedStringToIl2Cpp(text));
+		}
+	}
+
+	public unsafe static string DOOZY_STREAM_CLUE_PICKED
+	{
+		get
+		{
+			Unsafe.SkipInit(out System.IntPtr intPtr);
+			IL2CPP.il2cpp_field_static_get_value(NativeFieldInfoPtr_DOOZY_STREAM_CLUE_PICKED, (void*)(&intPtr));
+			return IL2CPP.Il2CppStringToManaged(intPtr);
+		}
+		set
+		{
+			IL2CPP.il2cpp_field_static_set_value(NativeFieldInfoPtr_DOOZY_STREAM_CLUE_PICKED, (void*)IL2CPP.ManagedStringToIl2Cpp(text));
+		}
+	}
+
+	public unsafe ItemData _currentItem
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr__currentItem);
+			System.IntPtr intPtr = *(System.IntPtr*)num;
+			return (intPtr != (System.IntPtr)0) ? Il2CppObjectPool.Get<ItemData>(intPtr) : null;
+		}
+		set
+		{
+			System.IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (System.IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr__currentItem)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)itemData));
+		}
+	}
+
+	public unsafe Il2CppReferenceArray<ItemData> _currentItems
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr__currentItems);
+			System.IntPtr intPtr = *(System.IntPtr*)num;
+			return (intPtr != (System.IntPtr)0) ? Il2CppObjectPool.Get<Il2CppReferenceArray<ItemData>>(intPtr) : null;
+		}
+		set
+		{
+			System.IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (System.IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr__currentItems)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)val));
+		}
+	}
+
+	public unsafe int _currentItemIndex
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr__currentItemIndex);
+			return *(int*)num;
+		}
+		set
+		{
+			*(int*)((nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr__currentItemIndex)) = num;
+		}
+	}
+
+	public unsafe CharacterID _currentArcanaDiscoveryCharacterID
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr__currentArcanaDiscoveryCharacterID);
+			System.IntPtr intPtr = *(System.IntPtr*)num;
+			return (intPtr != (System.IntPtr)0) ? Il2CppObjectPool.Get<CharacterID>(intPtr) : null;
+		}
+		set
+		{
+			System.IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (System.IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr__currentArcanaDiscoveryCharacterID)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)characterID));
+		}
+	}
+
+	public unsafe Il2CppSystem.Action _onViewVisible
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr__onViewVisible);
+			System.IntPtr intPtr = *(System.IntPtr*)num;
+			return (intPtr != (System.IntPtr)0) ? Il2CppObjectPool.Get<Il2CppSystem.Action>(intPtr) : null;
+		}
+		set
+		{
+			System.IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (System.IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr__onViewVisible)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)action));
+		}
+	}
+
+	static ItemAcquisitionGlobalController()
+	{
+		Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr = IL2CPP.GetIl2CppClass("Assembly-CSharp.dll", "", "ItemAcquisitionGlobalController");
+		IL2CPP.il2cpp_runtime_class_init(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr);
+		NativeFieldInfoPtr__instance = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, "_instance");
+		NativeFieldInfoPtr_foundEquippableView = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, "foundEquippableView");
+		NativeFieldInfoPtr_arcanaAcquisitionController = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, "arcanaAcquisitionController");
+		NativeFieldInfoPtr_weaponAcquisitionController = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, "weaponAcquisitionController");
+		NativeFieldInfoPtr_spellAcquisitionController = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, "spellAcquisitionController");
+		NativeFieldInfoPtr_vaniaAcquisitionController = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, "vaniaAcquisitionController");
+		NativeFieldInfoPtr_charmAcquisitionController = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, "charmAcquisitionController");
+		NativeFieldInfoPtr_questItemAcquisitionController = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, "questItemAcquisitionController");
+		NativeFieldInfoPtr_healthCollectibleAcquisitionController = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, "healthCollectibleAcquisitionController");
+		NativeFieldInfoPtr_manaCollectibleAcquisitionController = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, "manaCollectibleAcquisitionController");
+		NativeFieldInfoPtr_arcanaDiscoveryController = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, "arcanaDiscoveryController");
+		NativeFieldInfoPtr_DOOZY_STREAM_CODEX_NAME = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, "DOOZY_STREAM_CODEX_NAME");
+		NativeFieldInfoPtr_DOOZY_STREAM_CLUE_PICKED = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, "DOOZY_STREAM_CLUE_PICKED");
+		NativeFieldInfoPtr__currentItem = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, "_currentItem");
+		NativeFieldInfoPtr__currentItems = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, "_currentItems");
+		NativeFieldInfoPtr__currentItemIndex = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, "_currentItemIndex");
+		NativeFieldInfoPtr__currentArcanaDiscoveryCharacterID = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, "_currentArcanaDiscoveryCharacterID");
+		NativeFieldInfoPtr__onViewVisible = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, "_onViewVisible");
+		NativeMethodInfoPtr_InitStatic_Private_Static_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, 100683130);
+		NativeMethodInfoPtr_GetInstance_Public_Static_ItemAcquisitionGlobalController_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, 100683131);
+		NativeMethodInfoPtr_Awake_Private_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, 100683132);
+		NativeMethodInfoPtr_OnDestroy_Private_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, 100683133);
+		NativeMethodInfoPtr_OnGameMenuClosed_Public_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, 100683134);
+		NativeMethodInfoPtr_ResumeCurrentAcquisition_Private_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, 100683135);
+		NativeMethodInfoPtr_IsAcquisitionSequenceFinished_Public_Boolean_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, 100683136);
+		NativeMethodInfoPtr_OpenAcquisitionFromHealthCollectible_Public_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, 100683137);
+		NativeMethodInfoPtr_OpenAcquisitionFromManaCollectible_Public_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, 100683138);
+		NativeMethodInfoPtr_OpenArcanaDiscovery_Public_Void_CharacterID_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, 100683139);
+		NativeMethodInfoPtr_ShowArcanaDiscoveryAcquisition_Private_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, 100683140);
+		NativeMethodInfoPtr_CloseArcanaDiscovery_Private_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, 100683141);
+		NativeMethodInfoPtr_OpenAcquisitionForItems_Public_Void_Il2CppReferenceArray_1_ItemData_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, 100683142);
+		NativeMethodInfoPtr_StartItemsAcquisitionSequence_Private_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, 100683143);
+		NativeMethodInfoPtr_TryOpenNextAcquisitionView_Private_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, 100683144);
+		NativeMethodInfoPtr_ShouldShowArcanaAcquisition_Private_Boolean_byref_CharacterID_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, 100683145);
+		NativeMethodInfoPtr_TryOpenCurrentAcquisitionView_Private_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, 100683146);
+		NativeMethodInfoPtr_OnCloseSingleAcquisition_Private_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, 100683147);
+		NativeMethodInfoPtr_OnQuickEquipOpenBuildView_Private_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, 100683148);
+		NativeMethodInfoPtr_ConcludeAcquisitionSequence_Private_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, 100683149);
+		NativeMethodInfoPtr__ctor_Public_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, 100683150);
+		NativeMethodInfoPtr__Awake_b__20_0_Private_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr, 100683151);
+	}
+
+	[CallerCount(0)]
+	[CachedScanResults(RefRangeStart = 0, RefRangeEnd = 0, XrefRangeStart = 191621, XrefRangeEnd = 191625, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe static void InitStatic()
+	{
+		System.IntPtr* ptr = null;
+		Unsafe.SkipInit(out System.IntPtr intPtr2);
+		System.IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_InitStatic_Private_Static_Void_0, (System.IntPtr)0, (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(0)]
+	[CachedScanResults(RefRangeStart = 0, RefRangeEnd = 0, XrefRangeStart = 191625, XrefRangeEnd = 191627, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe static ItemAcquisitionGlobalController GetInstance()
+	{
+		System.IntPtr* ptr = null;
+		Unsafe.SkipInit(out System.IntPtr intPtr2);
+		System.IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_GetInstance_Public_Static_ItemAcquisitionGlobalController_0, (System.IntPtr)0, (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+		return (intPtr != (System.IntPtr)0) ? Il2CppObjectPool.Get<ItemAcquisitionGlobalController>(intPtr) : null;
+	}
+
+	[CallerCount(0)]
+	[CachedScanResults(RefRangeStart = 0, RefRangeEnd = 0, XrefRangeStart = 191627, XrefRangeEnd = 191702, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void Awake()
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		System.IntPtr* ptr = null;
+		Unsafe.SkipInit(out System.IntPtr intPtr2);
+		System.IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_Awake_Private_Void_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(0)]
+	[CachedScanResults(RefRangeStart = 0, RefRangeEnd = 0, XrefRangeStart = 191702, XrefRangeEnd = 191711, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void OnDestroy()
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		System.IntPtr* ptr = null;
+		Unsafe.SkipInit(out System.IntPtr intPtr2);
+		System.IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_OnDestroy_Private_Void_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(1)]
+	[CachedScanResults(RefRangeStart = 191712, RefRangeEnd = 191713, XrefRangeStart = 191711, XrefRangeEnd = 191712, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void OnGameMenuClosed()
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		System.IntPtr* ptr = null;
+		Unsafe.SkipInit(out System.IntPtr intPtr2);
+		System.IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_OnGameMenuClosed_Public_Void_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(1)]
+	[CachedScanResults(RefRangeStart = 191732, RefRangeEnd = 191733, XrefRangeStart = 191713, XrefRangeEnd = 191732, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void ResumeCurrentAcquisition()
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		System.IntPtr* ptr = null;
+		Unsafe.SkipInit(out System.IntPtr intPtr2);
+		System.IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_ResumeCurrentAcquisition_Private_Void_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(1)]
+	[CachedScanResults(RefRangeStart = 191733, RefRangeEnd = 191734, XrefRangeStart = 191733, XrefRangeEnd = 191733, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe bool IsAcquisitionSequenceFinished()
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		System.IntPtr* ptr = null;
+		Unsafe.SkipInit(out System.IntPtr intPtr2);
+		System.IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_IsAcquisitionSequenceFinished_Public_Boolean_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+		return *(bool*)IL2CPP.il2cpp_object_unbox(intPtr);
+	}
+
+	[CallerCount(1)]
+	[CachedScanResults(RefRangeStart = 191742, RefRangeEnd = 191743, XrefRangeStart = 191734, XrefRangeEnd = 191742, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void OpenAcquisitionFromHealthCollectible()
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		System.IntPtr* ptr = null;
+		Unsafe.SkipInit(out System.IntPtr intPtr2);
+		System.IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_OpenAcquisitionFromHealthCollectible_Public_Void_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(1)]
+	[CachedScanResults(RefRangeStart = 191751, RefRangeEnd = 191752, XrefRangeStart = 191743, XrefRangeEnd = 191751, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void OpenAcquisitionFromManaCollectible()
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		System.IntPtr* ptr = null;
+		Unsafe.SkipInit(out System.IntPtr intPtr2);
+		System.IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_OpenAcquisitionFromManaCollectible_Public_Void_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(1)]
+	[CachedScanResults(RefRangeStart = 191761, RefRangeEnd = 191762, XrefRangeStart = 191752, XrefRangeEnd = 191761, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void OpenArcanaDiscovery(CharacterID characterID)
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		System.IntPtr* ptr = stackalloc System.IntPtr[1];
+		*ptr = IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)characterID);
+		Unsafe.SkipInit(out System.IntPtr intPtr2);
+		System.IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_OpenArcanaDiscovery_Public_Void_CharacterID_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(0)]
+	[CachedScanResults(RefRangeStart = 0, RefRangeEnd = 0, XrefRangeStart = 191762, XrefRangeEnd = 191769, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void ShowArcanaDiscoveryAcquisition()
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		System.IntPtr* ptr = null;
+		Unsafe.SkipInit(out System.IntPtr intPtr2);
+		System.IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_ShowArcanaDiscoveryAcquisition_Private_Void_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(0)]
+	[CachedScanResults(RefRangeStart = 0, RefRangeEnd = 0, XrefRangeStart = 191769, XrefRangeEnd = 191773, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void CloseArcanaDiscovery()
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		System.IntPtr* ptr = null;
+		Unsafe.SkipInit(out System.IntPtr intPtr2);
+		System.IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_CloseArcanaDiscovery_Private_Void_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(1)]
+	[CachedScanResults(RefRangeStart = 191782, RefRangeEnd = 191783, XrefRangeStart = 191773, XrefRangeEnd = 191782, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void OpenAcquisitionForItems(Il2CppReferenceArray<ItemData> itemData)
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		System.IntPtr* ptr = stackalloc System.IntPtr[1];
+		*ptr = IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)itemData);
+		Unsafe.SkipInit(out System.IntPtr intPtr2);
+		System.IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_OpenAcquisitionForItems_Public_Void_Il2CppReferenceArray_1_ItemData_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(0)]
+	[CachedScanResults(RefRangeStart = 0, RefRangeEnd = 0, XrefRangeStart = 191783, XrefRangeEnd = 191785, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void StartItemsAcquisitionSequence()
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		System.IntPtr* ptr = null;
+		Unsafe.SkipInit(out System.IntPtr intPtr2);
+		System.IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_StartItemsAcquisitionSequence_Private_Void_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(3)]
+	[CachedScanResults(RefRangeStart = 191797, RefRangeEnd = 191800, XrefRangeStart = 191785, XrefRangeEnd = 191797, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void TryOpenNextAcquisitionView()
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		System.IntPtr* ptr = null;
+		Unsafe.SkipInit(out System.IntPtr intPtr2);
+		System.IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_TryOpenNextAcquisitionView_Private_Void_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(0)]
+	[CachedScanResults(RefRangeStart = 0, RefRangeEnd = 0, XrefRangeStart = 191800, XrefRangeEnd = 191803, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe bool ShouldShowArcanaAcquisition(out CharacterID characterID)
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		System.IntPtr* ptr = stackalloc System.IntPtr[1];
+		nint num = 0;
+		*ptr = (nint)(&num);
+		Unsafe.SkipInit(out System.IntPtr intPtr2);
+		System.IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_ShouldShowArcanaAcquisition_Private_Boolean_byref_CharacterID_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+		nint num2 = num;
+		characterID = ((num2 == 0) ? null : new CharacterID(num2));
+		return *(bool*)IL2CPP.il2cpp_object_unbox(intPtr);
+	}
+
+	[CallerCount(0)]
+	[CachedScanResults(RefRangeStart = 0, RefRangeEnd = 0, XrefRangeStart = 191803, XrefRangeEnd = 191832, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void TryOpenCurrentAcquisitionView()
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		System.IntPtr* ptr = null;
+		Unsafe.SkipInit(out System.IntPtr intPtr2);
+		System.IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_TryOpenCurrentAcquisitionView_Private_Void_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(0)]
+	[CachedScanResults(RefRangeStart = 0, RefRangeEnd = 0, XrefRangeStart = 191832, XrefRangeEnd = 191833, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void OnCloseSingleAcquisition()
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		System.IntPtr* ptr = null;
+		Unsafe.SkipInit(out System.IntPtr intPtr2);
+		System.IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_OnCloseSingleAcquisition_Private_Void_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(1)]
+	[CachedScanResults(RefRangeStart = 94690, RefRangeEnd = 94691, XrefRangeStart = 94690, XrefRangeEnd = 94691, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void OnQuickEquipOpenBuildView()
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		System.IntPtr* ptr = null;
+		Unsafe.SkipInit(out System.IntPtr intPtr2);
+		System.IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_OnQuickEquipOpenBuildView_Private_Void_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(1)]
+	[CachedScanResults(RefRangeStart = 191839, RefRangeEnd = 191840, XrefRangeStart = 191833, XrefRangeEnd = 191839, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void ConcludeAcquisitionSequence()
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		System.IntPtr* ptr = null;
+		Unsafe.SkipInit(out System.IntPtr intPtr2);
+		System.IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_ConcludeAcquisitionSequence_Private_Void_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(0)]
+	[CachedScanResults(RefRangeStart = 0, RefRangeEnd = 0, XrefRangeStart = 191840, XrefRangeEnd = 191845, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe ItemAcquisitionGlobalController()
+		: this(IL2CPP.il2cpp_object_new(Il2CppClassPointerStore<ItemAcquisitionGlobalController>.NativeClassPtr))
+	{
+		System.IntPtr* ptr = null;
+		Unsafe.SkipInit(out System.IntPtr intPtr2);
+		System.IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr__ctor_Public_Void_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(0)]
+	public unsafe void _Awake_b__20_0()
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		System.IntPtr* ptr = null;
+		Unsafe.SkipInit(out System.IntPtr intPtr2);
+		System.IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr__Awake_b__20_0_Private_Void_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	public ItemAcquisitionGlobalController(System.IntPtr pointer)
+		: base(pointer)
+	{
+	}
+}

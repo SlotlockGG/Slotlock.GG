@@ -1,0 +1,523 @@
+
+// Assembly-CSharp, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+// ItemAcquisitionController
+using System;
+using System.Runtime.CompilerServices;
+using Doozy.Runtime.UIManager.Containers;
+using FMODUnity;
+using Il2CppInterop.Common.Attributes;
+using Il2CppInterop.Runtime;
+using Il2CppInterop.Runtime.InteropTypes;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using Il2CppInterop.Runtime.Runtime;
+using UnityEngine;
+using UnityEngine.Events;
+
+public class ItemAcquisitionController : MonoBehaviour
+{
+	private static readonly IntPtr NativeFieldInfoPtr_uiContainer;
+
+	private static readonly IntPtr NativeFieldInfoPtr_itemDisplays;
+
+	private static readonly IntPtr NativeFieldInfoPtr_currentItemData;
+
+	private static readonly IntPtr NativeFieldInfoPtr_itemAcquisitionSpecialization;
+
+	private static readonly IntPtr NativeFieldInfoPtr_menuStackLayer;
+
+	private static readonly IntPtr NativeFieldInfoPtr_hasQuickEquipOnboarding;
+
+	private static readonly IntPtr NativeFieldInfoPtr_allowQuickEquipInstantlyAfterOnboarding;
+
+	private static readonly IntPtr NativeFieldInfoPtr_closeToGameInputVisibilityInit;
+
+	private static readonly IntPtr NativeFieldInfoPtr_closeToGameInputVisibilityUpdate;
+
+	private static readonly IntPtr NativeFieldInfoPtr_quickEquipInputVisibilityInit;
+
+	private static readonly IntPtr NativeFieldInfoPtr_quickEquipInputVisibilityUpdate;
+
+	private static readonly IntPtr NativeFieldInfoPtr_onShowAcquisition;
+
+	private static readonly IntPtr NativeFieldInfoPtr_onResumeAcquisition;
+
+	private static readonly IntPtr NativeFieldInfoPtr_onCloseAcquisition;
+
+	private static readonly IntPtr NativeFieldInfoPtr_onQuickEquipOpenBuildView;
+
+	private static readonly IntPtr NativeFieldInfoPtr_openSfx;
+
+	private static readonly IntPtr NativeFieldInfoPtr_closeSfx;
+
+	private static readonly IntPtr NativeFieldInfoPtr__canCloseToGameInputVisibilityStamp;
+
+	private static readonly IntPtr NativeFieldInfoPtr__canQuickEquipInputVisibilityStamp;
+
+	private static readonly IntPtr NativeMethodInfoPtr_ShowItemAcquisition_Public_Virtual_New_Void_ItemData_0;
+
+	private static readonly IntPtr NativeMethodInfoPtr_ResumeItemAcquisition_Public_Virtual_New_Void_0;
+
+	private static readonly IntPtr NativeMethodInfoPtr_TryCloseToGame_Public_Void_0;
+
+	private static readonly IntPtr NativeMethodInfoPtr_CanQuitToGame_Private_Boolean_0;
+
+	private static readonly IntPtr NativeMethodInfoPtr_TryQuickEquip_Public_Void_0;
+
+	private static readonly IntPtr NativeMethodInfoPtr_CanQuickEquip_Public_Boolean_byref_EquippableItemData_0;
+
+	private static readonly IntPtr NativeMethodInfoPtr_OpenBuildViewForQuickEquip_Private_Void_EquippableItemData_Boolean_0;
+
+	private static readonly IntPtr NativeMethodInfoPtr_ShouldPlayOnboarding_Private_Boolean_0;
+
+	private static readonly IntPtr NativeMethodInfoPtr_CloseItemAcquisition_Private_Void_0;
+
+	private static readonly IntPtr NativeMethodInfoPtr_RefreshInputVisibilities_Private_Void_Boolean_0;
+
+	private static readonly IntPtr NativeMethodInfoPtr__ctor_Public_Void_0;
+
+	public unsafe UIContainer uiContainer
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_uiContainer);
+			IntPtr intPtr = *(IntPtr*)num;
+			return (intPtr != (IntPtr)0) ? Il2CppObjectPool.Get<UIContainer>(intPtr) : null;
+		}
+		set
+		{
+			IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_uiContainer)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)uIContainer));
+		}
+	}
+
+	public unsafe Il2CppReferenceArray<InventoryItemDisplay> itemDisplays
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_itemDisplays);
+			IntPtr intPtr = *(IntPtr*)num;
+			return (intPtr != (IntPtr)0) ? Il2CppObjectPool.Get<Il2CppReferenceArray<InventoryItemDisplay>>(intPtr) : null;
+		}
+		set
+		{
+			IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_itemDisplays)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)val));
+		}
+	}
+
+	public unsafe ItemData currentItemData
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_currentItemData);
+			IntPtr intPtr = *(IntPtr*)num;
+			return (intPtr != (IntPtr)0) ? Il2CppObjectPool.Get<ItemData>(intPtr) : null;
+		}
+		set
+		{
+			IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_currentItemData)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)itemData));
+		}
+	}
+
+	public unsafe ItemAcquisitionSpecializationBase itemAcquisitionSpecialization
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_itemAcquisitionSpecialization);
+			IntPtr intPtr = *(IntPtr*)num;
+			return (intPtr != (IntPtr)0) ? Il2CppObjectPool.Get<ItemAcquisitionSpecializationBase>(intPtr) : null;
+		}
+		set
+		{
+			IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_itemAcquisitionSpecialization)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)itemAcquisitionSpecializationBase));
+		}
+	}
+
+	public unsafe MenuStackLayer menuStackLayer
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_menuStackLayer);
+			IntPtr intPtr = *(IntPtr*)num;
+			return (intPtr != (IntPtr)0) ? Il2CppObjectPool.Get<MenuStackLayer>(intPtr) : null;
+		}
+		set
+		{
+			IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_menuStackLayer)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)menuStackLayer));
+		}
+	}
+
+	public unsafe bool hasQuickEquipOnboarding
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_hasQuickEquipOnboarding);
+			return *(bool*)num;
+		}
+		set
+		{
+			*(bool*)((nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_hasQuickEquipOnboarding)) = flag;
+		}
+	}
+
+	public unsafe bool allowQuickEquipInstantlyAfterOnboarding
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_allowQuickEquipInstantlyAfterOnboarding);
+			return *(bool*)num;
+		}
+		set
+		{
+			*(bool*)((nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_allowQuickEquipInstantlyAfterOnboarding)) = flag;
+		}
+	}
+
+	public unsafe BooleanUIView closeToGameInputVisibilityInit
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_closeToGameInputVisibilityInit);
+			IntPtr intPtr = *(IntPtr*)num;
+			return (intPtr != (IntPtr)0) ? Il2CppObjectPool.Get<BooleanUIView>(intPtr) : null;
+		}
+		set
+		{
+			IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_closeToGameInputVisibilityInit)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)booleanUIView));
+		}
+	}
+
+	public unsafe BooleanUIView closeToGameInputVisibilityUpdate
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_closeToGameInputVisibilityUpdate);
+			IntPtr intPtr = *(IntPtr*)num;
+			return (intPtr != (IntPtr)0) ? Il2CppObjectPool.Get<BooleanUIView>(intPtr) : null;
+		}
+		set
+		{
+			IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_closeToGameInputVisibilityUpdate)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)booleanUIView));
+		}
+	}
+
+	public unsafe BooleanUIView quickEquipInputVisibilityInit
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_quickEquipInputVisibilityInit);
+			IntPtr intPtr = *(IntPtr*)num;
+			return (intPtr != (IntPtr)0) ? Il2CppObjectPool.Get<BooleanUIView>(intPtr) : null;
+		}
+		set
+		{
+			IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_quickEquipInputVisibilityInit)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)booleanUIView));
+		}
+	}
+
+	public unsafe BooleanUIView quickEquipInputVisibilityUpdate
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_quickEquipInputVisibilityUpdate);
+			IntPtr intPtr = *(IntPtr*)num;
+			return (intPtr != (IntPtr)0) ? Il2CppObjectPool.Get<BooleanUIView>(intPtr) : null;
+		}
+		set
+		{
+			IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_quickEquipInputVisibilityUpdate)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)booleanUIView));
+		}
+	}
+
+	public unsafe UnityEvent onShowAcquisition
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_onShowAcquisition);
+			IntPtr intPtr = *(IntPtr*)num;
+			return (intPtr != (IntPtr)0) ? Il2CppObjectPool.Get<UnityEvent>(intPtr) : null;
+		}
+		set
+		{
+			IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_onShowAcquisition)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)unityEvent));
+		}
+	}
+
+	public unsafe UnityEvent onResumeAcquisition
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_onResumeAcquisition);
+			IntPtr intPtr = *(IntPtr*)num;
+			return (intPtr != (IntPtr)0) ? Il2CppObjectPool.Get<UnityEvent>(intPtr) : null;
+		}
+		set
+		{
+			IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_onResumeAcquisition)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)unityEvent));
+		}
+	}
+
+	public unsafe UnityEvent onCloseAcquisition
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_onCloseAcquisition);
+			IntPtr intPtr = *(IntPtr*)num;
+			return (intPtr != (IntPtr)0) ? Il2CppObjectPool.Get<UnityEvent>(intPtr) : null;
+		}
+		set
+		{
+			IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_onCloseAcquisition)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)unityEvent));
+		}
+	}
+
+	public unsafe UnityEvent onQuickEquipOpenBuildView
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_onQuickEquipOpenBuildView);
+			IntPtr intPtr = *(IntPtr*)num;
+			return (intPtr != (IntPtr)0) ? Il2CppObjectPool.Get<UnityEvent>(intPtr) : null;
+		}
+		set
+		{
+			IntPtr num = IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+			IL2CPP.il2cpp_gc_wbarrier_set_field(num, (IntPtr)((nint)num + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_onQuickEquipOpenBuildView)), IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)unityEvent));
+		}
+	}
+
+	public unsafe EventReference openSfx
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_openSfx);
+			return *(EventReference*)num;
+		}
+		set
+		{
+			*(EventReference*)((nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_openSfx)) = eventReference;
+		}
+	}
+
+	public unsafe EventReference closeSfx
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_closeSfx);
+			return *(EventReference*)num;
+		}
+		set
+		{
+			*(EventReference*)((nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr_closeSfx)) = eventReference;
+		}
+	}
+
+	public unsafe bool _canCloseToGameInputVisibilityStamp
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr__canCloseToGameInputVisibilityStamp);
+			return *(bool*)num;
+		}
+		set
+		{
+			*(bool*)((nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr__canCloseToGameInputVisibilityStamp)) = flag;
+		}
+	}
+
+	public unsafe bool _canQuickEquipInputVisibilityStamp
+	{
+		get
+		{
+			nint num = (nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr__canQuickEquipInputVisibilityStamp);
+			return *(bool*)num;
+		}
+		set
+		{
+			*(bool*)((nint)IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this) + (int)IL2CPP.il2cpp_field_get_offset(NativeFieldInfoPtr__canQuickEquipInputVisibilityStamp)) = flag;
+		}
+	}
+
+	static ItemAcquisitionController()
+	{
+		Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr = IL2CPP.GetIl2CppClass("Assembly-CSharp.dll", "", "ItemAcquisitionController");
+		IL2CPP.il2cpp_runtime_class_init(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr);
+		NativeFieldInfoPtr_uiContainer = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, "uiContainer");
+		NativeFieldInfoPtr_itemDisplays = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, "itemDisplays");
+		NativeFieldInfoPtr_currentItemData = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, "currentItemData");
+		NativeFieldInfoPtr_itemAcquisitionSpecialization = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, "itemAcquisitionSpecialization");
+		NativeFieldInfoPtr_menuStackLayer = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, "menuStackLayer");
+		NativeFieldInfoPtr_hasQuickEquipOnboarding = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, "hasQuickEquipOnboarding");
+		NativeFieldInfoPtr_allowQuickEquipInstantlyAfterOnboarding = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, "allowQuickEquipInstantlyAfterOnboarding");
+		NativeFieldInfoPtr_closeToGameInputVisibilityInit = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, "closeToGameInputVisibilityInit");
+		NativeFieldInfoPtr_closeToGameInputVisibilityUpdate = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, "closeToGameInputVisibilityUpdate");
+		NativeFieldInfoPtr_quickEquipInputVisibilityInit = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, "quickEquipInputVisibilityInit");
+		NativeFieldInfoPtr_quickEquipInputVisibilityUpdate = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, "quickEquipInputVisibilityUpdate");
+		NativeFieldInfoPtr_onShowAcquisition = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, "onShowAcquisition");
+		NativeFieldInfoPtr_onResumeAcquisition = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, "onResumeAcquisition");
+		NativeFieldInfoPtr_onCloseAcquisition = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, "onCloseAcquisition");
+		NativeFieldInfoPtr_onQuickEquipOpenBuildView = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, "onQuickEquipOpenBuildView");
+		NativeFieldInfoPtr_openSfx = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, "openSfx");
+		NativeFieldInfoPtr_closeSfx = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, "closeSfx");
+		NativeFieldInfoPtr__canCloseToGameInputVisibilityStamp = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, "_canCloseToGameInputVisibilityStamp");
+		NativeFieldInfoPtr__canQuickEquipInputVisibilityStamp = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, "_canQuickEquipInputVisibilityStamp");
+		NativeMethodInfoPtr_ShowItemAcquisition_Public_Virtual_New_Void_ItemData_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, 100683119);
+		NativeMethodInfoPtr_ResumeItemAcquisition_Public_Virtual_New_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, 100683120);
+		NativeMethodInfoPtr_TryCloseToGame_Public_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, 100683121);
+		NativeMethodInfoPtr_CanQuitToGame_Private_Boolean_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, 100683122);
+		NativeMethodInfoPtr_TryQuickEquip_Public_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, 100683123);
+		NativeMethodInfoPtr_CanQuickEquip_Public_Boolean_byref_EquippableItemData_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, 100683124);
+		NativeMethodInfoPtr_OpenBuildViewForQuickEquip_Private_Void_EquippableItemData_Boolean_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, 100683125);
+		NativeMethodInfoPtr_ShouldPlayOnboarding_Private_Boolean_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, 100683126);
+		NativeMethodInfoPtr_CloseItemAcquisition_Private_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, 100683127);
+		NativeMethodInfoPtr_RefreshInputVisibilities_Private_Void_Boolean_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, 100683128);
+		NativeMethodInfoPtr__ctor_Public_Void_0 = IL2CPP.GetIl2CppMethodByToken(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr, 100683129);
+	}
+
+	[CallerCount(0)]
+	[CachedScanResults(RefRangeStart = 0, RefRangeEnd = 0, XrefRangeStart = 191533, XrefRangeEnd = 191553, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe virtual void ShowItemAcquisition(ItemData itemData)
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		IntPtr* ptr = stackalloc IntPtr[1];
+		*ptr = IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)itemData);
+		Unsafe.SkipInit(out IntPtr intPtr2);
+		IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(IL2CPP.il2cpp_object_get_virtual_method(IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)this), NativeMethodInfoPtr_ShowItemAcquisition_Public_Virtual_New_Void_ItemData_0), IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(0)]
+	[CachedScanResults(RefRangeStart = 0, RefRangeEnd = 0, XrefRangeStart = 191553, XrefRangeEnd = 191560, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe virtual void ResumeItemAcquisition()
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		IntPtr* ptr = null;
+		Unsafe.SkipInit(out IntPtr intPtr2);
+		IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(IL2CPP.il2cpp_object_get_virtual_method(IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)this), NativeMethodInfoPtr_ResumeItemAcquisition_Public_Virtual_New_Void_0), IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(0)]
+	[CachedScanResults(RefRangeStart = 0, RefRangeEnd = 0, XrefRangeStart = 191560, XrefRangeEnd = 191568, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void TryCloseToGame()
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		IntPtr* ptr = null;
+		Unsafe.SkipInit(out IntPtr intPtr2);
+		IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_TryCloseToGame_Public_Void_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(2)]
+	[CachedScanResults(RefRangeStart = 191573, RefRangeEnd = 191575, XrefRangeStart = 191568, XrefRangeEnd = 191573, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe bool CanQuitToGame()
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		IntPtr* ptr = null;
+		Unsafe.SkipInit(out IntPtr intPtr2);
+		IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_CanQuitToGame_Private_Boolean_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+		return *(bool*)IL2CPP.il2cpp_object_unbox(intPtr);
+	}
+
+	[CallerCount(0)]
+	[CachedScanResults(RefRangeStart = 0, RefRangeEnd = 0, XrefRangeStart = 191575, XrefRangeEnd = 191581, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void TryQuickEquip()
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		IntPtr* ptr = null;
+		Unsafe.SkipInit(out IntPtr intPtr2);
+		IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_TryQuickEquip_Public_Void_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(4)]
+	[CachedScanResults(RefRangeStart = 191587, RefRangeEnd = 191591, XrefRangeStart = 191581, XrefRangeEnd = 191587, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe bool CanQuickEquip(out EquippableItemData equippable)
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		IntPtr* ptr = stackalloc IntPtr[1];
+		nint num = 0;
+		*ptr = (nint)(&num);
+		Unsafe.SkipInit(out IntPtr intPtr2);
+		IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_CanQuickEquip_Public_Boolean_byref_EquippableItemData_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+		nint num2 = num;
+		equippable = ((num2 == 0) ? null : new EquippableItemData(num2));
+		return *(bool*)IL2CPP.il2cpp_object_unbox(intPtr);
+	}
+
+	[CallerCount(1)]
+	[CachedScanResults(RefRangeStart = 191596, RefRangeEnd = 191597, XrefRangeStart = 191591, XrefRangeEnd = 191596, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void OpenBuildViewForQuickEquip(EquippableItemData equippable, bool playOnboarding)
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		IntPtr* ptr = stackalloc IntPtr[2];
+		*ptr = IL2CPP.Il2CppObjectBaseToPtr((Il2CppObjectBase)(object)equippable);
+		*(bool**)((byte*)ptr + checked((nuint)1u * unchecked((nuint)sizeof(IntPtr)))) = &playOnboarding;
+		Unsafe.SkipInit(out IntPtr intPtr2);
+		IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_OpenBuildViewForQuickEquip_Private_Void_EquippableItemData_Boolean_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(0)]
+	[CachedScanResults(RefRangeStart = 0, RefRangeEnd = 0, XrefRangeStart = 191597, XrefRangeEnd = 191601, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe bool ShouldPlayOnboarding()
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		IntPtr* ptr = null;
+		Unsafe.SkipInit(out IntPtr intPtr2);
+		IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_ShouldPlayOnboarding_Private_Boolean_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+		return *(bool*)IL2CPP.il2cpp_object_unbox(intPtr);
+	}
+
+	[CallerCount(0)]
+	[CachedScanResults(RefRangeStart = 0, RefRangeEnd = 0, XrefRangeStart = 191601, XrefRangeEnd = 191608, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void CloseItemAcquisition()
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		IntPtr* ptr = null;
+		Unsafe.SkipInit(out IntPtr intPtr2);
+		IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_CloseItemAcquisition_Private_Void_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(2)]
+	[CachedScanResults(RefRangeStart = 191619, RefRangeEnd = 191621, XrefRangeStart = 191608, XrefRangeEnd = 191619, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe void RefreshInputVisibilities(bool fromInit)
+	{
+		IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this);
+		IntPtr* ptr = stackalloc IntPtr[1];
+		*ptr = (nint)(&fromInit);
+		Unsafe.SkipInit(out IntPtr intPtr2);
+		IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr_RefreshInputVisibilities_Private_Void_Boolean_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	[CallerCount(230)]
+	[CachedScanResults(RefRangeStart = 194, RefRangeEnd = 424, XrefRangeStart = 194, XrefRangeEnd = 424, MetadataInitTokenRva = 0L, MetadataInitFlagRva = 0L)]
+	public unsafe ItemAcquisitionController()
+		: this(IL2CPP.il2cpp_object_new(Il2CppClassPointerStore<ItemAcquisitionController>.NativeClassPtr))
+	{
+		IntPtr* ptr = null;
+		Unsafe.SkipInit(out IntPtr intPtr2);
+		IntPtr intPtr = IL2CPP.il2cpp_runtime_invoke(NativeMethodInfoPtr__ctor_Public_Void_0, IL2CPP.Il2CppObjectBaseToPtrNotNull((Il2CppObjectBase)(object)this), (void**)ptr, ref intPtr2);
+		Il2CppException.RaiseExceptionIfNecessary(intPtr2);
+	}
+
+	public ItemAcquisitionController(IntPtr pointer)
+		: base(pointer)
+	{
+	}
+}
