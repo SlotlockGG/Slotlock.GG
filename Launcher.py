@@ -1006,9 +1006,12 @@ def run_gui(launch_components: list["Component"], args: Any) -> None:
                 try:
                     download_and_install_update(release_info, progress_callback=on_progress)
                 except Exception as e:
+                    # `e` is cleared when the except block ends, before the scheduled callback runs
+                    error = str(e)
+
                     def _err(dt):
-                        logging.error("Update failed: %s", e)
-                        status_label.text = f"Update failed: {e}"
+                        logging.error("Update failed: %s", error)
+                        status_label.text = f"Update failed: {error}"
                         progress_bar.value = 0
                     Clock.schedule_once(_err)
 
