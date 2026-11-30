@@ -59,11 +59,15 @@ class Version(typing.NamedTuple):
         return ".".join(str(item) for item in self)
 
 
+# Archipelago core version. Servers, clients, generation and apworlds check against this,
+# so it must stay an Archipelago version number.
 __version__ = "0.6.9"
 version_tuple = tuplize_version(__version__)
-# Core compatibility should ignore application.yaml branding/version overrides.
 core_version = __version__
 core_version_tuple = version_tuple
+# Slotlock.GG's own release number (application.yaml app_version): window titles, installer, updater.
+app_version = __version__
+app_version_tuple = version_tuple
 
 instance_name = "Slotlock.GG"
 # File-safe prefix for executables and other file names, e.g. SlotlockLauncher.exe
@@ -71,7 +75,6 @@ instance_file_name = "Slotlock"
 instance_publisher = "Slotlock Moderation Team"
 archipelago_guid = "{{68C622DA-3A2C-4396-9C99-1E4F280AEDA3}}"
 
-_default_version = __version__
 _default_instance_name = instance_name
 _default_instance_file_name = instance_file_name
 _default_instance_publisher = instance_publisher
@@ -88,10 +91,10 @@ def get_config_file_path() -> str:
 config_file = get_config_file_path()
 
 def reload_application_options() -> None:
-    global __version__, version_tuple, instance_name, archipelago_guid, instance_file_name, instance_publisher
+    global app_version, app_version_tuple, instance_name, archipelago_guid, instance_file_name, instance_publisher
 
-    __version__ = _default_version
-    version_tuple = tuplize_version(__version__)
+    app_version = __version__
+    app_version_tuple = version_tuple
     instance_name = _default_instance_name
     instance_file_name = _default_instance_file_name
     instance_publisher = _default_instance_publisher
@@ -119,8 +122,8 @@ def reload_application_options() -> None:
                         archipelago_guid = new_guid
                     new_version = app_options.get("app_version")
                     if new_version is not None:
-                        __version__ = new_version
-                        version_tuple = tuplize_version(__version__)
+                        app_version = str(new_version)
+                        app_version_tuple = tuplize_version(app_version)
         except Exception as e:
             logging.warning("Failed to load configuration from %s: %s", config_file, e)
 

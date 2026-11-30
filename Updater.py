@@ -310,7 +310,7 @@ def download_and_install_update(
     progress_callback: ProgressCallback | None = None,
 ) -> None:
     if isinstance(release_or_asset, ReleaseInfo):
-        if release_or_asset.version <= Utils.version_tuple:
+        if release_or_asset.version <= Utils.app_version_tuple:
             raise RuntimeError("Downloaded release is not newer than the running version.")
         asset = release_or_asset.asset
     elif isinstance(release_or_asset, UpdateAsset):

@@ -61,7 +61,7 @@ if __name__ == "__main__":
 import worlds as worlds_module
 from worlds import ensure_worlds_loaded
 from worlds.LauncherComponents import components, icon_paths
-from Utils import version_tuple, instance_name, instance_file_name, instance_publisher, archipelago_guid, is_windows, is_linux
+from Utils import version_tuple, app_version_tuple, instance_name, instance_file_name, instance_publisher, archipelago_guid, is_windows, is_linux
 from Cython.Build import cythonize
 
 def _install_cxfreeze_world_progress_logging() -> Callable[[], None]:
@@ -802,7 +802,7 @@ if sys.platform == "darwin":
 
 cx_Freeze.setup(
     name=instance_name,
-    version=f"{version_tuple.major}.{version_tuple.minor}.{version_tuple.build}",
+    version=f"{app_version_tuple.major}.{app_version_tuple.minor}.{app_version_tuple.build}",
     description=instance_name,
     executables=exes,
     ext_modules=cythonize("_speedups.pyx"),

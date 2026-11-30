@@ -484,7 +484,7 @@ def run_gui(launch_components: list["Component"], args: Any) -> None:
         failed_worlds: bool = BooleanProperty(bool(failed_world_loads))
 
         def __init__(self, ctx=None, components=None, args=None):
-            self.title = self.base_title + " " + Utils.__version__
+            self.title = self.base_title + " " + Utils.app_version
             self.ctx = ctx
             self.icon = r"data/icon.png"
             self.favorites = []
@@ -800,7 +800,7 @@ def run_gui(launch_components: list["Component"], args: Any) -> None:
 
             latest_ver = release_info.version
             changelog = release_info.changelog
-            if latest_ver > Utils.version_tuple:
+            if latest_ver > Utils.app_version_tuple:
 
                 def _md_to_kivy(text: str) -> str:
                     def inline(s: str) -> str:
@@ -863,7 +863,7 @@ def run_gui(launch_components: list["Component"], args: Any) -> None:
                 version_label = Label(
                     text=(
                         f"[b]{Utils.instance_name} {latest_ver.as_simple_string()}[/b]"
-                        f" is available\n\nYou are currently using version {Utils.version_tuple.as_simple_string()}."
+                        f" is available\n\nYou are currently using version {Utils.app_version_tuple.as_simple_string()}."
                     ),
                     size_hint_y=None,
                     halign="left",

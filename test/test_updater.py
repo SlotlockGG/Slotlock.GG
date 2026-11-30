@@ -93,7 +93,7 @@ class TestUpdaterReleaseInfo(unittest.TestCase):
 
     def test_install_rejects_non_newer_release_info(self):
         release = Updater.ReleaseInfo(
-            version=Utils.version_tuple,
+            version=Utils.app_version_tuple,
             asset=Updater.UpdateAsset("Slotlock.GG.AppImage", "https://example.invalid/appimage"),
             changelog="",
         )

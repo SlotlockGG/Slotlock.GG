@@ -546,7 +546,7 @@ class CommonContext:
         Send a `Connect` packet to log in to the server,
         additional keyword args can override any value in the connection packet
         """
-        # Always report the core protocol version; the Slotlock.GG app version (Utils.version_tuple) is for display.
+        # Always report the core protocol version; the Slotlock.GG app version (Utils.app_version_tuple) is for display.
         connect_version = Utils.core_version_tuple
         payload = {
             'cmd': 'Connect',
