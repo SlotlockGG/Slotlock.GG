@@ -1,0 +1,55 @@
+# Builds the apworld tester image (deploy/apworld-tester) and runs it on a bundled world as a smoke test.
+name: apworld tester
+
+on:
+  push:
+    paths:
+      - "deploy/apworld-tester/**"
+      - "worlds/__init__.py"
+      - "test/general/**"
+      - ".github/workflows/apworld-tester.yml"
+  pull_request:
+    paths:
+      - "deploy/apworld-tester/**"
+      - "worlds/__init__.py"
+      - ".github/workflows/apworld-tester.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6.0.2
+      - name: Build the tester image
+        run: docker build -f deploy/apworld-tester/Dockerfile -t slotlock-apworld-tester .
+      - name: Test Gravity Circuit with it
+        run: |
+          (cd worlds && zip -qr "$RUNNER_TEMP/gravity_circuit.apworld" gravity_circuit -x '*/__pycache__/*')
+          docker run --rm -i --network none --cpus 2 --memory 4g --memory-swap 4g --pids-limit 2048 \
+            --cap-drop ALL --security-opt no-new-privileges \
+            slotlock-apworld-tester --runs-full 40 --runs-check 8 --jobs 2 \
+            < "$RUNNER_TEMP/gravity_circuit.apworld" > result.tar.gz
+          mkdir result && tar -xzf result.tar.gz -C result
+          python3 - <<'EOF'
+          import json, sys
+          result = json.load(open("result/result.json"))
+          unit = result.get("unit", {})
+          print("error:", result.get("error"))
+          print("unit tests:", unit.get("passed"), unit.get("tests_run"), "run")
+          for problem in unit.get("failures", []) + unit.get("errors", []):
+              print("::error::" + problem["test"] + "\n" + problem["traceback"][-1500:])
+          for variant in result.get("fuzz", []):
+              print(f"{variant['variant']}: {'passed' if variant['passed'] else 'FAILED'} {variant['stats']} {variant['notes']}")
+          sys.exit(0 if result.get("passed") else 1)
+          EOF
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: apworld-tester-report
+          path: result.tar.gz
+          if-no-files-found: ignore

@@ -83,6 +83,30 @@ app.config["HOST_ADDRESS"] = ""
 app.config["ASSET_RIGHTS"] = False
 app.config["MONITORING_ADMIN_TOKEN"] = None  # Admin token for monitoring API endpoints
 
+# Apworld submissions: visitors upload an .apworld, which is tested in a Docker container
+# (deploy/apworld-tester) with the Archipelago Index's unit tests and fuzz checks.
+app.config["APWORLD_TESTS_ENABLED"] = False
+app.config["APWORLD_TESTS_RUNNER"] = "docker"  # "docker", or "local" for development only: runs the code unsandboxed
+app.config["APWORLD_TESTS_DOCKER"] = "docker"  # docker command
+app.config["APWORLD_TESTS_FUZZER_DIR"] = ""  # "local" runner only: a checkout of ionium-ap/Archipelago-fuzzer
+app.config["APWORLD_TESTS_IMAGE"] = "slotlock-apworld-tester:latest"
+app.config["APWORLD_TESTS_CPUS"] = 4  # container CPU limit
+app.config["APWORLD_TESTS_MEMORY"] = "4g"  # container memory limit
+app.config["APWORLD_TESTS_JOBS"] = 4  # parallel fuzzer generations
+app.config["APWORLD_TESTS_GENERATION_TIMEOUT"] = 30  # seconds per fuzzer generation, as in the Index
+app.config["APWORLD_TESTS_RUNS_FULL"] = 500  # default fuzz variants; the Index uses 5000
+app.config["APWORLD_TESTS_RUNS_CHECK"] = 50  # the 9 check variants; the Index uses 500
+app.config["APWORLD_TESTS_MAX_SECONDS"] = 3 * 60 * 60  # a submission's whole test run is stopped after this
+app.config["APWORLD_TESTS_CONCURRENCY"] = 1  # submissions tested at the same time
+app.config["APWORLD_TESTS_MAX_UPLOAD_MB"] = 32
+app.config["APWORLD_TESTS_MAX_PENDING"] = 3  # queued or running submissions per visitor
+# Admin pages (/admin/apworlds) sign in with Discord. Create an application at
+# https://discord.com/developers/applications and add <site>/admin/discord/callback as a redirect.
+app.config["DISCORD_CLIENT_ID"] = ""
+app.config["DISCORD_CLIENT_SECRET"] = ""
+app.config["DISCORD_REDIRECT_URI"] = ""  # defaults to this site's /admin/discord/callback
+app.config["ADMIN_DISCORD_IDS"] = []  # Discord user ids (as strings) allowed into the admin pages
+
 cache = Cache()
 Compress(app)
 CLI(app)

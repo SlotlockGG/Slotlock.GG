@@ -1,0 +1,321 @@
+"""Apworld submission form, test status pages and the Discord-protected admin pages."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import io
+import json
+import re
+import secrets
+import zipfile
+from datetime import timedelta
+from functools import wraps
+from urllib.parse import urlencode
+from uuid import UUID
+
+import requests
+from flask import abort, flash, redirect, render_template, request, send_file, session, url_for
+from pony.orm import commit, count, select
+
+from Utils import utcnow
+from . import app, limiter
+from .models import (AdminSession, ApworldSubmission, SUBMISSION_ERROR, SUBMISSION_FAILED, SUBMISSION_PASSED,
+                     SUBMISSION_QUEUED, SUBMISSION_RUNNING)
+
+STATE_NAMES = {SUBMISSION_QUEUED: "Queued", SUBMISSION_RUNNING: "Testing", SUBMISSION_PASSED: "Passed",
+               SUBMISSION_FAILED: "Failed", SUBMISSION_ERROR: "Tester error"}
+BUILTIN_WORLDS = {"generic", "tracker", "tracker_addons"}
+ADMIN_SESSION_DAYS = 7
+DISCORD_API = "https://discord.com/api/v10"
+
+
+class InvalidApworld(ValueError):
+    pass
+
+
+def inspect_apworld(data: bytes) -> tuple[str, dict]:
+    """Basic checks before queueing; the tester checks again. Returns (world folder, manifest)."""
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(data))
+        names = archive.namelist()
+    except zipfile.BadZipFile:
+        raise InvalidApworld("That file is not a valid .apworld (zip) file.")
+    tops = {name.split("/", 1)[0] for name in names if name.strip("/")}
+    if len(tops) != 1:
+        raise InvalidApworld("An .apworld must contain exactly one top-level folder.")
+    module = tops.pop()
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", module) or module.startswith("_") or module in BUILTIN_WORLDS:
+        raise InvalidApworld(f"The world folder name {module!r} can't be used.")
+    if f"{module}/__init__.py" not in names:
+        raise InvalidApworld(f"{module}/__init__.py is missing from the .apworld.")
+    manifest: dict = {}
+    if f"{module}/archipelago.json" in names:
+        try:
+            manifest = json.loads(archive.read(f"{module}/archipelago.json"))
+        except (ValueError, KeyError, zipfile.BadZipFile):
+            raise InvalidApworld("archipelago.json in the .apworld is not valid JSON.")
+        if not isinstance(manifest, dict):
+            raise InvalidApworld("archipelago.json in the .apworld is not valid.")
+    return module, manifest
+
+
+def parse_result(submission: ApworldSubmission) -> dict | None:
+    if not submission.result:
+        return None
+    try:
+        return json.loads(submission.result)
+    except ValueError:
+        return None
+
+
+@app.context_processor
+def _apworld_test_helpers():
+    return {"submission_state_name": lambda state: STATE_NAMES.get(state, "Unknown")}
+
+
+# Submitting
+
+@app.route("/apworlds/submit", methods=["GET", "POST"])
+@limiter.limit("10 per hour", methods=["POST"])
+def submit_apworld():
+    enabled = app.config["APWORLD_TESTS_ENABLED"]
+    max_mb = app.config["APWORLD_TESTS_MAX_UPLOAD_MB"]
+    if request.method == "POST":
+        if not enabled:
+            abort(404)
+        upload = request.files.get("file")
+        if upload is None or not upload.filename:
+            flash("Choose an .apworld file to submit.")
+            return redirect(url_for("submit_apworld"))
+        if not upload.filename.lower().endswith(".apworld"):
+            flash("Only .apworld files can be submitted.")
+            return redirect(url_for("submit_apworld"))
+        data = upload.read(max_mb * 1024 * 1024 + 1)
+        if len(data) > max_mb * 1024 * 1024:
+            flash(f"The file is larger than {max_mb} MB.")
+            return redirect(url_for("submit_apworld"))
+        try:
+            module, manifest = inspect_apworld(data)
+        except InvalidApworld as e:
+            flash(str(e))
+            return redirect(url_for("submit_apworld"))
+        owner = session["_id"]
+        pending = count(s for s in ApworldSubmission if s.owner == owner
+                        and s.state in (SUBMISSION_QUEUED, SUBMISSION_RUNNING))
+        if pending >= app.config["APWORLD_TESTS_MAX_PENDING"]:
+            flash("You already have the maximum number of submissions waiting to be tested. "
+                  "Try again when one of them has finished.")
+            return redirect(url_for("submit_apworld"))
+        digest = hashlib.sha256(data).hexdigest()
+        existing = select(s for s in ApworldSubmission if s.owner == owner and s.sha256 == digest
+                          and s.state in (SUBMISSION_QUEUED, SUBMISSION_RUNNING)).first()
+        if existing:
+            return redirect(url_for("view_apworld_submission", submission=existing.id))
+        submission = ApworldSubmission(
+            owner=owner, file_name=upload.filename[-200:], module=module,
+            game=str(manifest.get("game"))[:200] if manifest.get("game") else None,
+            world_version=str(manifest.get("world_version"))[:50] if manifest.get("world_version") else None,
+            contact=request.form.get("contact", "").strip()[:200] or None,
+            notes=request.form.get("notes", "").strip()[:5000] or None,
+            apworld=data, sha256=digest, file_size=len(data), progress="Waiting in the queue",
+        )
+        commit()
+        return redirect(url_for("view_apworld_submission", submission=submission.id))
+
+    mine = select(s for s in ApworldSubmission if s.owner == session["_id"]).order_by(
+        lambda s: s.created)[:]
+    return render_template("apworldSubmit.html", enabled=enabled, max_mb=max_mb, submissions=list(reversed(mine)),
+                           settings=_test_settings())
+
+
+@app.route("/apworlds/test/<suuid:submission>")
+def view_apworld_submission(submission: UUID):
+    found = ApworldSubmission.get(id=submission)
+    if found is None:
+        abort(404)
+    admin = current_admin()
+    queue_position = None
+    if found.state == SUBMISSION_QUEUED:
+        queue_position = count(s for s in ApworldSubmission if s.state == SUBMISSION_QUEUED
+                               and s.created < found.created) + 1
+    return render_template("apworldSubmission.html", submission=found, result=parse_result(found),
+                           admin=admin, queue_position=queue_position, csrf=_csrf_token(),
+                           settings=_test_settings())
+
+
+def _test_settings() -> dict:
+    return {"runs_full": app.config["APWORLD_TESTS_RUNS_FULL"], "runs_check": app.config["APWORLD_TESTS_RUNS_CHECK"],
+            "timeout": app.config["APWORLD_TESTS_GENERATION_TIMEOUT"]}
+
+
+# Admin sign-in with Discord
+
+def _discord_configured() -> bool:
+    return bool(app.config["DISCORD_CLIENT_ID"] and app.config["DISCORD_CLIENT_SECRET"])
+
+
+def _redirect_uri() -> str:
+    return app.config["DISCORD_REDIRECT_URI"] or url_for("admin_discord_callback", _external=True)
+
+
+def _admin_ids() -> set[str]:
+    return {str(admin_id) for admin_id in app.config["ADMIN_DISCORD_IDS"] or []}
+
+
+def current_admin() -> AdminSession | None:
+    token = session.get("admin_token")
+    if not token:
+        return None
+    admin = AdminSession.get(token_hash=hashlib.sha256(token.encode()).hexdigest())
+    if admin is None or admin.expires < utcnow() or admin.discord_id not in _admin_ids():
+        return None
+    return admin
+
+
+def _csrf_token() -> str:
+    token = session.get("admin_token")
+    return hmac.new(token.encode(), b"apworld-admin-csrf", hashlib.sha256).hexdigest() if token else ""
+
+
+def admin_required(view):
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        if current_admin() is None:
+            return redirect(url_for("admin_login", next=request.path))
+        if request.method == "POST" and not hmac.compare_digest(request.form.get("csrf", ""), _csrf_token()):
+            abort(400)
+        return view(*args, **kwargs)
+    return wrapper
+
+
+@app.route("/admin/login")
+def admin_login():
+    if current_admin():
+        return redirect(url_for("admin_apworlds"))
+    if not _discord_configured():
+        return render_template("adminMessage.html", title="Admin sign-in is not set up",
+                               message="Set DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET and ADMIN_DISCORD_IDS in the "
+                                       "website's config file to use the admin pages."), 503
+    state = secrets.token_urlsafe(24)
+    session["discord_oauth_state"] = state
+    next_path = request.args.get("next", "")
+    session["admin_next"] = next_path if next_path.startswith("/admin/") else url_for("admin_apworlds")
+    query = urlencode({"response_type": "code", "client_id": app.config["DISCORD_CLIENT_ID"], "scope": "identify",
+                       "state": state, "redirect_uri": _redirect_uri(), "prompt": "none"})
+    return redirect(f"https://discord.com/oauth2/authorize?{query}")
+
+
+@app.route("/admin/discord/callback")
+def admin_discord_callback():
+    expected_state = session.pop("discord_oauth_state", None)
+    if not expected_state or not hmac.compare_digest(request.args.get("state", ""), expected_state):
+        return render_template("adminMessage.html", title="Sign-in failed",
+                               message="The sign-in link expired. Please try again."), 400
+    if "code" not in request.args:
+        return render_template("adminMessage.html", title="Sign-in cancelled",
+                               message="Discord did not sign you in."), 400
+    try:
+        token_response = requests.post(f"{DISCORD_API}/oauth2/token", timeout=15, data={
+            "grant_type": "authorization_code", "code": request.args["code"], "redirect_uri": _redirect_uri()},
+            auth=(app.config["DISCORD_CLIENT_ID"], app.config["DISCORD_CLIENT_SECRET"]))
+        token_response.raise_for_status()
+        user_response = requests.get(f"{DISCORD_API}/users/@me", timeout=15, headers={
+            "Authorization": f"Bearer {token_response.json()['access_token']}"})
+        user_response.raise_for_status()
+        user = user_response.json()
+    except (requests.RequestException, KeyError, ValueError):
+        app.logger.exception("Discord sign-in failed")
+        return render_template("adminMessage.html", title="Sign-in failed",
+                               message="Could not reach Discord to sign you in. Please try again."), 502
+    discord_id = str(user.get("id", ""))
+    if discord_id not in _admin_ids():
+        return render_template("adminMessage.html", title="Not an admin",
+                               message=f"The Discord account {user.get('username', '')} is not allowed into the "
+                                       f"admin pages."), 403
+    token = secrets.token_urlsafe(32)
+    AdminSession(token_hash=hashlib.sha256(token.encode()).hexdigest(), discord_id=discord_id,
+                 discord_name=str(user.get("global_name") or user.get("username") or discord_id)[:100],
+                 expires=utcnow() + timedelta(days=ADMIN_SESSION_DAYS))
+    session["admin_token"] = token
+    return redirect(session.pop("admin_next", None) or url_for("admin_apworlds"))
+
+
+@app.route("/admin/logout", methods=["POST"])
+@admin_required
+def admin_logout():
+    admin = current_admin()
+    if admin is not None:
+        admin.delete()
+    session.pop("admin_token", None)
+    return redirect(url_for("landing"))
+
+
+# Admin pages
+
+ADMIN_FILTERS = {
+    "passed": ("Passed", (SUBMISSION_PASSED,)),
+    "failed": ("Failed", (SUBMISSION_FAILED, SUBMISSION_ERROR)),
+    "pending": ("Queued and testing", (SUBMISSION_QUEUED, SUBMISSION_RUNNING)),
+    "all": ("All", (SUBMISSION_QUEUED, SUBMISSION_RUNNING, SUBMISSION_PASSED, SUBMISSION_FAILED, SUBMISSION_ERROR)),
+}
+
+
+@app.route("/admin/apworlds")
+@admin_required
+def admin_apworlds():
+    show = request.args.get("show", "passed")
+    if show not in ADMIN_FILTERS:
+        show = "passed"
+    states = ADMIN_FILTERS[show][1]
+    submissions = select(s for s in ApworldSubmission if s.state in states).order_by(lambda s: s.created)[:]
+    counts = {key: count(s for s in ApworldSubmission if s.state in value[1]) for key, value in ADMIN_FILTERS.items()}
+    return render_template("adminApworlds.html", submissions=list(reversed(submissions)), show=show,
+                           filters=ADMIN_FILTERS, counts=counts, admin=current_admin(), csrf=_csrf_token(),
+                           results={s.id: parse_result(s) for s in submissions})
+
+
+def _get_submission(submission: UUID) -> ApworldSubmission:
+    found = ApworldSubmission.get(id=submission)
+    if found is None:
+        abort(404)
+    return found
+
+
+@app.route("/admin/apworlds/<suuid:submission>/apworld")
+@admin_required
+def admin_download_apworld(submission: UUID):
+    found = _get_submission(submission)
+    return send_file(io.BytesIO(found.apworld), as_attachment=True, download_name=f"{found.module}.apworld",
+                     mimetype="application/zip")
+
+
+@app.route("/admin/apworlds/<suuid:submission>/report")
+@admin_required
+def admin_download_report(submission: UUID):
+    found = _get_submission(submission)
+    if not found.report:
+        abort(404)
+    return send_file(io.BytesIO(found.report), as_attachment=True, mimetype="application/gzip",
+                     download_name=f"{found.module}-test-report.tar.gz")
+
+
+@app.route("/admin/apworlds/<suuid:submission>/retest", methods=["POST"])
+@admin_required
+def admin_retest_apworld(submission: UUID):
+    found = _get_submission(submission)
+    if found.state != SUBMISSION_RUNNING:
+        found.state = SUBMISSION_QUEUED
+        found.progress = "Queued again by an admin"
+        found.result = found.error = found.report = found.started = found.finished = None
+    return redirect(url_for("view_apworld_submission", submission=found.id))
+
+
+@app.route("/admin/apworlds/<suuid:submission>/delete", methods=["POST"])
+@admin_required
+def admin_delete_apworld(submission: UUID):
+    found = _get_submission(submission)
+    if found.state == SUBMISSION_RUNNING:
+        flash("This submission is being tested right now; delete it when it has finished.")
+        return redirect(url_for("view_apworld_submission", submission=found.id))
+    found.delete()
+    return redirect(url_for("admin_apworlds"))

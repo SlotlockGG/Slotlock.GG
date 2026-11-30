@@ -181,3 +181,41 @@ class LobbyMessage(db.Entity):
     sender_name = Required(str)
     content = Required(str)
     sent_at = Required(datetime, default=lambda: utcnow())
+
+
+# Apworld submissions, tested in the apworld tester container (see WebHostLib/apworld_tester.py)
+SUBMISSION_QUEUED = 0
+SUBMISSION_RUNNING = 1
+SUBMISSION_PASSED = 2
+SUBMISSION_FAILED = 3
+SUBMISSION_ERROR = 4  # the tester itself broke, not the apworld
+
+
+class ApworldSubmission(db.Entity):
+    id = PrimaryKey(UUID, default=uuid4)
+    owner = Required(UUID, index=True)  # session id of the submitter
+    file_name = Required(str)
+    module = Required(str)  # world folder name inside the .apworld
+    game = Optional(str, nullable=True)
+    world_version = Optional(str, nullable=True)
+    contact = Optional(str, nullable=True)
+    notes = Optional(LongStr, nullable=True)
+    apworld = Required(bytes, lazy=True)
+    sha256 = Required(str, index=True)
+    file_size = Required(int)
+    created = Required(datetime, default=lambda: utcnow(), index=True)
+    started = Optional(datetime, nullable=True)
+    finished = Optional(datetime, nullable=True)
+    state = Required(int, default=SUBMISSION_QUEUED, index=True)
+    progress = Optional(str, nullable=True)
+    result = Optional(LongStr, nullable=True)  # result.json from the tester
+    report = Optional(bytes, lazy=True, nullable=True)  # tar.gz with logs and fuzz reports
+    error = Optional(LongStr, nullable=True)
+
+
+class AdminSession(db.Entity):
+    token_hash = PrimaryKey(str)  # sha256 of the random token kept in the admin's session cookie
+    discord_id = Required(str)
+    discord_name = Required(str)
+    created = Required(datetime, default=lambda: utcnow())
+    expires = Required(datetime, index=True)

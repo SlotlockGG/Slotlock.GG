@@ -372,3 +372,9 @@ def __getattr__(name: str):
         ensure_worlds_loaded()
         return globals()[name]
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+# Tools written for upstream Archipelago (such as the apworld fuzzer) expect every world to be
+# registered as soon as `worlds` is imported. They can opt in to that here.
+if os.environ.get("AP_LOAD_WORLDS_ON_IMPORT"):
+    ensure_worlds_loaded(write_launcher_cache=False)

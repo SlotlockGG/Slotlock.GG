@@ -167,6 +167,9 @@ if __name__ == "__main__":
         autohost(app.config)
     if app.config["SELFGEN"]:
         autogen(app.config)
+    if app.config["APWORLD_TESTS_ENABLED"]:
+        from WebHostLib import apworld_tester
+        apworld_tester.start(app.config)
     if app.config["SELFHOST"]:  # using WSGI, you just want to run get_app()
         if app.config["DEBUG"]:
             app.run(debug=True, port=app.config["PORT"])

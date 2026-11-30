@@ -1,0 +1,151 @@
+{% extends 'pageWrapper.html' %}
+{% set show_footer = True %}
+
+{% block head %}
+    <title>APWorld test: {{ submission.game or submission.module }}</title>
+    {% if submission.state in (0, 1) %}<meta http-equiv="refresh" content="15">{% endif %}
+    <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename="styles/markdown.css") }}" />
+    <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename="styles/apworldTests.css") }}" />
+{% endblock %}
+
+{% macro mark(passed, skipped=False) -%}
+    {%- if skipped -%}<span class="check-skip">skipped</span>
+    {%- elif passed -%}<span class="check-pass">passed</span>
+    {%- else -%}<span class="check-fail">failed</span>{%- endif -%}
+{%- endmacro %}
+
+{% block body %}
+    {% include 'header/oceanHeader.html' %}
+    <div id="apworld-tests-wrapper" class="markdown">
+        <div id="apworld-tests" class="grass-island">
+            {% if admin %}
+                <div class="apworld-admin-bar">
+                    <a href="{{ url_for('admin_apworlds') }}">&larr; All submissions</a>
+                    <span>
+                        <a href="{{ url_for('admin_download_apworld', submission=submission.id) }}">Download .apworld</a>
+                        {% if submission.report %} &middot;
+                            <a href="{{ url_for('admin_download_report', submission=submission.id) }}">Download test report</a>
+                        {% endif %}
+                    </span>
+                </div>
+            {% else %}
+                <a href="{{ url_for('submit_apworld') }}">&larr; Submit another APWorld</a>
+            {% endif %}
+
+            <h1>{{ submission.game or submission.module }}</h1>
+            <table>
+                <tr><th>Status</th>
+                    <td class="apworld-state apworld-state-{{ submission.state }}">{{ submission_state_name(submission.state) }}
+                        {% if submission.state == 0 and queue_position %}(number {{ queue_position }} in the queue){% endif %}
+                        {% if submission.state == 1 and submission.progress %}: {{ submission.progress }}{% endif %}
+                    </td></tr>
+                <tr><th>File</th><td>{{ submission.file_name }} ({{ (submission.file_size / 1024) | round(1) }} KB)</td></tr>
+                <tr><th>World folder</th><td>{{ submission.module }}</td></tr>
+                {% if submission.world_version %}<tr><th>World version</th><td>{{ submission.world_version }}</td></tr>{% endif %}
+                {% if result and result.manifest and result.manifest.authors %}
+                    <tr><th>Authors</th><td>{{ result.manifest.authors | join(", ") if result.manifest.authors is not string else result.manifest.authors }}</td></tr>
+                {% endif %}
+                <tr><th>Submitted (UTC)</th><td>{{ submission.created.strftime("%Y-%m-%d %H:%M") }}</td></tr>
+                {% if submission.finished and submission.started %}
+                    <tr><th>Test time</th><td>{{ ((submission.finished - submission.started).total_seconds() / 60) | round(1) }} minutes</td></tr>
+                {% endif %}
+                {% if admin %}
+                    <tr><th>Contact</th><td>{{ submission.contact or "not given" }}</td></tr>
+                    <tr><th>SHA-256</th><td><code>{{ submission.sha256 }}</code></td></tr>
+                {% endif %}
+            </table>
+            {% if admin and submission.notes %}
+                <h2>Notes from the submitter</h2>
+                <pre>{{ submission.notes }}</pre>
+            {% endif %}
+
+            {% if submission.state in (0, 1) %}
+                <p>This page refreshes by itself while the world is being tested.</p>
+            {% endif %}
+
+            {% if submission.error %}
+                <h2>{% if submission.state == 4 %}The tester ran into a problem{% else %}Problem{% endif %}</h2>
+                <pre>{{ submission.error }}</pre>
+            {% endif %}
+
+            {% if result and result.unit %}
+                {% set unit = result.unit %}
+                <h2>Unit tests: {{ mark(unit.passed) }}</h2>
+                <p>
+                    {{ unit.tests_run or 0 }} tests ran{% if unit.skipped %}, {{ unit.skipped }} skipped{% endif %},
+                    {{ (unit.failures or []) | length }} failed, {{ (unit.errors or []) | length }} errored.
+                </p>
+                {% if unit.error %}<pre>{{ unit.error }}</pre>{% endif %}
+                {% for problem in (unit.failures or []) + (unit.errors or []) %}
+                    <details>
+                        <summary>{{ problem.test }}</summary>
+                        <pre>{{ problem.traceback }}</pre>
+                    </details>
+                {% endfor %}
+                {% if unit.load_errors %}
+                    {% for world, message in unit.load_errors.items() %}
+                        <details><summary>Load error: {{ world }}</summary><pre>{{ message }}</pre></details>
+                    {% endfor %}
+                {% endif %}
+            {% endif %}
+
+            {% if result and result.fuzz %}
+                <h2>Fuzzing</h2>
+                <table>
+                    <thead><tr><th>Check</th><th>Result</th><th>Generations</th><th>Failed</th><th>Timed out</th><th>OptionError</th></tr></thead>
+                    <tbody>
+                    {% for variant in result.fuzz %}
+                        <tr>
+                            <td title="{{ variant.description }}">{{ variant.variant }}</td>
+                            <td>{{ mark(variant.passed, variant.skipped) }}</td>
+                            {% if variant.stats %}
+                                <td>{{ variant.stats.total }}</td>
+                                <td>{{ variant.stats.failure }}</td>
+                                <td>{{ variant.stats.timeout }}</td>
+                                <td>{{ variant.stats.ignored }}</td>
+                            {% else %}
+                                <td colspan="4"></td>
+                            {% endif %}
+                        </tr>
+                        {% if variant.notes or variant.errors %}
+                            <tr><td></td><td colspan="5">
+                                {% for note in variant.notes %}{{ note }}<br>{% endfor %}
+                                {% if variant.errors %}
+                                    <details>
+                                        <summary>Errors seen</summary>
+                                        <ul>
+                                            {% for message, number in variant.errors.items() %}
+                                                <li><code>{{ message[:400] }}</code>: {{ number }} times</li>
+                                            {% endfor %}
+                                        </ul>
+                                    </details>
+                                {% endif %}
+                            </td></tr>
+                        {% endif %}
+                    {% endfor %}
+                    </tbody>
+                </table>
+                <p>
+                    Tested on core {{ result.core_version }}{% if result.fuzzer_commit %}, fuzzer
+                    <a href="https://github.com/ionium-ap/Archipelago-fuzzer/tree/{{ result.fuzzer_commit }}">{{ result.fuzzer_commit[:7] }}</a>{% endif %}.
+                    {% if admin %}The test report download has example YAMLs and tracebacks for each failure.{% endif %}
+                </p>
+            {% endif %}
+
+            {% if admin %}
+                <h2>Admin</h2>
+                {% if submission.state != 1 %}
+                    <form class="inline" method="post" action="{{ url_for('admin_retest_apworld', submission=submission.id) }}">
+                        <input type="hidden" name="csrf" value="{{ csrf }}">
+                        <button type="submit">Test again</button>
+                    </form>
+                    <form class="inline" method="post" action="{{ url_for('admin_delete_apworld', submission=submission.id) }}"
+                          onsubmit="return confirm('Delete this submission and its results?');">
+                        <input type="hidden" name="csrf" value="{{ csrf }}">
+                        <button type="submit">Delete</button>
+                    </form>
+                {% endif %}
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}

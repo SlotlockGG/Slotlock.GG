@@ -1,0 +1,95 @@
+#apworld-tests-wrapper{
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+#apworld-tests{
+    width: 980px;
+    max-width: 95vw;
+}
+
+#apworld-tests h1, #apworld-tests h2{
+    margin-bottom: 6px;
+}
+
+#apworld-tests h2{
+    margin-top: 18px;
+}
+
+#apworld-tests table{
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+#apworld-tests th, #apworld-tests td{
+    padding: 4px 12px 4px 0;
+    vertical-align: top;
+}
+
+#apworld-tests form.inline{
+    display: inline;
+}
+
+#apworld-submit-form label{
+    display: block;
+    margin-top: 10px;
+    font-weight: 600;
+}
+
+#apworld-submit-form input[type=text], #apworld-submit-form textarea{
+    width: 100%;
+    box-sizing: border-box;
+}
+
+#apworld-submit-form button{
+    margin-top: 12px;
+}
+
+.apworld-state{
+    font-weight: 700;
+}
+
+.apworld-state-0, .apworld-state-1{ color: #B9E4E8; }
+.apworld-state-2{ color: #6ee7a8; }
+.apworld-state-3{ color: #ff8a80; }
+.apworld-state-4{ color: #ffcc66; }
+
+.check-pass{ color: #6ee7a8; }
+.check-fail{ color: #ff8a80; }
+.check-skip{ color: #B9E4E8; }
+
+#apworld-tests details{
+    margin: 4px 0;
+}
+
+#apworld-tests pre{
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 360px;
+    overflow: auto;
+    font-size: 0.8rem;
+    background: rgba(0, 0, 0, 0.35);
+    color: #EEEEEE;
+    padding: 8px;
+    border-radius: 4px;
+}
+
+#apworld-filters a{
+    margin-right: 14px;
+}
+
+#apworld-filters a.active{
+    font-weight: 700;
+    text-decoration: underline;
+}
+
+.apworld-admin-bar{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}

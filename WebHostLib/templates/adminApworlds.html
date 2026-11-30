@@ -1,0 +1,50 @@
+{% extends 'pageWrapper.html' %}
+
+{% block head %}
+    <title>APWorld submissions</title>
+    <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename="styles/markdown.css") }}" />
+    <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename="styles/apworldTests.css") }}" />
+{% endblock %}
+
+{% block body %}
+    {% include 'header/oceanHeader.html' %}
+    <div id="apworld-tests-wrapper" class="markdown">
+        <div id="apworld-tests" class="grass-island">
+            <div class="apworld-admin-bar">
+                <h1>APWorld submissions</h1>
+                <form class="inline" method="post" action="{{ url_for('admin_logout') }}">
+                    Signed in as {{ admin.discord_name }}
+                    <input type="hidden" name="csrf" value="{{ csrf }}">
+                    <button type="submit">Sign out</button>
+                </form>
+            </div>
+            <p id="apworld-filters">
+                {% for key, (label, _states) in filters.items() %}
+                    <a href="{{ url_for('admin_apworlds', show=key) }}" class="{{ 'active' if key == show }}">{{ label }} ({{ counts[key] }})</a>
+                {% endfor %}
+            </p>
+            {% if submissions %}
+                <table>
+                    <thead><tr><th>Game</th><th>Version</th><th>File</th><th>Submitted (UTC)</th><th>Status</th><th>Contact</th></tr></thead>
+                    <tbody>
+                    {% for submission in submissions %}
+                        <tr>
+                            <td><a href="{{ url_for('view_apworld_submission', submission=submission.id) }}">{{ submission.game or submission.module }}</a></td>
+                            <td>{{ submission.world_version or "" }}</td>
+                            <td>{{ submission.file_name }}</td>
+                            <td>{{ submission.created.strftime("%Y-%m-%d %H:%M") }}</td>
+                            <td class="apworld-state apworld-state-{{ submission.state }}">
+                                {{ submission_state_name(submission.state) }}
+                                {% if submission.state == 1 and submission.progress %}<br><small>{{ submission.progress }}</small>{% endif %}
+                            </td>
+                            <td>{{ submission.contact or "" }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p>Nothing here yet.</p>
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}

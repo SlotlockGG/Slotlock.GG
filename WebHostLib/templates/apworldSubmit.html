@@ -1,0 +1,61 @@
+{% extends 'pageWrapper.html' %}
+{% set show_footer = True %}
+
+{% block head %}
+    <title>Submit an APWorld</title>
+    <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename="styles/markdown.css") }}" />
+    <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename="styles/apworldTests.css") }}" />
+{% endblock %}
+
+{% block body %}
+    {% include 'header/oceanHeader.html' %}
+    <div id="apworld-tests-wrapper" class="markdown">
+        <div id="apworld-tests" class="grass-island">
+            <h1>Submit an APWorld</h1>
+            {% if not enabled %}
+                <p>APWorld submissions are closed right now.</p>
+            {% else %}
+                <p>
+                    Submit an <code>.apworld</code> to have it tested for Slotlock.GG. It goes through the same checks as the
+                    <a href="https://github.com/ionium-ap/Archipelago-index">Archipelago Index</a>
+                    (the tests <a href="https://aptests.ionium.fyi/">aptests.ionium.fyi</a> runs):
+                </p>
+                <ul>
+                    <li>Archipelago's unit tests for the world.</li>
+                    <li>The Archipelago fuzzer: 2 variants of {{ settings.runs_full }} random generations and 9 targeted checks
+                        of {{ settings.runs_check }} generations each, at most {{ settings.timeout }} seconds per generation.</li>
+                </ul>
+                <p>
+                    A world passes when its unit tests pass and fewer than 1% of the generations in each fuzz check fail.
+                    Testing takes from a few minutes to about an hour. The Slotlock.GG team can see the results.
+                </p>
+                <form id="apworld-submit-form" method="post" enctype="multipart/form-data">
+                    <label for="apworld-file">APWorld file (up to {{ max_mb }} MB)</label>
+                    <input id="apworld-file" type="file" name="file" accept=".apworld" required>
+                    <label for="apworld-contact">How to reach you (optional, for example your Discord name)</label>
+                    <input id="apworld-contact" type="text" name="contact" maxlength="200">
+                    <label for="apworld-notes">Notes for the team (optional)</label>
+                    <textarea id="apworld-notes" name="notes" rows="4" maxlength="5000"></textarea>
+                    <button type="submit">Submit for testing</button>
+                </form>
+            {% endif %}
+
+            {% if submissions %}
+                <h2>Your submissions</h2>
+                <table>
+                    <thead><tr><th>File</th><th>Game</th><th>Submitted (UTC)</th><th>Status</th></tr></thead>
+                    <tbody>
+                    {% for submission in submissions %}
+                        <tr>
+                            <td><a href="{{ url_for('view_apworld_submission', submission=submission.id) }}">{{ submission.file_name }}</a></td>
+                            <td>{{ submission.game or submission.module }}</td>
+                            <td>{{ submission.created.strftime("%Y-%m-%d %H:%M") }}</td>
+                            <td class="apworld-state apworld-state-{{ submission.state }}">{{ submission_state_name(submission.state) }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}

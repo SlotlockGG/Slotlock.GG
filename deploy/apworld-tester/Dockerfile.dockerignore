@@ -1,0 +1,21 @@
+# Used instead of the repository's .dockerignore when building deploy/apworld-tester/Dockerfile:
+# the tester needs test/ and the *Client.py modules that the website image leaves out.
+.git
+.github
+.run
+.idea
+.vscode
+build
+dist
+venv
+.venv
+**/__pycache__
+*.pyc
+*.pyd
+*.so
+custom_worlds
+fuzz_output
+Players
+output
+logs
+*.apworld
