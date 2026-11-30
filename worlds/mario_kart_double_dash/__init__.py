@@ -163,14 +163,16 @@ class MkddWorld(World):
             self.get_location(locations.TROPHY_GOAL).place_locked_item(self.create_item("Victory"))
         
     
-    def _random_from(self, pool: set[str], count: int = 1) -> list[str]:
+    def _random_from(self, pool: list[str], count: int = 1) -> list[str]:
         """Returns random choices from given pool, taking into account player defined starting inventory."""
         ret: list[str] = []
-        precollected: set[str] = {item for item in self.options.start_inventory_from_pool if item in pool}
-        pool -= precollected
-        current_count = len(precollected)
+        current_count: int = 0
+        for item in self.options.start_inventory_from_pool:
+            if item in pool:
+                pool.remove(item)
+                current_count += 1
         while current_count < count:
-            item_name: str = self.random.choice(list(pool))
+            item_name: str = self.random.choice(pool)
             ret.append(item_name)
             pool.remove(item_name)
             current_count += 1
@@ -182,15 +184,15 @@ class MkddWorld(World):
         # (item_name, count)
         precollected: list[str] = []
         # Give 1 cup, can't be All Star Cup.
-        precollected.extend(self._random_from(set(game_data.NORMAL_CUPS)))
+        precollected.extend(self._random_from(game_data.NORMAL_CUPS.copy()))
         # Give 1 time trial track.
         if self.options.time_trials != options.TimeTrials.option_disable:
-            precollected.extend(self._random_from({items.get_item_name_tt_course(c.name) for c in game_data.RACE_COURSES}))
+            precollected.extend(self._random_from([items.get_item_name_tt_course(c.name) for c in game_data.RACE_COURSES]))
         # Give 2 random characters to begin.
-        precollected.extend(self._random_from({character.name for character in game_data.CHARACTERS}, 2))
+        precollected.extend(self._random_from([character.name for character in game_data.CHARACTERS], 2))
         # Give 1 kart in each weight class.
         for weight in range(3):
-            precollected.extend(self._random_from({kart.name for kart in game_data.KARTS if kart.weight == weight}))
+            precollected.extend(self._random_from([kart.name for kart in game_data.KARTS if kart.weight == weight]))
         if not self.options.speed_upgrades:
             precollected.append(items.PROGRESSIVE_ENGINE)
             # Set minimum difficulty on "hard", otherwise the seed can be unbeatable.
@@ -275,11 +277,6 @@ class MkddWorld(World):
                     # Refill the pool with some balancing.
                     items_left = items_left_characters_pool.copy()
                     weights = [10 - item.usefulness for item in items_left]
-        # In case the user has specified no items, force at least one boost item for all locations be reachable.
-        if (self.options.shortcuts_as_locations
-            and self.options.time_trials == options.TimeTrials.option_disable
-            and self.options.items_for_everybody + self.options.items_per_character + self.options.start_items_per_character == 0):
-            item_pool.append(self.create_item(items.get_item_name_character_item(game_data.CHARACTERS[0].name, game_data.ITEM_STAR.name)))
         
 
         self.character_item_total_weights = {character.name:[] for character in game_data.CHARACTERS}
@@ -290,14 +287,35 @@ class MkddWorld(World):
                     sum([item.get_weight(i, self.options.frantic_items) for item in items_per_character[character]])
                 )
 
-        # Remove some items if there are more items than locations.
+        remove_items: bool = True
+        ensure_star: bool = True
         if len(item_pool) > total_locations:
             self.logger.warning(f"{self.player_name}: Too many items, removing {len(item_pool) - total_locations} items from the pool.")
-        while len(item_pool) > total_locations:
-            item: items.MkddItem = self.random.choice(item_pool)
-            item_type: items.ItemType = items.data_table[item.code].item_type
-            if item_type == items.ItemType.KART_UPGRADE or item_type == items.ItemType.ITEM_UNLOCK:
-                item_pool.remove(item)
+        while remove_items or ensure_star:
+            # Remove some items if there are more items than locations.
+            while len(item_pool) > total_locations:
+                item: items.MkddItem = self.random.choice(item_pool)
+                item_type: items.ItemType = items.data_table[item.code].item_type
+                if item_type == items.ItemType.KART_UPGRADE:
+                    item_pool.remove(item)
+                if item_type == items.ItemType.ITEM_UNLOCK:
+                    item_pool.remove(item)
+                    ensure_star = True
+            remove_items = False
+            
+            # In case the user has specified no items, force at least one boost item for all locations be reachable.
+            if self.options.shortcuts_as_locations and ensure_star:
+                for item in item_pool:
+                    item_data: items.MkddItemData = items.data_table[item.code]
+                    if (
+                            item_data.item_type == items.ItemType.ITEM_UNLOCK
+                            and item_data.meta["item"] == game_data.ITEM_STAR):
+                        ensure_star = False
+                        break
+                if ensure_star:
+                    item_pool.append(self.create_item(items.get_item_name_character_item(game_data.CHARACTERS[0].name, game_data.ITEM_STAR.name)))
+                    remove_items = True
+            ensure_star = False
 
         remaining_item_count = total_locations - len(item_pool)
         trap_count = int(remaining_item_count * self.options.trap_chance / 100)
@@ -354,7 +372,6 @@ class MkddWorld(World):
             for loc in self.multiworld.get_locations(self.player):
                 if course.name in locations.data_table[loc.address].tags:
                     hints[loc.address] = entrance
-        print(hint_data)
         hint_data[self.player] = hints
 
     def fill_slot_data(self) -> dict[str, Any]:
