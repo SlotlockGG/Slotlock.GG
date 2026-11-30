@@ -637,6 +637,12 @@ class ServerOptions(Group):
         ON = 1
         FULL = 2
 
+    class SlotPasswords(Bool):
+        """
+        Let the first connection to a slot claim it: the password used then is required from then on.
+        Players can change it with !slotpassword, the host can clear it with /reset_slot_password.
+        """
+
     class LogNetwork(IntEnum):
         """log all server traffic, mostly for dev use"""
         OFF = 0
@@ -663,6 +669,7 @@ class ServerOptions(Group):
     auto_shutdown: AutoShutdown = AutoShutdown(0)
     compatibility: Compatibility = Compatibility(2)
     log_network: LogNetwork = LogNetwork(0)
+    slot_passwords: SlotPasswords | bool = True
 
 
 class GeneratorOptions(Group):

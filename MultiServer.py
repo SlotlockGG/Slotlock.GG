@@ -8,11 +8,13 @@ import copy
 import datetime
 import functools
 import hashlib
+import hmac
 import inspect
 import itertools
 import logging
 import math
 import operator
+import os
 import pickle
 import random
 import shlex
@@ -271,6 +273,27 @@ class Client(Endpoint):
 team_slot = typing.Tuple[int, int]
 
 
+SLOT_PASSWORD_ITERATIONS = 200_000
+
+
+def hash_slot_password(password: str) -> str:
+    """Salted PBKDF2 hash of a slot password, as stored in the save file."""
+    salt = os.urandom(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, SLOT_PASSWORD_ITERATIONS)
+    return f"pbkdf2_sha256${SLOT_PASSWORD_ITERATIONS}${salt.hex()}${digest.hex()}"
+
+
+def check_slot_password(password: str, stored: str) -> bool:
+    try:
+        algorithm, iterations, salt, digest = stored.split("$")
+        if algorithm != "pbkdf2_sha256":
+            return False
+        candidate = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt), int(iterations))
+    except ValueError:
+        return False
+    return hmac.compare_digest(candidate.hex(), digest)
+
+
 class Context:
     dumper = staticmethod(encode)
     loader = staticmethod(decode)
@@ -337,6 +360,7 @@ class Context:
             logger: logging.Logger = logging.getLogger(),
             *,
             games_package_cache: GamesPackageCache | None = None,
+            slot_passwords: bool = True,
     ) -> None:
         self.logger = logger
         super(Context, self).__init__()
@@ -345,6 +369,9 @@ class Context:
         self.endpoints = []
         self.clients = {}
         self.compatibility: int = compatibility
+        # The first connection to a slot claims it: the password it used is required from then on.
+        self.slot_passwords: bool = slot_passwords
+        self.slot_password_hashes: typing.Dict[team_slot, str] = {}
         self.shutdown_task = None
         self.data_filename = None
         self.save_filename = None
@@ -787,8 +814,9 @@ class Context:
                              "countdown_mode": self.countdown_mode, "hint_mode": self.hint_mode, 
                              "release_threshold": self.release_threshold, "item_cheat": self.item_cheat, 
                              "compatibility": self.compatibility},
-            "allow_collecting_from": self.allow_collecting_from
-
+            "allow_collecting_from": self.allow_collecting_from,
+            "slot_passwords": [[team, slot, hashed] for (team, slot), hashed
+                               in self.slot_password_hashes.items()],
         }
 
         return d
@@ -832,6 +860,9 @@ class Context:
 
         if "goal_overrides" in savedata:
             self.goal_overrides = set(tuple(x) for x in savedata["goal_overrides"])
+
+        if "slot_passwords" in savedata:
+            self.slot_password_hashes = {(team, slot): hashed for team, slot, hashed in savedata["slot_passwords"]}
 
         if "stored_data" in savedata:
             self.stored_data = savedata["stored_data"]
@@ -1046,7 +1077,8 @@ async def server(websocket: "ServerConnection", path: str = "/", ctx: Context = 
 async def on_client_connected(ctx: Context, client: Client):
     await ctx.send_msgs(client, [{
         'cmd': 'RoomInfo',
-        'password': bool(ctx.password),
+        # With slot passwords on, clients are asked for a password so a slot can be claimed.
+        'password': bool(ctx.password) or ctx.slot_passwords,
         'games': sorted(ctx.played_games),
         # tags are for additional features in the communication.
         # Name them by feature or fork, as you feel is appropriate.
@@ -1609,7 +1641,7 @@ class ClientMessageProcessor(CommonCommandProcessor):
         self.client = client
 
     def __call__(self, raw: str) -> typing.Optional[bool]:
-        if not raw.startswith("!admin"):
+        if not raw.lower().startswith(("!admin", "!slotpassword")):
             self.ctx.broadcast_text_all(self.ctx.get_aliased_name(self.client.team, self.client.slot) + ': ' + raw,
                                         {"type": "Chat", "team": self.client.team, "slot": self.client.slot, "message": raw})
         return super(ClientMessageProcessor, self).__call__(raw)
@@ -1625,6 +1657,24 @@ class ClientMessageProcessor(CommonCommandProcessor):
 
     def is_authenticated(self):
         return self.ctx.commandprocessor.client == self.client
+
+    @mark_raw
+    def _cmd_slotpassword(self, password: str = "") -> bool:
+        """Set the password needed to connect to your slot.
+        Usage: "!slotpassword <password>" sets or changes it, "!slotpassword" alone removes it.
+        Other players never see this command."""
+        if not self.ctx.slot_passwords:
+            self.output("Slot passwords are turned off on this server.")
+            return False
+        key = (self.client.team, self.client.slot)
+        if password:
+            self.ctx.slot_password_hashes[key] = hash_slot_password(password)
+            self.output("Your slot password was set. Use it the next time you connect.")
+        else:
+            self.ctx.slot_password_hashes.pop(key, None)
+            self.output("Your slot password was removed. Anyone can connect to your slot until it is claimed again.")
+        self.ctx.save()
+        return True
 
     @mark_raw
     def _cmd_admin(self, command: str = ""):
@@ -2113,7 +2163,15 @@ async def process_client_cmd(ctx: Context, client: Client, args: dict):
             return
 
         errors = set()
-        if ctx.password and args['password'] != ctx.password:
+        supplied_password = args['password'] or ""
+        claimed_hash = None
+        if ctx.slot_passwords and isinstance(args.get('name'), str) and args['name'] in ctx.connect_names:
+            claimed_hash = ctx.slot_password_hashes.get(ctx.connect_names[args['name']])
+        if claimed_hash is not None:
+            # a claimed slot needs its own password, which replaces the room password
+            if not check_slot_password(supplied_password, claimed_hash):
+                errors.add('InvalidPassword')
+        elif ctx.password and args['password'] != ctx.password:
             errors.add('InvalidPassword')
 
         if args['name'] not in ctx.connect_names:
@@ -2171,6 +2229,17 @@ async def process_client_cmd(ctx: Context, client: Client, args: dict):
             if (start_inventory or items) and not client.no_items:
                 reply.append({"cmd": 'ReceivedItems', "index": 0, "items": start_inventory + items})
                 client.send_index = len(start_inventory) + len(items)
+            if ctx.slot_passwords and claimed_hash is None:
+                if supplied_password:
+                    ctx.slot_password_hashes[team, slot] = hash_slot_password(supplied_password)
+                    ctx.save()
+                    reply.append({"cmd": "PrintJSON", "type": "CommandResult", "data": [{"text":
+                                  "This slot is now protected by the password you connected with. "
+                                  "Use !slotpassword to change it."}]})
+                else:
+                    reply.append({"cmd": "PrintJSON", "type": "CommandResult", "data": [{"text":
+                                  "This slot has no password, so anyone can connect to it. "
+                                  "Use !slotpassword <password> to protect it."}]})
             if not client.auth:  # if this was a Re-Connect, don't print to console
                 client.auth = True
                 await on_client_joined(ctx, client)
@@ -2677,6 +2746,21 @@ class ServerCommandProcessor(CommonCommandProcessor):
         return False
 
     @mark_raw
+    def _cmd_reset_slot_password(self, player_name: str) -> bool:
+        """Remove the password from a player's slot, for example when they forgot it.
+        The next connection to the slot claims it again."""
+        player = self.resolve_player(player_name)
+        if player:
+            team, slot, name = player
+            if self.ctx.slot_password_hashes.pop((team, slot), None) is None:
+                self.output(f"Player {name} has no slot password.")
+            else:
+                self.ctx.save()
+                self.output(f"Removed the slot password of {name}. The next connection claims the slot again.")
+            return True
+        self.output(f"Could not find player {player_name} to reset the slot password for.")
+        return False
+
     def _cmd_forbid_release(self, player_name: str) -> bool:
         """Disallow the specified player from using the !release command."""
         player = self.resolve_player(player_name)
@@ -2998,6 +3082,10 @@ def parse_args() -> argparse.Namespace:
     #0 -> recommended for tournaments to force a level playing field, only allow an exact version match
     """)
     parser.add_argument('--log_network', default=defaults["log_network"], action="store_true")
+    parser.add_argument('--slot_passwords', default=defaults.get("slot_passwords", True),
+                        type=lambda value: str(value).lower() not in ("0", "false", "off", "no"),
+                        help="Let the first connection to a slot claim it with the password it used. "
+                             "Default: true")
     args = parser.parse_args()
     return args
 
@@ -3045,7 +3133,8 @@ async def main(args: argparse.Namespace):
                   args.hint_cost, not args.disable_item_cheat, args.release_mode, args.collect_mode,
                   hint_mode=args.hint_mode, countdown_mode=args.countdown_mode, remaining_mode=args.remaining_mode,
                   release_threshold=args.release_threshold, auto_shutdown=args.auto_shutdown,
-                  compatibility=args.compatibility, log_network=args.log_network)
+                  compatibility=args.compatibility, log_network=args.log_network,
+                  slot_passwords=args.slot_passwords)
     data_filename = args.multidata
 
     if not data_filename:
