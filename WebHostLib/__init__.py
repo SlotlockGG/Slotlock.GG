@@ -114,6 +114,9 @@ app.config["APWORLD_RELEASE_CHECKOUT"] = os.path.abspath("release-checkout")  # 
 app.config["APWORLD_RELEASE_SSH_KEY"] = ""  # private key of a deploy key with write access
 app.config["APWORLD_RELEASE_GIT_NAME"] = "Slotlock.GG website"
 app.config["APWORLD_RELEASE_GIT_EMAIL"] = "website@slotlockgg.com"
+# "Updateable APWorlds": bundled worlds are compared with this Archipelago Index
+app.config["APWORLD_INDEX_REPO"] = "ionium-ap/Archipelago-index"
+app.config["APWORLD_INDEX_BRANCH"] = "main"
 # Admin pages (/admin/apworlds) sign in with Discord. Create an application at
 # https://discord.com/developers/applications and add <site>/admin/discord/callback as a redirect.
 app.config["DISCORD_CLIENT_ID"] = ""

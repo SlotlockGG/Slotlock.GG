@@ -15,10 +15,10 @@ from uuid import UUID
 
 import requests
 from flask import abort, flash, redirect, render_template, request, send_file, session, url_for
-from pony.orm import commit, count, select
+from pony.orm import commit, count, desc, select
 
-from Utils import utcnow
-from . import app, apworld_tester, limiter, release_inclusion
+from Utils import __version__ as core_version, local_path, utcnow
+from . import app, apworld_index, apworld_tester, limiter, release_inclusion
 from .models import (AdminSession, ApworldSubmission, ReleaseInclusion, PASSED_STATES, SUBMISSION_ADMIN_PASSED,
                      SUBMISSION_REPLACED, version_key, SUBMISSION_ERROR, SUBMISSION_FAILED, SUBMISSION_PASSED,
                      SUBMISSION_QUEUED, SUBMISSION_RUNNING)
@@ -467,3 +467,90 @@ def admin_exclude_apworld(submission: UUID):
     flash(f"{inclusion.game} was removed from the repository." if commit_id else
           f"{inclusion.game} was no longer in the repository; it is unmarked.")
     return redirect(url_for("view_apworld_submission", submission=found.id))
+
+
+# Updateable APWorlds: bundled worlds compared with the Archipelago Index
+
+def _installed_worlds(refresh: bool) -> list[dict]:
+    def fetch():
+        if release_inclusion.enabled(app.config):
+            return release_inclusion.list_worlds(app.config)  # what the next release ships
+        return release_inclusion.list_worlds(app.config, local_path("worlds"))
+    return apworld_index._cached("installed", fetch, refresh)
+
+
+def _update_rows(refresh: bool = False) -> list[dict]:
+    rows = apworld_index.compare(_installed_worlds(refresh), app.config, core_version, refresh)
+    for row in rows:
+        row["test"] = None
+        if row["index_version"]:
+            row["test"] = select(s for s in ApworldSubmission if s.module == row["module"]
+                                 and s.world_version == row["index_version"]).order_by(
+                lambda s: desc(s.created)).first()
+    return rows
+
+
+@app.route("/admin/apworlds/updates")
+@admin_required
+def admin_updates():
+    refresh = request.args.get("refresh") == "1"
+    rows, error = [], None
+    try:
+        rows = _update_rows(refresh)
+    except (apworld_index.IndexError_, release_inclusion.ReleaseError, OSError, KeyError, ValueError) as e:
+        app.logger.exception("Reading the Archipelago Index failed")
+        error = str(e)
+    if refresh:
+        return redirect(url_for("admin_updates"))
+    order = {"update": 0, "current": 1, "different": 2, "no_release": 3, "missing": 4, "error": 5}
+    rows.sort(key=lambda row: (order.get(row["status"], 9), row["display_name"].lower()))
+    return render_template("adminUpdates.html", rows=rows, error=error, admin=current_admin(), csrf=_csrf_token(),
+                           index_repo=app.config["APWORLD_INDEX_REPO"], core_version=core_version,
+                           updates=sum(1 for row in rows if row["status"] == "update" and row["test"] is None))
+
+
+def _queue_index_update(row: dict) -> str:
+    """Download the Index's newest release of a bundled world and queue it for testing. Returns a message."""
+    if row.get("test") is not None:
+        return f"{row['display_name']} {row['index_version']} is already submitted."
+    data = apworld_index.download(row["url"], row["sha256"], app.config["APWORLD_TESTS_MAX_UPLOAD_MB"] * 1024 * 1024)
+    module, manifest = inspect_apworld(data)
+    if module != row["module"]:
+        return (f"{row['display_name']}: the Index's apworld uses the folder {module!r}, not {row['module']!r}, "
+                f"so it can't replace the bundled world.")
+    digest = hashlib.sha256(data).hexdigest()
+    if select(s for s in ApworldSubmission if s.sha256 == digest).exists():
+        return f"{row['display_name']} {row['index_version']}: this file was already submitted."
+    submission = ApworldSubmission(
+        owner=session["_id"], file_name=row["url"].rsplit("/", 1)[-1][:200], module=module,
+        game=str(manifest.get("game") or row.get("index_game") or row["display_name"])[:200],
+        # the Index's version, so newer and older builds compare correctly even without a manifest version
+        world_version=str(manifest.get("world_version") or row["index_version"])[:50],
+        contact="Archipelago Index update",
+        notes=f"Update from the Archipelago Index ({row['index_name']}): {row['url']}\n"
+              f"Requested by {current_admin().discord_name}.",
+        apworld=data, sha256=digest, file_size=len(data), progress="Waiting in the queue",
+    )
+    replace_older_versions(submission)
+    commit()
+    return f"{row['display_name']} {row['index_version']} is queued for testing."
+
+
+@app.route("/admin/apworlds/updates/test", methods=["POST"])
+@admin_required
+def admin_test_update():
+    wanted = request.form.get("module", "")
+    try:
+        rows = [row for row in _update_rows() if row["status"] == "update" and row["url"] and row["test"] is None
+                and (wanted == "*" or row["module"] == wanted)]
+    except (apworld_index.IndexError_, release_inclusion.ReleaseError, OSError) as e:
+        flash(f"Could not read the Archipelago Index: {e}")
+        return redirect(url_for("admin_updates"))
+    if not rows:
+        flash("There is no update to test.")
+    for row in rows:
+        try:
+            flash(_queue_index_update(row))
+        except (apworld_index.IndexError_, InvalidApworld) as e:
+            flash(f"{row['display_name']} {row['index_version']}: {e}")
+    return redirect(url_for("admin_updates"))

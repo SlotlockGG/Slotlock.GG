@@ -119,6 +119,36 @@ def _commit_and_push(config: dict[str, Any], message: str) -> str:
     return _git(config, "rev-parse", "HEAD")
 
 
+CORE_WORLD_FOLDERS = {"generic", "tracker", "tracker_addons"}
+
+
+def list_worlds(config: dict[str, Any], worlds_dir: str | None = None) -> list[dict]:
+    """The bundled worlds and their manifests: from the release branch when pushing is set up (that is what
+    the next release ships), otherwise from worlds_dir."""
+    if worlds_dir is None:
+        with _lock:
+            worlds_dir = os.path.join(_prepare_checkout(config), "worlds")
+            return _read_worlds(worlds_dir)
+    return _read_worlds(worlds_dir)
+
+
+def _read_worlds(worlds_dir: str) -> list[dict]:
+    worlds = []
+    for module in sorted(os.listdir(worlds_dir)):
+        folder = os.path.join(worlds_dir, module)
+        if module.startswith(("_", ".")) or module in CORE_WORLD_FOLDERS or not os.path.isdir(folder) \
+                or not os.path.isfile(os.path.join(folder, "__init__.py")):
+            continue
+        manifest: dict = {}
+        try:
+            with open(os.path.join(folder, "archipelago.json"), encoding="utf-8") as f:
+                manifest = json.load(f)
+        except (OSError, ValueError):
+            pass
+        worlds.append({"module": module, "game": manifest.get("game"), "world_version": manifest.get("world_version")})
+    return worlds
+
+
 def include(config: dict[str, Any], data: bytes, module: str, game: str, world_version: str | None,
             submission_id: str, admin_name: str) -> tuple[str, bool]:
     """Commit the world to the release branch. Returns (commit, whether anything changed)."""

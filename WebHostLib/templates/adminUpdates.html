@@ -1,0 +1,78 @@
+{% extends 'pageWrapper.html' %}
+
+{% block head %}
+    <title>Updateable APWorlds</title>
+    <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename="styles/markdown.css") }}" />
+    <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename="styles/apworldTests.css") }}" />
+{% endblock %}
+
+{% block body %}
+    {% include 'header/oceanHeader.html' %}
+    <div id="apworld-tests-wrapper" class="markdown">
+        <div id="apworld-tests" class="grass-island">
+            <div class="apworld-admin-bar">
+                <a href="{{ url_for('admin_apworlds') }}">&larr; APWorld submissions</a>
+                <span>Signed in as {{ admin.discord_name }}</span>
+            </div>
+            <h1>Updateable APWorlds</h1>
+            <p>
+                The worlds bundled for the next release, compared with the newest release in the
+                <a href="https://github.com/{{ index_repo }}">Archipelago Index</a> that runs on core {{ core_version }}.
+                <strong>Test update</strong> downloads that release (checked against the Index's checksum) and runs it
+                through the same tests as a submission. When it passes, open it and press <em>Include in next release</em>
+                to replace the bundled version.
+            </p>
+            <p>
+                <a href="{{ url_for('admin_updates', refresh=1) }}">Check the Index again</a>
+                {% if updates %}
+                    &middot;
+                    <form class="inline" method="post" action="{{ url_for('admin_test_update') }}">
+                        <input type="hidden" name="csrf" value="{{ csrf }}">
+                        <input type="hidden" name="module" value="*">
+                        <button type="submit">Test all {{ updates }} updates</button>
+                    </form>
+                {% endif %}
+            </p>
+            {% if error %}<pre>{{ error }}</pre>{% endif %}
+
+            {% if rows %}
+                <table>
+                    <thead><tr><th>World</th><th>Bundled</th><th>Index</th><th>Status</th><th>Update test</th></tr></thead>
+                    <tbody>
+                    {% for row in rows %}
+                        <tr>
+                            <td>
+                                {% if row.home %}<a href="{{ row.home }}">{{ row.display_name }}</a>{% else %}{{ row.display_name }}{% endif %}
+                                <br><small>{{ row.module }}</small>
+                            </td>
+                            <td>{{ row.world_version or "unknown" }}</td>
+                            <td>{{ row.index_version or "" }}</td>
+                            <td>
+                                {% if row.status == "update" %}<span class="apworld-state-5">Update available</span>
+                                {% elif row.status == "current" %}<span class="apworld-state-2">Up to date</span>
+                                {% elif row.status == "different" %}<span class="apworld-state-6" title="The Index's {{ row.index_name }} is &quot;{{ row.index_game }}&quot;">Index has a different world with this name</span>
+                                {% elif row.status == "no_release" %}<span class="apworld-state-6">No Index release for this core</span>
+                                {% elif row.status == "error" %}<span class="apworld-state-3" title="{{ row.error }}">Couldn't read its Index entry</span>
+                                {% else %}<span class="apworld-state-6">Not in the Index</span>{% endif %}
+                            </td>
+                            <td>
+                                {% if row.test %}
+                                    <a href="{{ url_for('view_apworld_submission', submission=row.test.id) }}"
+                                       class="apworld-state apworld-state-{{ row.test.state }}">{{ submission_state_name(row.test.state) }}</a>
+                                    {% if row.test.state == 1 and row.test.progress %}<br><small>{{ row.test.progress }}</small>{% endif %}
+                                {% elif row.status == "update" %}
+                                    <form class="inline" method="post" action="{{ url_for('admin_test_update') }}">
+                                        <input type="hidden" name="csrf" value="{{ csrf }}">
+                                        <input type="hidden" name="module" value="{{ row.module }}">
+                                        <button type="submit">Test update</button>
+                                    </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}
