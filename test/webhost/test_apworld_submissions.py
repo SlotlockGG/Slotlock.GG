@@ -237,3 +237,77 @@ class TestReleaseInclusion(TestBase):
         with self.assertRaises(ReleaseError):
             _extract(buffer.getvalue(), os.path.join(self.tmp.name, "worlds"), "my_game")
         self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "worlds", "evil.py")))
+
+
+class TestStopTest(TestBase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.app.config.update(APWORLD_TESTS_ENABLED=True, ADMIN_DISCORD_IDS=["111"])
+        TestApworldSubmissions.sign_in_as(self, "111")
+
+    def make(self, state: int):
+        from uuid import uuid4
+        from pony.orm import db_session
+        from WebHostLib.models import ApworldSubmission
+        data = make_apworld()
+        with db_session:
+            return ApworldSubmission(owner=uuid4(), file_name="my_game.apworld", module="my_game", game="My Game",
+                                     apworld=data, sha256="x", file_size=len(data), state=state).id
+
+    def stop(self, submission_id):
+        from WebHostLib import to_url
+        page = self.client.get(f"/apworlds/test/{to_url(submission_id)}").data.decode()
+        self.assertIn("Stop test" if "Testing" in page else "Take out of the queue", page)
+        csrf = page.split('name="csrf" value="', 1)[1].split('"', 1)[0]
+        return self.client.post(f"/admin/apworlds/{to_url(submission_id)}/stop", data={"csrf": csrf})
+
+    def test_stop_queued(self) -> None:
+        from pony.orm import db_session
+        from WebHostLib.models import ApworldSubmission, SUBMISSION_FAILED, SUBMISSION_QUEUED
+        submission_id = self.make(SUBMISSION_QUEUED)
+        self.assertEqual(self.stop(submission_id).status_code, 302)
+        with db_session:
+            submission = ApworldSubmission[submission_id]
+            self.assertEqual((submission.state, submission.progress), (SUBMISSION_FAILED, "Stopped by an admin"))
+
+    def test_stop_running_marks_and_signals(self) -> None:
+        from pony.orm import db_session
+        from WebHostLib import apworld_tester
+        from WebHostLib.models import ApworldSubmission, SUBMISSION_RUNNING
+        submission_id = self.make(SUBMISSION_RUNNING)
+        with mock.patch.object(apworld_tester, "request_stop") as request_stop:
+            self.assertEqual(self.stop(submission_id).status_code, 302)
+        request_stop.assert_called_once()
+        self.assertEqual(request_stop.call_args.args[1], submission_id)
+        with db_session:
+            self.assertEqual(ApworldSubmission[submission_id].progress, apworld_tester.STOPPING_PROGRESS)
+
+    def test_runner_kills_and_records_a_stop(self) -> None:
+        # The test database is per thread, so the stop marker is read through a stand-in here.
+        import sys
+        import threading
+        import time
+        from uuid import uuid4
+        from WebHostLib import apworld_tester
+        from WebHostLib.models import SUBMISSION_FAILED
+        submission_id = uuid4()
+        stopped = threading.Event()
+        config = {**self.app.config, "APWORLD_TESTS_RUNNER": "local", "APWORLD_TESTS_MAX_SECONDS": 60}
+        sleeper = [sys.executable, "-c", "import sys, time; sys.stdin.buffer.read(); time.sleep(60)"]
+        outcome = []
+        with mock.patch.object(apworld_tester, "build_command", return_value=sleeper),                 mock.patch.object(apworld_tester, "_stop_was_requested", side_effect=lambda _: stopped.is_set()),                 mock.patch.object(apworld_tester, "_set_progress"):
+            worker = threading.Thread(target=lambda: outcome.append(
+                apworld_tester._run(config, submission_id, b"data", None)))
+            started = time.monotonic()
+            worker.start()
+            while submission_id not in apworld_tester._running and time.monotonic() - started < 10:
+                time.sleep(0.05)
+            self.assertIn(submission_id, apworld_tester._running)
+            stopped.set()
+            apworld_tester.request_stop(config, submission_id)
+            worker.join(30)
+        self.assertFalse(worker.is_alive())
+        self.assertLess(time.monotonic() - started, 30, "the test process should be stopped right away")
+        state, progress, result, report, error = outcome[0]
+        self.assertEqual((state, progress, error), (SUBMISSION_FAILED, "Stopped by an admin", apworld_tester.STOPPED_ERROR))
+        self.assertNotIn(submission_id, apworld_tester._running)

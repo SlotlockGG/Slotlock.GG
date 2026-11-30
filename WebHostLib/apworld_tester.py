@@ -29,6 +29,9 @@ from .models import (ApworldSubmission, SUBMISSION_ERROR, SUBMISSION_FAILED, SUB
 logger = logging.getLogger("ApworldTester")
 MAX_OUTPUT_BYTES = 256 * 1024 * 1024
 _claim_lock = threading.Lock()
+STOPPING_PROGRESS = "Stopping (an admin stopped this test)"
+STOPPED_ERROR = "An admin stopped this test before it finished. It can be tested again from the admin page."
+_running: dict[UUID, subprocess.Popen] = {}  # submissions this process is testing right now
 _stop = threading.Event()
 TESTER_DIR = local_path("deploy", "apworld-tester")
 # Worlds the core needs; everything else is left out of a local test copy, as in the tester image.
@@ -79,6 +82,26 @@ def _claim_next() -> UUID | None:
         return submission.id
 
 
+def request_stop(config: dict[str, Any], submission_id: UUID) -> None:
+    """Stop a running test. The caller first sets the submission's progress to STOPPING_PROGRESS, so the
+    worker records it as stopped by an admin even when it runs in another process."""
+    if config["APWORLD_TESTS_RUNNER"] != "local":
+        try:
+            subprocess.run([config["APWORLD_TESTS_DOCKER"], "kill", _container_name(submission_id)],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+        except (OSError, subprocess.TimeoutExpired):
+            logger.exception("Could not stop the container of submission %s", submission_id)
+    process = _running.get(submission_id)
+    if process is not None and process.poll() is None:
+        process.kill()
+
+
+def _stop_was_requested(submission_id: UUID) -> bool:
+    with db_session:
+        submission = ApworldSubmission.get(id=submission_id)
+        return submission is not None and submission.progress == STOPPING_PROGRESS
+
+
 def _container_name(submission_id: UUID) -> str:
     return f"slotlock-apworld-test-{submission_id.hex[:16]}"
 
@@ -88,6 +111,10 @@ def build_command(config: dict[str, Any], submission_id: UUID, local_root: str |
                    "--runs-check", str(config["APWORLD_TESTS_RUNS_CHECK"]),
                    "--jobs", str(config["APWORLD_TESTS_JOBS"]),
                    "--generation-timeout", str(config["APWORLD_TESTS_GENERATION_TIMEOUT"])]
+    for check, rate in (config["APWORLD_TESTS_FAILURE_LIMITS"] or {}).items():
+        tester_args += ["--failure-limit", f"{check}={rate}"]
+    for check in config["APWORLD_TESTS_ADVISORY_CHECKS"] or []:
+        tester_args += ["--advisory", check]
     if config["APWORLD_TESTS_RUNNER"] == "local":
         return [sys.executable, os.path.join(TESTER_DIR, "run_tests.py"), "--ap-root", local_root,
                 "--fuzzer-dir", config["APWORLD_TESTS_FUZZER_DIR"], *tester_args]
@@ -166,6 +193,15 @@ def _run(config: dict[str, Any], submission_id: UUID, data: bytes, local_root: s
         process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     except OSError as e:
         return SUBMISSION_ERROR, "Could not start the tester", None, None, f"{command[0]}: {e}"
+    _running[submission_id] = process
+    try:
+        return _collect(config, submission_id, data, process)
+    finally:
+        _running.pop(submission_id, None)
+
+
+def _collect(config: dict[str, Any], submission_id: UUID, data: bytes, process: subprocess.Popen
+             ) -> tuple[int, str, dict | None, bytes | None, str | None]:
 
     stdout = bytearray()
     stderr_tail: deque[str] = deque(maxlen=200)
@@ -211,6 +247,8 @@ def _run(config: dict[str, Any], submission_id: UUID, data: bytes, local_root: s
         thread.join(timeout=30)
 
     log_tail = "\n".join(stderr_tail)
+    if _stop_was_requested(submission_id):
+        return SUBMISSION_FAILED, "Stopped by an admin", None, None, STOPPED_ERROR
     if timed_out:
         hours = config["APWORLD_TESTS_MAX_SECONDS"] / 3600
         return SUBMISSION_FAILED, f"Stopped after {hours:g} hours", None, None, \
@@ -241,5 +279,6 @@ def _describe(step: dict) -> str:
 def _set_progress(submission_id: UUID, text: str) -> None:
     with db_session:
         submission = ApworldSubmission.get(id=submission_id)
-        if submission is not None and submission.state == SUBMISSION_RUNNING:
+        if submission is not None and submission.state == SUBMISSION_RUNNING \
+                and submission.progress != STOPPING_PROGRESS:
             submission.progress = text

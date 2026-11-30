@@ -8,9 +8,10 @@
     <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename="styles/apworldTests.css") }}" />
 {% endblock %}
 
-{% macro mark(passed, skipped=False) -%}
+{% macro mark(passed, skipped=False, advisory=False) -%}
     {%- if skipped -%}<span class="check-skip">skipped</span>
     {%- elif passed -%}<span class="check-pass">passed</span>
+    {%- elif advisory -%}<span class="check-skip">failed (doesn't count)</span>
     {%- else -%}<span class="check-fail">failed</span>{%- endif -%}
 {%- endmacro %}
 
@@ -97,7 +98,7 @@
                     {% for variant in result.fuzz %}
                         <tr>
                             <td title="{{ variant.description }}">{{ variant.variant }}</td>
-                            <td>{{ mark(variant.passed, variant.skipped) }}</td>
+                            <td>{{ mark(variant.passed, variant.skipped, variant.advisory) }}</td>
                             {% if variant.stats %}
                                 <td>{{ variant.stats.total }}</td>
                                 <td>{{ variant.stats.failure }}</td>
@@ -156,6 +157,13 @@
                     {% else %}
                         <p>Including worlds in the next release isn't set up on this site (APWORLD_RELEASE_ENABLED).</p>
                     {% endif %}
+                {% endif %}
+                {% if submission.state in (0, 1) %}
+                    <form class="inline" method="post" action="{{ url_for('admin_stop_apworld', submission=submission.id) }}"
+                          onsubmit="return confirm('Stop testing this world?');">
+                        <input type="hidden" name="csrf" value="{{ csrf }}">
+                        <button type="submit">{{ 'Stop test' if submission.state == 1 else 'Take out of the queue' }}</button>
+                    </form>
                 {% endif %}
                 {% if submission.state != 1 %}
                     <form class="inline" method="post" action="{{ url_for('admin_retest_apworld', submission=submission.id) }}">

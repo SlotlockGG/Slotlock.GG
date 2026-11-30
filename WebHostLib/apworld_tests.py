@@ -18,7 +18,7 @@ from flask import abort, flash, redirect, render_template, request, send_file, s
 from pony.orm import commit, count, select
 
 from Utils import utcnow
-from . import app, limiter, release_inclusion
+from . import app, apworld_tester, limiter, release_inclusion
 from .models import (AdminSession, ApworldSubmission, ReleaseInclusion, SUBMISSION_ERROR, SUBMISSION_FAILED, SUBMISSION_PASSED,
                      SUBMISSION_QUEUED, SUBMISSION_RUNNING)
 
@@ -146,7 +146,9 @@ def view_apworld_submission(submission: UUID):
 
 def _test_settings() -> dict:
     return {"runs_full": app.config["APWORLD_TESTS_RUNS_FULL"], "runs_check": app.config["APWORLD_TESTS_RUNS_CHECK"],
-            "timeout": app.config["APWORLD_TESTS_GENERATION_TIMEOUT"]}
+            "timeout": app.config["APWORLD_TESTS_GENERATION_TIMEOUT"],
+            "default_limit": f"{(app.config['APWORLD_TESTS_FAILURE_LIMITS'] or {}).get('default', 0.01):.0%}",
+            "advisory": list(app.config["APWORLD_TESTS_ADVISORY_CHECKS"] or [])}
 
 
 # Admin sign-in with Discord
@@ -315,6 +317,22 @@ def admin_retest_apworld(submission: UUID):
         found.state = SUBMISSION_QUEUED
         found.progress = "Queued again by an admin"
         found.result = found.error = found.report = found.started = found.finished = None
+    return redirect(url_for("view_apworld_submission", submission=found.id))
+
+
+@app.route("/admin/apworlds/<suuid:submission>/stop", methods=["POST"])
+@admin_required
+def admin_stop_apworld(submission: UUID):
+    found = _get_submission(submission)
+    if found.state == SUBMISSION_QUEUED:
+        found.set(state=SUBMISSION_FAILED, progress="Stopped by an admin", error=apworld_tester.STOPPED_ERROR,
+                  finished=utcnow())
+        flash("Taken out of the queue.")
+    elif found.state == SUBMISSION_RUNNING:
+        found.progress = apworld_tester.STOPPING_PROGRESS
+        commit()
+        apworld_tester.request_stop(app.config, found.id)
+        flash("Stopping the test. The queue moves on to the next world.")
     return redirect(url_for("view_apworld_submission", submission=found.id))
 
 
