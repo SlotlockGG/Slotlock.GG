@@ -87,6 +87,10 @@ class WorldSource:
 # AP_TEST_WORLDS scopes auto-loading to the named worlds; these are always loaded for the
 # suite's fixtures but aren't themselves worlds under test.
 _SUITE_FIXTURE_WORLDS = {"generic", "apquest"}
+# Bundled worlds left out of the generic per-game tests (by folder name). They still load and
+# ship normally; name one in AP_TEST_WORLDS to test it anyway.
+# slotlock: only works alongside other games, so it fails the tests that generate each game alone.
+_UNTESTED_WORLDS = {"slotlock"}
 _test_worlds_env = os.environ.get("AP_TEST_WORLDS") if "pytest" in sys.modules or "unittest" in sys.modules else None
 _requested_worlds = {name.strip() for name in _test_worlds_env.split(",") if name.strip()} if _test_worlds_env else None
 test_worlds_filter = _requested_worlds | _SUITE_FIXTURE_WORLDS if _requested_worlds else None
@@ -301,7 +305,10 @@ def _build_network_data_packages() -> None:
             if Path(world.__file__).parent.name in _requested_worlds
         }
     else:
-        AutoWorldRegister.testable_worlds = dict(AutoWorldRegister.world_types)
+        AutoWorldRegister.testable_worlds = {
+            game: world for game, world in AutoWorldRegister.world_types.items()
+            if Path(world.__file__).parent.name not in _UNTESTED_WORLDS
+        }
 
     logger.info("Datapackage")
     network_data_package = {

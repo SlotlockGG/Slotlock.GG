@@ -4,6 +4,7 @@ import re
 from flask import url_for
 
 import WebHost
+from worlds.AutoWorld import AutoWorldRegister
 from . import TestBase
 
 
@@ -50,6 +51,11 @@ class TestSitemap(TestBase):
 
             self.assertTrue(len(links) > 0, "No links found in sitemap")
 
+            # Pages of games left out of the per-game tests (see _UNTESTED_WORLDS in worlds/__init__.py)
+            untested_games = set(AutoWorldRegister.world_types) - set(AutoWorldRegister.testable_worlds)
+            untested_prefixes = tuple(f"/{section}/{game}/" for game in untested_games
+                                      for section in ("games", "tutorial"))
+
             # Test each link
             for link in links:
                 # Skip external links
@@ -57,6 +63,8 @@ class TestSitemap(TestBase):
                     continue
 
                 link = urllib.parse.unquote(html.unescape(link))
+                if untested_prefixes and link.startswith(untested_prefixes):
+                    continue
 
                 with self.client.open(link) as response, self.subTest(link=link):
                     self.assertIn(response.status_code, self.valid_status_codes,

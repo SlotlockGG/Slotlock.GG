@@ -32,7 +32,7 @@ class TestDocs(unittest.TestCase):
                         )
 
     def test_has_game_author(self):
-        for game_name, world_type in AutoWorldRegister.world_types.items():
+        for game_name, world_type in AutoWorldRegister.testable_worlds.items():
             if not world_type.hidden:
                 with self.subTest(game_name):
                     # Check if world has author attribute set (old format)
@@ -65,7 +65,7 @@ class TestDocs(unittest.TestCase):
 
     def test_legacy_tutorial_links(self):
         """Test that tutorials with legacy link formats can be resolved correctly"""
-        for game_name, world_type in AutoWorldRegister.world_types.items():
+        for game_name, world_type in AutoWorldRegister.testable_worlds.items():
             if not world_type.hidden and hasattr(world_type.web, 'tutorials'):
                 with self.subTest(game_name):
                     for tutorial in world_type.web.tutorials:
