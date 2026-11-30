@@ -273,10 +273,13 @@ def new_room(seed: UUID):
     commit()
     return redirect(url_for("host_room", room=room.id))
 
+LATEST_RELEASE_URL = "https://github.com/SlotlockGG/Slotlock.GG/releases/latest"
+
+
 @app.route('/downloads/')
-@cache.cached()
 def downloads():
-    return render_template("clients.html", version=__version__)
+    # The app's release number isn't known here, so send people to GitHub's latest release page.
+    return redirect(LATEST_RELEASE_URL)
 
 
 @app.route('/legal/')
