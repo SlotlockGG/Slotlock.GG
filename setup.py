@@ -263,7 +263,10 @@ def build_executables() -> list[cx_Freeze.Executable]:
             target_name=c.frozen_name + (".exe" if is_windows else ""),
             icon=resolve_icon(c.icon),
             base="gui" if is_windows and not c.cli else None
-        ) for c in components if c.script_name and c.frozen_name
+        ) for c in components
+        # Some worlds pass a script name without shipping that script (they launch through func=);
+        # those still work from the launcher, they just don't get a standalone executable.
+        if c.script_name and c.frozen_name and os.path.isfile(f"{c.script_name}.py")
     ]
 
 
