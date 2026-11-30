@@ -33,6 +33,9 @@ ARG FUZZER_COMMIT=de22ba1cfbca23e82823dd0d0023605ac775c918
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 FUZZER_COMMIT=${FUZZER_COMMIT}
 WORKDIR /ap/archipelago
 
+# Some requirements build from source; the compilers are removed again once everything is installed.
+# hadolint ignore=DL3008
+RUN apt-get update && apt-get install -y --no-install-recommends gcc g++ libc6-dev && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
@@ -42,7 +45,8 @@ COPY --from=cython-builder /build/*.so ./
 RUN find worlds -mindepth 1 -maxdepth 1 -type d \
         ! -name generic ! -name tracker ! -name tracker_addons ! -name _bizhawk ! -name _manual \
         -exec rm -rf {} + && \
-    python ModuleUpdate.py -y
+    python ModuleUpdate.py -y && \
+    apt-get purge -y gcc g++ libc6-dev && apt-get autoremove -y
 
 COPY --from=fuzzer /fuzzer/fuzz.py /fuzzer/fuzz.py
 COPY --from=fuzzer /fuzzer/hooks /fuzzer/hooks
