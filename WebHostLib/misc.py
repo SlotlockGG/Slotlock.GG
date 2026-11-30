@@ -386,7 +386,7 @@ def favicon():
 
 @app.route('/discord')
 def discord():
-    return redirect("https://discord.multiworld.gg")
+    return redirect("https://discord.gg/yUGyhP7YrD")
 
 
 @app.route('/datapackage')

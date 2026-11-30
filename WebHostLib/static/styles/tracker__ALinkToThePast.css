@@ -3,7 +3,7 @@
 .tracker-container {
     width: 440px;
     box-sizing: border-box;
-    font-family: "Inter", Arial, Helvetica, sans-serif;
+    font-family: Inter-Regular, "Inter Tight", Arial, Helvetica, sans-serif;
     border: 2px solid black;
     border-radius: 4px;
     resize: both;

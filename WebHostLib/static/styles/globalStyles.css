@@ -1,21 +1,21 @@
 @font-face {
   font-family: Inter-ExtraLight;
-  src: url("../../static/static/fonts/Inter-ExtraLight.ttf");
+  src: url("../../static/static/fonts/InterTight-ExtraLight.ttf");
 }
 
 @font-face {
   font-family: Inter-Light;
-  src: url("../../static/static/fonts/Inter-Light.ttf");
+  src: url("../../static/static/fonts/InterTight-Light.ttf");
 }
 
 @font-face {
   font-family: Inter-Regular;
-  src: url("../../static/static/fonts/Inter-Regular.ttf");
+  src: url("../../static/static/fonts/InterTight-Regular.ttf");
 }
 
 @font-face {
   font-family: Inter-Medium;
-  src: url("../../static/static/fonts/Inter-Medium.ttf");
+  src: url("../../static/static/fonts/InterTight-Medium.ttf");
 }
 
 html {
@@ -36,7 +36,7 @@ main {
 }
 
 a {
-  color: #ea166c;
+  color: #167D8D;
   text-decoration: none;
   font-family: Inter-Regular, sans-serif;
 }
@@ -123,7 +123,7 @@ h6 {
 }
 
 .interactive {
-  color: #b44ad9;
+  color: #167D8D;
 }
 
 #generate-game-button,
@@ -132,7 +132,7 @@ input[name="intent-export"],
 input[name="intent-generate"],
 input[name="intent-add-to-lobby"] {
   align-items: center;
-  background-color: #652895;
+  background-color: #167D8D;
   border-radius: 42px;
   border-width: 0;
   color: #ffffff;
@@ -148,8 +148,8 @@ input[name="intent-add-to-lobby"] {
   text-shadow:
     rgba(255, 255, 255, 0.4) 0 0 4px,
     rgba(255, 255, 255, 0.2) 0 0 12px,
-    rgba(57, 31, 91, 0.6) 1px 1px 4px,
-    rgba(57, 31, 91, 0.32) 4px 4px 16px;
+    rgba(7, 27, 43, 0.6) 1px 1px 4px,
+    rgba(7, 27, 43, 0.32) 4px 4px 16px;
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;
@@ -161,7 +161,7 @@ input[name="intent-add-to-lobby"] {
 input[name="intent-export"]:hover,
 input[name="intent-generate"]:hover,
 input[name="intent-add-to-lobby"]:hover {
-  background-image: linear-gradient(#652895, #b44ad9 50%);
+  background-image: linear-gradient(#167D8D, #167D8D 50%);
 }
 
 @media (min-width: 768px) {
@@ -176,7 +176,7 @@ input[name="intent-add-to-lobby"]:hover {
 }
 
 input[type="checkbox"] {
-  accent-color: #b44ad9;
+  accent-color: #167D8D;
 }
 
 input[type="range"] {
@@ -250,13 +250,13 @@ input[type="range"]::-webkit-slider-runnable-track {
   box-shadow:
     1px 1px 1px #000000,
     0px 0px 1px #0d0d0d;
-  background: #b44ad9;
+  background: #167D8D;
   border-radius: 1.3px;
   border: 0.2px solid #010101;
 }
 
 input[type="range"]:focus::-webkit-slider-runnable-track {
-  background: #b44ad9;
+  background: #167D8D;
 }
 
 input[type="range"]::-moz-range-track {
@@ -266,7 +266,7 @@ input[type="range"]::-moz-range-track {
   box-shadow:
     1px 1px 1px #000000,
     0px 0px 1px #0d0d0d;
-  background: #b44ad9;
+  background: #167D8D;
   border-radius: 1.3px;
   border: 0.2px solid #010101;
 }
@@ -281,7 +281,7 @@ input[type="range"]::-ms-track {
   color: transparent;
 }
 input[type="range"]::-ms-fill-lower {
-  background: #b44ad9;
+  background: #167D8D;
   border: 0.2px solid #010101;
   border-radius: 2.6px;
   box-shadow:
@@ -289,10 +289,10 @@ input[type="range"]::-ms-fill-lower {
     0px 0px 1px #0d0d0d;
 }
 input[type="range"]:focus::-ms-fill-lower {
-  background: #b44ad9;
+  background: #167D8D;
 }
 input[type="range"]::-ms-fill-upper {
-  background: #b44ad9;
+  background: #167D8D;
   border: 0.2px solid #010101;
   border-radius: 2.6px;
   box-shadow:
@@ -300,7 +300,7 @@ input[type="range"]::-ms-fill-upper {
     0px 0px 1px #0d0d0d;
 }
 input[type="range"]:focus::-ms-fill-upper {
-  background: #b44ad9;
+  background: #167D8D;
 }
 .author_credit,
 .world_version {

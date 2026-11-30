@@ -1,4 +1,4 @@
-# MultiworldGG Plando Guide
+# Slotlock.GG Plando Guide
 
 ## What is Plando?
 
@@ -6,7 +6,7 @@ The purpose of randomizers is to randomize the items in a game to give a new exp
 changes it up by allowing you to plan out certain aspects of the game by placing certain items in certain locations,
 certain bosses in certain rooms, edit text for certain NPCs/signs, or even force certain region connections. Each of
 these options are going to be detailed separately as `item plando`, `boss plando`, `text plando`,
-and `connection plando`. Every game in MultiworldGG supports item plando but the other plando options are only supported
+and `connection plando`. Every game in Slotlock.GG supports item plando but the other plando options are only supported
 by certain games. Currently, only A Link to the Past supports text and boss plando. Support for connection plando may
 vary.
 
@@ -15,7 +15,7 @@ vary.
 On the website, plando will already be enabled. If you will be generating the game locally, plando features must be
 enabled (opt-in).
 
-* To opt-in go to the MultiworldGG installation (default: `C:\Program Files\MultiworldGG`), open `host.yaml` with a text
+* To opt-in go to the Slotlock.GG installation (default: `C:\Program Files\Slotlock.GG`), open `host.yaml` with a text
   editor and find the `plando_options` key. The available plando modules can be enabled by adding them after this such
   as
   `plando_options: bosses, items, texts, connections`.
@@ -339,9 +339,9 @@ its [plando guide](/tutorial/A%20Link%20to%20the%20Past/plando/en#connections).
   shuffle.
 * `direction` can be `both`, `entrance`, or `exit` and determines in which direction this connection will operate. `direction` defaults to `both`.
 
-[A Link to the Past connections](https://github.com/MultiworldGG/MultiworldGG/blob/main/worlds/alttp/EntranceShuffle.py#L3852)
+[A Link to the Past connections](https://github.com/MuratDev41/Slotlock.GG/blob/main/worlds/alttp/EntranceShuffle.py#L3852)
 
-[Minecraft connections](https://github.com/MultiworldGG/MultiworldGG/blob/main/worlds/minecraft/data/regions.json#L18****)
+[Minecraft connections](https://github.com/MuratDev41/Slotlock.GG/blob/main/worlds/minecraft/data/regions.json#L18****)
 
 ### Examples
 

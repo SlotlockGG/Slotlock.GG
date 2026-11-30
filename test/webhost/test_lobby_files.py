@@ -15,6 +15,7 @@ from WebHostLib import to_url
 from WebHostLib.models import (Generation, Lobby, LobbyApworld, LobbyAuxiliaryApworld, LobbyMetaYaml, LobbyPlayer,
                                LobbyYaml, LOBBY_CLOSED, LOBBY_DONE, LOBBY_GENERATING, LOBBY_LOCKED, LOBBY_OPEN)
 from . import TestBase
+from test.world_fixtures import requires_games
 
 
 GAME = "A Link to the Past"
@@ -126,6 +127,7 @@ class TestLobbyFiles(TestBase):
         with zipfile.ZipFile(io.BytesIO(self.client.get(self.url + "/download-package").data)) as archive:
             self.assertEqual(archive.read("Players/meta.yaml"), content)
 
+    @requires_games("A Link to the Past")
     def test_server_generation_applies_meta_and_preserves_player_uploads(self):
         from Utils import restricted_loads
         self.upload_meta()
@@ -285,6 +287,7 @@ class TestLobbyFiles(TestBase):
         self.assertNotIn('id="lobby-auxiliary-apworlds"', response.text)
 
 
+@requires_games("A Link to the Past")
 class TestMetaApplication(unittest.TestCase):
     def test_shared_roll_null_and_trigger_append_without_mutating_inputs(self):
         from Generate import apply_meta_weights, roll_meta_option

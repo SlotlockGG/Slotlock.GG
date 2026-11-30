@@ -1,7 +1,7 @@
 # Running From Source
 
 If you just want to play and there is a compiled version available on the
-[MultiworldGG releases page](https://github.com/MultiworldGG/MultiworldGG/releases),
+[Slotlock.GG releases page](https://github.com/MuratDev41/Slotlock.GG/releases),
 use that version. These steps are for developers or platforms without compiled releases available.
 
 ## General
@@ -51,7 +51,7 @@ Recommended steps
 
 ## macOS
 
-Refer to [Guide to Run MultiworldGG from Source Code on macOS](../worlds/generic/docs/mac_en.md).
+Refer to [Guide to Run Slotlock.GG from Source Code on macOS](../worlds/generic/docs/mac_en.md).
 
 
 ## Linux
@@ -91,8 +91,8 @@ host.yaml at your SNI folder.
 
 ## Optional: Git
 
-[Git](https://git-scm.com) is required to install some of the packages that MultiworldGG depends on.
-It may be possible to run MultiworldGG from source without it, at your own risk.
+[Git](https://git-scm.com) is required to install some of the packages that Slotlock.GG depends on.
+It may be possible to run Slotlock.GG from source without it, at your own risk.
 
 It is also generally recommended to have Git installed and understand how to use it, especially if you're thinking about contributing.
 
@@ -104,4 +104,4 @@ PyCharm has a built-in version control integration that supports Git.
 
 ## Running tests
 
-Information about running tests can be found in [tests.md](https://github.com/MultiworldGG/MultiworldGG/blob/main/docs/tests.md#running-tests)
+Information about running tests can be found in [tests.md](https://github.com/MuratDev41/Slotlock.GG/blob/main/docs/tests.md#running-tests)

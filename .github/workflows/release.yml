@@ -63,14 +63,14 @@ jobs:
             exit 1
           }
           $NAME="$(ls build | Select-String -Pattern 'exe')".Split('.',2)[1]
-          $ZIP_NAME="MultiworldGG_$NAME.7z"
+          $ZIP_NAME="Slotlock_$NAME.7z"
           echo "$NAME -> $ZIP_NAME"
           echo "ZIP_NAME=$ZIP_NAME" >> $Env:GITHUB_ENV
           New-Item -Path dist -ItemType Directory -Force
           cd build
-          Rename-Item "exe.$NAME" MultiworldGG
-          7z a -mx=9 -mhe=on -ms "../dist/$ZIP_NAME" MultiworldGG
-          Rename-Item MultiworldGG "exe.$NAME"  # inno_setup.iss expects the original name
+          Rename-Item "exe.$NAME" Slotlock.GG
+          7z a -mx=9 -mhe=on -ms "../dist/$ZIP_NAME" Slotlock.GG
+          Rename-Item Slotlock.GG "exe.$NAME"  # inno_setup.iss expects the original name
       - name: Build Setup
         run: |
           & "${env:ProgramFiles(x86)}\Inno Setup 6\iscc.exe" inno_setup.iss /DNO_SIGNTOOL
@@ -88,10 +88,10 @@ jobs:
         uses: actions/attest@v4.1.0
         with:
           subject-path: |
-            build/exe.*/MultiworldGGLauncher.exe
-            build/exe.*/MultiworldGGLauncherDebug.exe
-            build/exe.*/MultiworldGGGenerate.exe
-            build/exe.*/MultiworldGGServer.exe
+            build/exe.*/SlotlockLauncher.exe
+            build/exe.*/SlotlockLauncherDebug.exe
+            build/exe.*/SlotlockGenerate.exe
+            build/exe.*/SlotlockServer.exe
             setups/*
       - name: Add to Release
         uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda  # v3.0.0
@@ -146,7 +146,7 @@ jobs:
           echo -e "setup.py dist output:\n `ls dist`"
           cd dist && export APPIMAGE_NAME="`ls *.AppImage`" && cd ..
           export TAR_NAME="${APPIMAGE_NAME%.AppImage}.tar.gz"
-          (cd build && DIR_NAME="`ls | grep exe`" && mv "$DIR_NAME" MultiworldGG && tar -cv MultiworldGG | gzip -8 > ../dist/$TAR_NAME && mv MultiworldGG "$DIR_NAME")
+          (cd build && DIR_NAME="`ls | grep exe`" && mv "$DIR_NAME" Slotlock.GG && tar -cv Slotlock.GG | gzip -8 > ../dist/$TAR_NAME && mv Slotlock.GG "$DIR_NAME")
           (cd dist && sha256sum "$APPIMAGE_NAME" > "$APPIMAGE_NAME.sha256" && sha256sum "$TAR_NAME" > "$TAR_NAME.sha256")
           echo "APPIMAGE_NAME=$APPIMAGE_NAME" >> $GITHUB_ENV
           echo "TAR_NAME=$TAR_NAME" >> $GITHUB_ENV
@@ -155,9 +155,9 @@ jobs:
         uses: actions/attest@v4.1.0
         with:
           subject-path: |
-            build/exe.*/MultiworldGGLauncher
-            build/exe.*/MultiworldGGGenerate
-            build/exe.*/MultiworldGGServer
+            build/exe.*/SlotlockLauncher
+            build/exe.*/SlotlockGenerate
+            build/exe.*/SlotlockServer
             dist/*
       - name: Add to Release
         uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda  # v3.0.0
@@ -230,16 +230,16 @@ jobs:
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: |
-            build/${{ env.MACOS_APP }}/Contents/MacOS/MultiworldGGLauncher
-            build/${{ env.MACOS_APP }}/Contents/MacOS/MultiworldGGGenerate
-            build/${{ env.MACOS_APP }}/Contents/MacOS/MultiworldGGServer
+            build/${{ env.MACOS_APP }}/Contents/MacOS/SlotlockLauncher
+            build/${{ env.MACOS_APP }}/Contents/MacOS/SlotlockGenerate
+            build/${{ env.MACOS_APP }}/Contents/MacOS/SlotlockServer
 
       - name: Create DMG with dmgbuild
         run: |
           dmgbuild -s .github/dmg_settings.py \
-            "MultiworldGG v${{ env.RELEASE_VERSION }}" \
-            "build/MultiworldGG_${{ env.RELEASE_VERSION }}.dmg"
-          (cd build && shasum -a 256 "MultiworldGG_${{ env.RELEASE_VERSION }}.dmg" > "MultiworldGG_${{ env.RELEASE_VERSION }}.dmg.sha256")
+            "Slotlock.GG v${{ env.RELEASE_VERSION }}" \
+            "build/Slotlock_${{ env.RELEASE_VERSION }}.dmg"
+          (cd build && shasum -a 256 "Slotlock_${{ env.RELEASE_VERSION }}.dmg" > "Slotlock_${{ env.RELEASE_VERSION }}.dmg.sha256")
 
       - name: Add to Release
         uses: softprops/action-gh-release@975c1b265e11dd76618af1c374e7981f9a6ff44a
@@ -248,7 +248,7 @@ jobs:
           prerelease: false
           name: v${{ env.RELEASE_VERSION }}
           files: |
-            build/MultiworldGG_${{ env.RELEASE_VERSION }}.dmg
-            build/MultiworldGG_${{ env.RELEASE_VERSION }}.dmg.sha256
+            build/Slotlock_${{ env.RELEASE_VERSION }}.dmg
+            build/Slotlock_${{ env.RELEASE_VERSION }}.dmg.sha256
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -5,8 +5,14 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from tqdm import tqdm
 
 from Utils import local_path, user_path
-from worlds.alttp.Rom import Sprite
-from worlds.alttp.Adjuster import get_image_for_sprite, update_sprites
+
+# The WebHost imports every WebHostLib module at startup, so this must not fail
+# when the A Link to the Past world is not installed.
+try:
+    from worlds.alttp.Rom import Sprite
+    from worlds.alttp.Adjuster import get_image_for_sprite, update_sprites
+except ImportError:
+    Sprite = get_image_for_sprite = update_sprites = None
 
 class NullTask:
     def update_status(self, text: str):
@@ -28,6 +34,8 @@ def update_sprites_lttp(
     skip_remote_update: bool = False,
     remote_timeout: int = 8
 ):
+    if Sprite is None:
+        raise ImportError("A Link to the Past world is not installed")
 
     if not skip_remote_update:
         print(f"Fetching sprite index (timeout {remote_timeout}s)…")

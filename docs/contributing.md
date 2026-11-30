@@ -14,10 +14,10 @@ game contributions:
   If you wish to contribute to the website, please take a look at [these tests](/test/webhost).
 
 * **Do not introduce unit test failures/regressions.**
-  MultiworldGG technically supports multiple versions of Python. You may need to download older Python versions to fully test
+  Slotlock.GG technically supports multiple versions of Python. You may need to download older Python versions to fully test
   your changes. Currently, the oldest supported version
   is [Python 3.13](https://www.python.org/downloads/release/python-31311/).
-  However, due to MWGG shipping a few libs in compiled form, by default, you will need python 3.13 for many worlds.
+  However, due to Slotlock.GG shipping a few libs in compiled form, by default, you will need python 3.13 for many worlds.
   It is recommended that automated github actions are turned on in your fork to have github run unit tests after
   pushing.
   You can turn them on here:  
@@ -38,11 +38,11 @@ Other than these requests, we tend to judge code on a case-by-case basis.
 For contribution to the website, please refer to the [WebHost README](/WebHostLib/README.md).
 
 If you want to contribute to the core, you will be subject to stricter review on your pull requests. It is recommended
-that you get in touch with other core maintainers via the [Discord](https://multiworld.gg/discord).
+that you get in touch with other core maintainers via the [Discord](https://discord.gg/yUGyhP7YrD).
 
-If you want to add MultiworldGG support for a new game, please take a look at
+If you want to add Slotlock.GG support for a new game, please take a look at
 the [adding games documentation](/docs/adding%20games.md)
 which details what is required to implement support for a game, and has tips on to get started.
 
 For other questions, feel free to explore the [main documentation folder](/docs), and ask us questions in the
-#mwgg-discussion channel of the [Discord](https://multiworld.gg/discord).
+#mwgg-discussion channel of the [Discord](https://discord.gg/yUGyhP7YrD).

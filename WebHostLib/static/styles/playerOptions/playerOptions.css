@@ -442,7 +442,7 @@ html {
   display: none;
 }
 #player-options .randomize-button:has(input[type=checkbox]:checked) {
-  background-color: #ea166c; /* Same as .interactive in globalStyles.css */
+  background-color: #167D8D; /* Same as .interactive in globalStyles.css */
 }
 #player-options .randomize-button:has(input[type=checkbox]:checked):hover {
   background-color: #eedd27;

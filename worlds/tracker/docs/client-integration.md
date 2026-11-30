@@ -129,7 +129,7 @@ Thanks to digiholic we have an example Powershell script that will use UT to con
 ```powershell
 Clear-Content count.txt
 Get-Content -Path "slots.txt" | ForEach-Object {
-    .\MultiworldGGLauncherDebug.exe "Universal Tracker" -- --nogui --name "$_" --connect localhost:38281 --count | Select-Object -Last 4 >> count.txt
+    .\SlotlockLauncherDebug.exe "Universal Tracker" -- --nogui --name "$_" --connect localhost:38281 --count | Select-Object -Last 4 >> count.txt
     echo "-----------------------------------------" >> count.txt
 }
 PAUSE

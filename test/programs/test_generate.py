@@ -1,4 +1,4 @@
-# Tests for Generate.py (MultiworldGGGenerate.exe)
+# Tests for Generate.py (SlotlockGenerate.exe)
 
 import unittest
 import os
@@ -10,10 +10,11 @@ from tempfile import TemporaryDirectory
 
 import Generate
 import Main
+from test.world_fixtures import requires_games
 
 
 class TestGenerateMain(unittest.TestCase):
-    """This tests Generate.py (MultiworldGGGenerate.exe) main"""
+    """This tests Generate.py (SlotlockGenerate.exe) main"""
 
     generate_dir = Path(Generate.__file__).parent
     run_dir = generate_dir / "test"  # reproducible cwd that's neither __file__ nor Generate.__file__
@@ -54,6 +55,7 @@ class TestGenerateMain(unittest.TestCase):
         self.assertTrue(os.path.exists(self.rel_input_dir))
         self.assertFalse(os.path.exists(self.yaml_input_dir))  # relative to user_path, not cwd
 
+    @requires_games("APQuest")
     def test_generate_absolute(self):
         sys.argv = [sys.argv[0], '--seed', '0',
                     '--player_files_path', str(self.abs_input_dir),
@@ -63,6 +65,7 @@ class TestGenerateMain(unittest.TestCase):
 
         self.assertOutput(self.output_tempdir.name)
 
+    @requires_games("APQuest")
     def test_generate_relative(self):
         sys.argv = [sys.argv[0], '--seed', '0',
                     '--player_files_path', str(self.rel_input_dir),
@@ -72,6 +75,7 @@ class TestGenerateMain(unittest.TestCase):
 
         self.assertOutput(self.output_tempdir.name)
 
+    @requires_games("APQuest")
     def test_generate_yaml(self):
         # override host.yaml
         from settings import get_settings

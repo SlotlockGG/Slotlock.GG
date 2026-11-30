@@ -7,11 +7,11 @@ import Utils
 class TestRunInTerminal(unittest.TestCase):
     def test_windows_title_uses_instance_name(self):
         with patch.object(Utils, "is_windows", True), \
-                patch.object(Utils, "instance_name", "MultiworldGG"), \
+                patch.object(Utils, "instance_name", "Slotlock.GG"), \
                 patch.object(Utils.subprocess, "Popen") as popen:
             self.assertTrue(Utils.run_in_terminal(["client.exe", "argument with spaces"]))
             popen.assert_called_once_with(
-                ["start", "Running MultiworldGG", "client.exe", "argument with spaces"], shell=True)
+                ["start", "Running Slotlock.GG", "client.exe", "argument with spaces"], shell=True)
 
     def test_linux_prefers_configured_xdg_terminal(self):
         with patch.object(Utils, "is_windows", False), patch.object(Utils, "is_linux", True), \

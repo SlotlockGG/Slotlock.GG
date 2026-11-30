@@ -1,4 +1,4 @@
-# MultiworldGG Settings API
+# Slotlock.GG Settings API
 
 The settings API describes how to use installation-wide config and let the user configure them, like paths, etc. using
 host.yaml. For the player options / player yamls see [options api.md](options api.md).
@@ -13,13 +13,13 @@ For backwards compatibility with APWorlds, some interfaces are kept for now and 
 
 Settings use options.yaml (manual override), if that exists, or host.yaml (the default) otherwise.
 The files are searched for in the current working directory, if different from install directory, and in `user_path`,
-which either points to the installation directory, if writable, or to %home%/MultiworldGG otherwise.
+which either points to the installation directory, if writable, or to %home%/Slotlock.GG otherwise.
 
 **Examples:**
-* C:\Program Files\MultiworldGG\options.yaml
-* C:\Program Files\MultiworldGG\host.yaml
+* C:\Program Files\Slotlock.GG\options.yaml
+* C:\Program Files\Slotlock.GG\host.yaml
 * path\to\code\repository\host.yaml
-* ~/MultiworldGG/host.yaml
+* ~/Slotlock.GG/host.yaml
 
 Using the settings API, AP can update the config file or create a new one with default values and comments, 
 if it does not exist.
@@ -117,12 +117,12 @@ class MySettings(settings.Group):
 ### UserFilePath
 
 Path to a single file. Automatically resolves as user_path:
-Source folder or AP install path on Windows. ~/MultiworldGG for the AppImage.
+Source folder or AP install path on Windows. ~/Slotlock.GG for the AppImage.
 Will open a file browser if the file is missing when in GUI mode.
 
 If the file is used in the world's `generate_output`, make sure to add a `stage_assert_generate` that checks if the
 file is available, otherwise generation may fail at the very end.
-See also [world api.md](https://github.com/MultiworldGG/MultiworldGG/blob/main/docs/world%20api.md#generation).
+See also [world api.md](https://github.com/MuratDev41/Slotlock.GG/blob/main/docs/world%20api.md#generation).
 
 #### class method validate(cls, path: str)
 

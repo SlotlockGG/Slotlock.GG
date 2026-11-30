@@ -1,6 +1,6 @@
-# MultiworldGG Unit Testing API
+# Slotlock.GG Unit Testing API
 
-This document covers some of the generic tests available using MultiworldGG's unit testing system, as well as some basic
+This document covers some of the generic tests available using Slotlock.GG's unit testing system, as well as some basic
 steps on how to write your own.
 
 ## Generic Tests
@@ -97,7 +97,7 @@ for multiple inputs) the base test. Some important things to consider when attem
   of needing to instantiate multiple tests; however, subtests can not be multithreaded and do not have individual
   timing data, so they are not suitable for slow tests.
 
-* MultiworldGG's tests are test-runner-agnostic. That means tests are not allowed to use e.g. `@pytest.mark.parametrize`.
+* Slotlock.GG's tests are test-runner-agnostic. That means tests are not allowed to use e.g. `@pytest.mark.parametrize`.
   Instead, we define our own parametrization helpers in [test.param](/test/param.py).
 
 * Classes inheriting from `WorldTestBase`, including those created by the helpers in `test.param`, will run all
@@ -106,7 +106,7 @@ for multiple inputs) the base test. Some important things to consider when attem
 
 #### Performance Considerations
 
-MultiworldGG is big enough that the runtime of unittests can have an impact on productivity.
+Slotlock.GG is big enough that the runtime of unittests can have an impact on productivity.
 
 Individual tests should take less than a second, so they can be properly multithreaded.
 
@@ -122,19 +122,19 @@ variable to keep all the benefits of the test framework while not running the ma
 
 #### Using Pycharm
 
-In PyCharm, running all tests can be done by right-clicking the root test directory and selecting Run 'MultiworldGG Unittests'. 
+In PyCharm, running all tests can be done by right-clicking the root test directory and selecting Run 'Slotlock.GG Unittests'. 
 If you have never previously run ModuleUpdate.py, then you will need to do this once before the tests will run. 
 You can run ModuleUpdate.py by right-clicking ModuleUpdate.py and selecting `Run 'ModuleUpdate'`. 
 After running ModuleUpdate.py you may still get a `ModuleNotFoundError: No module named 'flask'` for the webhost tests. 
 If this happens, run WebHost.py by right-clicking it and selecting `Run 'WebHost'`. Make sure to press enter when prompted. 
 Unless you configured PyCharm to use pytest as a test runner, you may get import failures. To solve this, 
-edit the run configuration, and set the working directory to the MultiworldGG directory which contains all the project files. 
+edit the run configuration, and set the working directory to the Slotlock.GG directory which contains all the project files. 
 
 If you only want to run your world's defined tests, repeat the steps for the test directory within your world.
 Your working directory should be the root Archipelago directory and the script should be the 
 tests folder within your world.
 
-You can also find the 'MultiworldGG Unittests' as an option in the dropdown at the top of the window
+You can also find the 'Slotlock.GG Unittests' as an option in the dropdown at the top of the window
 next to the run and debug buttons.
 
 To run the suite scoped to a single world, use the shared **APQuest Tests** run configuration in the dropdown.

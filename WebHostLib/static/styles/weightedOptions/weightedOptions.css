@@ -126,7 +126,7 @@ html {
   border-bottom: 1px solid #ffffff;
   width: 100%;
   margin-bottom: 0.5rem;
-  color: #ea166c;
+  color: #167D8D;
   text-transform: none;
   text-shadow: 1px 1px 2px #000000;
 }
@@ -141,7 +141,7 @@ html {
   font-weight: bold;
 }
 #weighted-options a {
-  color: #ea166c;
+  color: #167D8D;
   cursor: pointer;
 }
 #weighted-options input:not([type]) {

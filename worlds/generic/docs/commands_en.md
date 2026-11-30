@@ -1,8 +1,8 @@
 # Helpful Commands
 
 Commands are split into two types: client commands and server commands. Client commands are commands which are executed
-by the client and do not affect the MultiworldGG remote session. Server commands are commands which are executed by the
-MultiworldGG server and affect the MultiworldGG session or otherwise provide feedback from the server.
+by the client and do not affect the Slotlock.GG remote session. Server commands are commands which are executed by the
+Slotlock.GG server and affect the Slotlock.GG session or otherwise provide feedback from the server.
 
 In clients which have their own commands the commands are typically prepended by a forward slash: `/`. 
 
@@ -10,9 +10,9 @@ Server commands are always submitted to the server prepended with an exclamation
 
 # Server Commands
 
-Server commands may be executed by any client which allows for sending text chat to the MultiworldGG server. If your
+Server commands may be executed by any client which allows for sending text chat to the Slotlock.GG server. If your
 client does not allow for sending chat then you may connect to your game slot with the TextClient which comes with the
-MultiworldGG installation. In order to execute the command you need to merely send a text message with the command,
+Slotlock.GG installation. In order to execute the command you need to merely send a text message with the command,
 including the exclamation point.
 
 ### General
@@ -89,7 +89,7 @@ including the exclamation point.
 
 # Local Commands
 
-This a list of client commands which may be available to you through your MultiworldGG client. You can
+This a list of client commands which may be available to you through your Slotlock.GG client. You can
 execute these commands in your client window.
 
 The following commands are available in the clients that use the CommonClient, for example: TextClient, SNIClient, etc.

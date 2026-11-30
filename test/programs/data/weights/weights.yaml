@@ -1,6 +1,6 @@
 name: Player{number}
-game: MultiworldGG # we only need to test options work and this "supports" all the base options
-MultiworldGG:
+game: Slotlock.GG # we only need to test options work and this "supports" all the base options
+Slotlock.GG:
   progression_balancing:
     0: 50
     50: 50

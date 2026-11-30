@@ -24,6 +24,10 @@ try:
     from Utils import instance_name as apname
 except ImportError:
     apname = "Archipelago"
+try:
+    from Utils import instance_file_name as apfilename
+except ImportError:
+    apfilename = apname
 
 _LAUNCHER_CACHE_PATH = user_path("data", "world_launcher_cache.json.gz")
 _DEFAULT_ICON_PATH = local_path("data", "icon.png")
@@ -58,9 +62,9 @@ class Type(str, Enum):
 
 class Component:
     """
-    A Component represents a process launchable by MultiworldGG Launcher, either by a User action in the GUI,
-    by resolving an archipelago/mwgg://user:pass@host:port link from the WebHost, by resolving a patch file's metadata,
-    or by using a component name arg while running the Launcher in CLI i.e. `MultiworldGGLauncher.exe "Text Client"`
+    A Component represents a process launchable by Slotlock.GG Launcher, either by a User action in the GUI,
+    by resolving an archipelago/sllk://user:pass@host:port link from the WebHost, by resolving a patch file's metadata,
+    or by using a component name arg while running the Launcher in CLI i.e. `SlotlockLauncher.exe "Text Client"`
 
     Expected to be appended to LauncherComponents.component list to be used.
     """
@@ -103,7 +107,7 @@ class Component:
         self.display_name = display_name
         self.description = description
         self.script_name = script_name
-        self.frozen_name = frozen_name or (apname + script_name) if script_name else None
+        self.frozen_name = frozen_name or (apfilename + script_name) if script_name else None
         self.icon = icon
         self.cli = cli
 
@@ -363,16 +367,16 @@ components: ComponentList = ComponentList([
     # Launcher
     Component('Launcher', 'Launcher', component_type=Type.HIDDEN),
     # Core
-    Component('Host', 'MultiServer', f'{apname}Server', cli=True,
+    Component('Host', 'MultiServer', f'{apfilename}Server', cli=True,
               file_identifier=SuffixIdentifier('.archipelago', '.mwgg', '.zip'),
               description="Host a generated multiworld on your computer."),
     Component('Generate', 'Generate', cli=True,
               description="Generate a multiworld with the YAMLs in the players folder."),
-    Component("Options Creator", "OptionsCreator", f"{apname}OptionsCreator", component_type=Type.TOOL,
+    Component("Options Creator", "OptionsCreator", f"{apfilename}OptionsCreator", component_type=Type.TOOL,
               description=f"Visual creator for {apname} option files."),
     Component("Install APWorld", func=install_apworld, file_identifier=SuffixIdentifier(".apworld"),
               description=f"Install an APWorld to play games not included with {apname} by default."),
-    Component('Text Client', 'CommonClient', f'{apname}TextClient', func=launch_textclient,
+    Component('Text Client', 'CommonClient', f'{apfilename}TextClient', func=launch_textclient,
               description="Connect to a multiworld using the text client."),
     Component("Export Datapackage", func=export_datapackage, component_type=Type.TOOL,
             description="Write item/location data for installed worlds to a file and open it."),

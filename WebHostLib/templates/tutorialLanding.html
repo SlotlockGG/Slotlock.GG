@@ -2,7 +2,7 @@
 
 {% block head %}
     {% include 'header/grassHeader.html' %}
-    <title>MultiworldGG Guides</title>
+    <title>Slotlock.GG Guides</title>
     <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename="styles/markdown.css") }}"/>
     <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename="styles/tutorialLanding.css") }}"/>
     <script type="application/ecmascript" src="{{ url_for('static', filename="assets/tutorialLanding.js") }}"></script>
@@ -10,7 +10,7 @@
 
 {% block body %}
     <div id="tutorial-landing" class="markdown">
-    <h1>MultiworldGG Guides</h1>
+    <h1>Slotlock.GG Guides</h1>
     <p><a href="#" id="toggle-nsfw">Show NSFW games</a></p>
     {% for world_name, world_type in worlds.items() %}
         {% if tutorials[world_name] %}

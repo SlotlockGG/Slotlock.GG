@@ -1,6 +1,6 @@
 # APWorld Specification
 
-MultiworldGG depends on worlds to provide game-specific details like items, locations and output generation.
+Slotlock.GG depends on worlds to provide game-specific details like items, locations and output generation.
 These are called "APWorlds".
 They are located in the `worlds/` folder (source) or `<install dir>/lib/worlds/` (when installed).
 See [world api.md](world%20api.md) for details.
@@ -31,7 +31,7 @@ If the APWorld is a folder, the only required field is "game":
 
 There are also the following optional fields:
 * `minimum_ap_version` and `maximum_ap_version` - which if present will each be compared against the current
-  MultiworldGG version respectively to filter those files from being loaded.
+  Slotlock.GG version respectively to filter those files from being loaded.
 * `world_version` - an arbitrary version for that world in order to only load the newest valid world.
   An APWorld without a world_version is always treated as older than one with a version
   (**Must** use exactly the format `"major.minor.build"`, e.g. `1.0.0`)
@@ -66,9 +66,9 @@ for example `"0.6.4"`.
 
 ### "Build APWorlds" Launcher Component
 
-In the MultiworldGG Launcher (on [source only](/docs/running%20from%20source.md)), there is a "Build APWorlds"
+In the Slotlock.GG Launcher (on [source only](/docs/running%20from%20source.md)), there is a "Build APWorlds"
 component that will package all world folders to `.apworld`, and add `archipelago.json` manifest files to them.  
-These .apworld files will be output to `build/apworlds` (relative to the MultiworldGG root directory).  
+These .apworld files will be output to `build/apworlds` (relative to the Slotlock.GG root directory).  
 The `archipelago.json` file in each .apworld will automatically include the appropriate
 `version` and `compatible_version`.  
 The component can also be called from the command line to allow for specifying a certain list of worlds to build.

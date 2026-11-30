@@ -684,7 +684,7 @@ async def main() -> None:
     multiprocessing.freeze_support()
     parser = get_base_parser()
     parser.add_argument('diff_file', default="", type=str, nargs="?",
-                        help='Path to a MultiworldGG Binary Patch file')
+                        help='Path to a Slotlock.GG Binary Patch file')
     parser.add_argument('--snes', default='localhost:23074', help='Address of the SNI server.')
     parser.add_argument('--loglevel', default='info', choices=['debug', 'info', 'warning', 'error', 'critical'])
     args = parser.parse_args()

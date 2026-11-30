@@ -889,7 +889,7 @@ async def server_loop(ctx: CommonContext, address: typing.Optional[str] = None) 
         ctx._messagebox_connection_loss = None
 
     address = f"ws://{address}" if "://" not in address \
-        else address.replace("archipelago://", "ws://").replace("mwgg://", "ws://")
+        else address.replace("archipelago://", "ws://").replace("sllk://", "ws://")
 
     server_url = urllib.parse.urlparse(address)
     if server_url.username:
@@ -1202,17 +1202,17 @@ def get_base_parser(description: typing.Optional[str] = None):
 def handle_url_arg(args: "argparse.Namespace",
                    parser: "typing.Optional[argparse.ArgumentParser]" = None) -> "argparse.Namespace":
     """
-    Parse the url arg "archipelago://name:pass@host:port" or "mwgg://name:pass@host:port" from launcher into correct launch args for CommonClient
+    Parse the url arg "archipelago://name:pass@host:port" or "sllk://name:pass@host:port" from launcher into correct launch args for CommonClient
     If alternate data is required the urlparse response is saved back to args.url if valid
     """
     if not args.url:
         return args
         
     url = urllib.parse.urlparse(args.url)
-    if url.scheme != "archipelago" and url.scheme != "mwgg":
+    if url.scheme != "archipelago" and url.scheme != "sllk":
         if not parser:
             parser = get_base_parser()
-        parser.error(f"bad url, found {args.url}, expected url in form of archipelago://multiworld.gg:38281 or mwgg://multiworld.gg:38281")
+        parser.error(f"bad url, found {args.url}, expected url in form of archipelago://multiworld.gg:38281 or sllk://multiworld.gg:38281")
         return args
 
     args.url = url

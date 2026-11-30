@@ -1,15 +1,15 @@
 # Other Games And Tools
 
-This page provides information and links regarding various tools that may be of use with MultiworldGG and the AP eco system, including additional playable games not supported by this website.
+This page provides information and links regarding various tools that may be of use with Slotlock.GG and the AP eco system, including additional playable games not supported by this website.
 
 You should only download and use files from sources you trust; sources listed here are not officially vetted for safety, so use your own judgement and caution.
 
 ## Discord
 
-Currently, Discord is the primary hub for MultiworldGG; whether it be finding people to play with, developing new game implementations, or finding new playable games.
-The [unofficial AP Discord](https://discord.multiworld.gg) is used as the main communication platform for MultiworldGG.
-The `#apworld-updates` channel in that server contains a list of playable games which should be easily downloadable and playable with a MWGG or AP installation.
-The [Archipelago Official Discord](https://discord.gg/8Z65BR2) also is a really important resource, note however that due to stricter server rules, the mention of MultiworldGG in that server is currently blocked.
+Currently, Discord is the primary hub for Slotlock.GG; whether it be finding people to play with, developing new game implementations, or finding new playable games.
+The [unofficial AP Discord](https://discord.gg/yUGyhP7YrD) is used as the main communication platform for Slotlock.GG.
+The `#apworld-updates` channel in that server contains a list of playable games which should be easily downloadable and playable with a Slotlock.GG or AP installation.
+The [Archipelago Official Discord](https://discord.gg/8Z65BR2) also is a really important resource, note however that due to stricter server rules, the mention of Slotlock.GG in that server is currently blocked.
 
 ## Wiki
 
@@ -25,15 +25,15 @@ Hint Games can be found from sources such as the Discord and the [Hint Game Cate
 
 ### Options Creator
 
-The Options Creator is included in the MultiworldGG installation, and is accessible from the MultiworldGG Launcher. Using this simple GUI tool, you can easily create randomization options for any installed `.apworld` - perfect when using custom worlds you've installed that don't have options pages on the website.
+The Options Creator is included in the Slotlock.GG installation, and is accessible from the Slotlock.GG Launcher. Using this simple GUI tool, you can easily create randomization options for any installed `.apworld` - perfect when using custom worlds you've installed that don't have options pages on the website.
 
 ### PopTracker
 
-[PopTracker](https://poptracker.github.io) is a popular tool in Randomizer communities, which many games support via custom PopTracker Packs. Many AP/MWGG packs include the ability to directly connect to your slot for auto-tracking capabilities. (Check each game's setup guide or Discord channel to see if it has PopTracker compatibility!)
+[PopTracker](https://poptracker.github.io) is a popular tool in Randomizer communities, which many games support via custom PopTracker Packs. Many AP/Slotlock.GG packs include the ability to directly connect to your slot for auto-tracking capabilities. (Check each game's setup guide or Discord channel to see if it has PopTracker compatibility!)
 
 ### Universal Tracker
 
-[Universal Tracker](https://github.com/FarisTheAncient/Archipelago/releases?q=Tracker) is a custom tracker client that uses your .yaml files from generation (as well as the .apworld files) to attempt to provide a view of what locations are currently in-logic or not, using the actual generation logic. Specific steps may need to be taken depending on the game, or the use of randomness in your yaml. Support for UT can be found in the [#universal-tracker](https://discord.com/channels/731205301247803413/1367270230635839539) channel of the Archipelago Official Discord. It ships with MultiworldGG.
+[Universal Tracker](https://github.com/FarisTheAncient/Archipelago/releases?q=Tracker) is a custom tracker client that uses your .yaml files from generation (as well as the .apworld files) to attempt to provide a view of what locations are currently in-logic or not, using the actual generation logic. Specific steps may need to be taken depending on the game, or the use of randomness in your yaml. Support for UT can be found in the [#universal-tracker](https://discord.com/channels/731205301247803413/1367270230635839539) channel of the Archipelago Official Discord. It ships with Slotlock.GG.
 
 ### Cheese Trackers
 

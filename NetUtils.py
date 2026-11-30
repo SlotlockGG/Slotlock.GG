@@ -435,7 +435,7 @@ class Hint(typing.NamedTuple):
 
     def __reduce_ex__(self, protocol):
         # Starting hints use AP's eight-field schema. Keep hiding
-        # flags in MWGG saves when either flag is set.
+        # flags in Slotlock.GG saves when either flag is set.
         fields = tuple(self) if self.hidden or self.item_hidden else self[:8]
         return self.__class__, fields
 

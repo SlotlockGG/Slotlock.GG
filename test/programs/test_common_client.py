@@ -88,7 +88,7 @@ class TestCommonContext(unittest.IsolatedAsyncioTestCase):
         assert self.ctx.item_names.lookup_in_game(2 ** 54 + 1, "__TestGame2") == f"Unknown item (ID: {2 ** 54 + 1})"
         assert self.ctx.item_names.lookup_in_game(2 ** 54 + 2, "__TestGame2") == "Test Item 3 - Duplicate"
 
-        # Checking with MultiworldGG ids are valid in any game package.
+        # Checking with Slotlock.GG ids are valid in any game package.
         assert self.ctx.item_names.lookup_in_slot(-1, 2) == "Nothing"
         assert self.ctx.item_names.lookup_in_slot(-1, 3) == "Nothing"
         assert self.ctx.item_names.lookup_in_game(-1, "__TestGame1") == "Nothing"

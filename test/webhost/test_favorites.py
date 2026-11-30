@@ -5,9 +5,11 @@ import tempfile
 import os
 
 from . import TestBase
+from test.world_fixtures import requires_listed_game
 
 
 class TestFavoritesFeature(TestBase):
+    @requires_listed_game()
     def test_supported_games_page_loads_with_favorites_section(self):
         """Test that the supported games page includes the favorites section HTML"""
         response = self.client.get('/games')
@@ -22,6 +24,7 @@ class TestFavoritesFeature(TestBase):
         self.assertIn(b'star-icon', response.data)
         self.assertIn(b'Add to favorites', response.data)
 
+    @requires_listed_game()
     def test_star_icons_have_correct_attributes(self):
         """Test that star icons have the correct data attributes"""
         response = self.client.get('/games')

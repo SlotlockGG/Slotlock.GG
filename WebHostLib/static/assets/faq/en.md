@@ -22,13 +22,13 @@ players to rely upon each other to complete their game.
 
 While a multiworld game traditionally requires all players to be playing the same game, a multi-game multiworld allows
 players to randomize any of the supported games, and send items between them. This allows players of different
-games to interact with one another in a single multiplayer environment. MultiworldGG supports multi-game multiworlds.
+games to interact with one another in a single multiplayer environment. Slotlock.GG supports multi-game multiworlds.
 Here is a list of our [Supported Games](/games).
 
-## Can I generate a single-player game with MultiworldGG?
+## Can I generate a single-player game with Slotlock.GG?
 
 Yes. All of our supported games can be generated as single-player experiences both on the website and by installing 
-the MultiworldGG generator software. The fastest way to do this is on the website. Find the Supported Game you wish to
+the Slotlock.GG generator software. The fastest way to do this is on the website. Find the Supported Game you wish to
 play, open the Settings Page, pick your settings, and click Generate Game.
 
 ## How do I get started?
@@ -38,24 +38,24 @@ software set up. You can use that guide to learn how to generate multiworlds. Th
 including multiple games, and hosting multiworlds on the website for ease and convenience.
 
 If you are ready to start randomizing games, or want to start playing your favorite randomizer with others, please join
-the [Unofficial AP Discord](https://discord.multiworld.gg). There are always people ready to answer
+the [Unofficial AP Discord](https://discord.gg/yUGyhP7YrD). There are always people ready to answer
 any questions you might have.
 
 ## What are some common terms I should know?
 
 As randomizers and multiworld randomizers have been around for a while now, there are quite a few common terms used
-by the communities surrounding them. A list of MultiworldGG jargon and terms commonly used by the community can be
+by the communities surrounding them. A list of Slotlock.GG jargon and terms commonly used by the community can be
 found in the [Glossary](/glossary/en).
 
 ## Does everyone need to be connected at the same time?
 
-There are two different play-styles that are common for MultiworldGG Multiworld sessions. These sessions can either
+There are two different play-styles that are common for Slotlock.GG Multiworld sessions. These sessions can either
 be considered synchronous (or "sync"), where everyone connects and plays at the same time, or asynchronous (or "async"),
 where players connect and play at their own pace. The setup for both is identical. The difference in play-style is how
 you and your friends choose to organize and play your multiworld. Most groups decide on the format before creating
 their multiworld.
 
-If a player must leave early, they can use MultiworldGG's release system. When a player releases their game, all items
+If a player must leave early, they can use Slotlock.GG's release system. When a player releases their game, all items
 in that game belonging to other players are sent out automatically. This allows other players to continue to play
 uninterrupted. Here is a list of all of our [Server Commands](/tutorial/Archipelago/commands/en).
 
@@ -66,15 +66,15 @@ is to ensure items necessary to complete the game will be accessible to the play
 rules allowing certain items to be placed in normally unreachable locations, provided the player has indicated they are
 comfortable exploiting certain glitches in the game.
 
-## I want to develop a game implementation for MultiworldGG. How do I do that?
+## I want to develop a game implementation for Slotlock.GG. How do I do that?
 
 The best way to get started is to take a look at our code on GitHub:  
-[MultiworldGG GitHub Page](https://github.com/MultiworldGG/MultiworldGG).
+[Slotlock.GG GitHub Page](https://github.com/MuratDev41/Slotlock.GG).
 
 There, you will find examples of games in the `worlds` folder:  
-[/worlds Folder in MultiworldGG Code](https://github.com/MultiworldGG/MultiworldGG/tree/main/worlds).
+[/worlds Folder in Slotlock.GG Code](https://github.com/MuratDev41/Slotlock.GG/tree/main/worlds).
 
 You may also find developer documentation in the `docs` folder:  
-[/docs Folder in MultiworldGG Code](https://github.com/MultiworldGG/MultiworldGG/tree/main/docs).
+[/docs Folder in Slotlock.GG Code](https://github.com/MuratDev41/Slotlock.GG/tree/main/docs).
 
 If you have more questions, feel free to ask in the **#mwgg-discussion** channel on our Discord.

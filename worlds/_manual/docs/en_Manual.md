@@ -8,7 +8,7 @@ The player settings page for this game is located <a href="../player-options">he
 you need to configure and export a config file.
 
 ## What does randomization do to this game?
-You specify your list of "items" and "locations", and MultiworldGG will randomize your items across your world and others, and items from this world and others into your locations. Essentially, anything you can use or that progresses your goal can be an item. Anything you can check can be a location. If multiple people are playing the same game as a Manual game, they can all have different items and locations.
+You specify your list of "items" and "locations", and Slotlock.GG will randomize your items across your world and others, and items from this world and others into your locations. Essentially, anything you can use or that progresses your goal can be an item. Anything you can check can be a location. If multiple people are playing the same game as a Manual game, they can all have different items and locations.
 
 ## What is the goal of a Manual game when randomized?
 The goal is to achieve a "Victory" condition, which is available in the location list in the client. What that Victory condition is... is up to you! It can be beating the game, beating a subset of the game, checking all locations, race to get to an important objective, etc.

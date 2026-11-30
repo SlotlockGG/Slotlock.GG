@@ -13,6 +13,7 @@ import Utils
 from MultiServer import Context, process_client_cmd
 from NetUtils import NetworkSlot, SlotType
 from apmw.multiserver.gamespackagecache import GamesPackageCache
+from test.world_fixtures import requires_games
 
 
 def make_packages():
@@ -86,6 +87,7 @@ class TestContextLoading(unittest.TestCase):
         self.assertEqual(ctx.location_names["Test Game"][-1], "Archipelago Location")
         self.assertEqual(multidata["datapackage"], packages)
 
+    @requires_games("APQuest")
     def test_cold_server_load_initializes_worlds_only_when_needed(self):
         run_in_fresh_process(self, '''
             import tempfile

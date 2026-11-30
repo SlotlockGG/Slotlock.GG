@@ -65,11 +65,16 @@ version_tuple = tuplize_version(__version__)
 core_version = __version__
 core_version_tuple = version_tuple
 
-instance_name = "MultiworldGG"
-archipelago_guid = "{{918BA46A-FAB8-460C-9DFF-AE691E1C865D}}"
+instance_name = "Slotlock.GG"
+# File-safe prefix for executables and other file names, e.g. SlotlockLauncher.exe
+instance_file_name = "Slotlock"
+instance_publisher = "Slotlock Moderation Team"
+archipelago_guid = "{{68C622DA-3A2C-4396-9C99-1E4F280AEDA3}}"
 
 _default_version = __version__
 _default_instance_name = instance_name
+_default_instance_file_name = instance_file_name
+_default_instance_publisher = instance_publisher
 _default_archipelago_guid = archipelago_guid
 
 def get_config_file_path() -> str:
@@ -83,11 +88,13 @@ def get_config_file_path() -> str:
 config_file = get_config_file_path()
 
 def reload_application_options() -> None:
-    global __version__, version_tuple, instance_name, archipelago_guid
+    global __version__, version_tuple, instance_name, archipelago_guid, instance_file_name, instance_publisher
 
     __version__ = _default_version
     version_tuple = tuplize_version(__version__)
     instance_name = _default_instance_name
+    instance_file_name = _default_instance_file_name
+    instance_publisher = _default_instance_publisher
     archipelago_guid = _default_archipelago_guid
 
     if os.path.exists(config_file):
@@ -101,6 +108,12 @@ def reload_application_options() -> None:
                     new_name = app_options.get("app_name")
                     if new_name is not None:
                         instance_name = new_name
+                    new_file_name = app_options.get("app_file_name")
+                    if new_file_name is not None:
+                        instance_file_name = new_file_name
+                    new_publisher = app_options.get("app_publisher")
+                    if new_publisher is not None:
+                        instance_publisher = new_publisher
                     new_guid = app_options.get("app_guid")
                     if new_guid is not None:
                         archipelago_guid = new_guid
@@ -197,7 +210,7 @@ def is_webhost_mode() -> bool:
 
 def local_path(*path: str) -> str:
     """
-    Returns path to a file in the local MultiworldGG installation or source.
+    Returns path to a file in the local Slotlock.GG installation or source.
     This might be read-only and user_path should be used instead for ROMs, configuration, etc.
     """
     if hasattr(local_path, 'cached_path'):
@@ -225,7 +238,7 @@ def local_path(*path: str) -> str:
 
 
 def home_path(*path: str) -> str:
-    """Returns path to a file in the user home's MultiworldGG directory."""
+    """Returns path to a file in the user home's Slotlock.GG directory."""
     if hasattr(home_path, 'cached_path'):
         pass
     elif sys.platform.startswith('linux'):
@@ -276,7 +289,7 @@ def user_path(*path: str) -> str:
 
 
 def cache_path(*path: str) -> str:
-    """Returns path to a file in the user's MultiworldGG cache directory."""
+    """Returns path to a file in the user's Slotlock.GG cache directory."""
     if hasattr(cache_path, "cached_path"):
         pass
     else:

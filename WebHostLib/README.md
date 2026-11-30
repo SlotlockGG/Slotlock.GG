@@ -1,7 +1,7 @@
 # WebHost
 
 ## Contribution Guidelines
-**Thank you for your interest in contributing to the MultiworldGG website!**  
+**Thank you for your interest in contributing to the Slotlock.GG website!**  
 Much of the content on the website is generated automatically, but there are some things
 that need a personal touch. For those things, we rely on contributions from both the core
 team and the community. The current primary maintainer of the website is TreZc0_.

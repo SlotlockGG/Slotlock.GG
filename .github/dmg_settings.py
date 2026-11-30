@@ -1,6 +1,6 @@
 import os
 
-application = os.environ.get("MACOS_APP", "MultiworldGG.app")
+application = os.environ.get("MACOS_APP", "Slotlock.GG.app")
 
 files = ['build/' + application]
 

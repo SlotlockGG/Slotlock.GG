@@ -8,7 +8,7 @@
 }
 
 #tracker-wrapper a {
-    color: #ea166c;
+    color: #167D8D;
     text-decoration: none;
     cursor: pointer;
 }
@@ -41,7 +41,7 @@
 
 .tracker-navigation-bar {
     display: flex;
-    background-color: #2d1b4e;
+    background-color: #071B2B;
     border-radius: 4px;
 }
 
@@ -60,11 +60,11 @@
 }
 
 .tracker-navigation-button:hover {
-    background-color: #652895 !important;
+    background-color: #167D8D !important;
 }
 
 .tracker-navigation-button.selected {
-    background-color: #4a2272;
+    background-color: #167D8D;
 }
 
 .table-wrapper {
@@ -94,11 +94,11 @@
 }
 
 #search {
-    border: 1px solid #5a3080;
+    border: 1px solid #167D8D;
     border-radius: 3px;
     padding: 3px;
     width: 200px;
-    background-color: #1e1438;
+    background-color: #071B2B;
     color: #ffffff;
 }
 
@@ -115,12 +115,12 @@ table.dataTable thead {
 }
 
 table.dataTable tbody, table.dataTable tfoot {
-    background-color: #1e1438;
+    background-color: #071B2B;
     font-family: Inter-Light, sans-serif;
 }
 
 table.dataTable tbody tr:hover, table.dataTable tfoot tr:hover {
-    background-color: #2d1b4e;
+    background-color: #071B2B;
 }
 
 table.dataTable tbody td, table.dataTable tfoot td {
@@ -128,7 +128,7 @@ table.dataTable tbody td, table.dataTable tfoot td {
 }
 
 table.dataTable, table.dataTable.no-footer {
-    border-left: 1px solid #5a3080;
+    border-left: 1px solid #167D8D;
     width: calc(100% - 2px) !important;
     font-size: 1rem;
 }
@@ -136,14 +136,14 @@ table.dataTable, table.dataTable.no-footer {
 table.dataTable thead th {
     position: -webkit-sticky;
     position: sticky;
-    background-color: #2d1b4e;
+    background-color: #071B2B;
     top: 0;
 }
 
 table.dataTable thead th.upper-row {
     position: -webkit-sticky;
     position: sticky;
-    background-color: #2d1b4e;
+    background-color: #071B2B;
     height: 36px;
     top: 0;
 }
@@ -151,13 +151,13 @@ table.dataTable thead th.upper-row {
 table.dataTable thead th.lower-row {
     position: -webkit-sticky;
     position: sticky;
-    background-color: #2d1b4e;
+    background-color: #071B2B;
     height: 22px;
     top: 46px;
 }
 
 table.dataTable tbody td, table.dataTable tfoot td {
-    border: 1px solid #5a3080;
+    border: 1px solid #167D8D;
 }
 
 table.dataTable tfoot td {
@@ -179,7 +179,7 @@ img.icon-sprite {
 }
 
 .item-acquired {
-    background-color: #652895;
+    background-color: #167D8D;
 }
 
 @media all and (max-width: 600px) {
@@ -198,7 +198,7 @@ img.icon-sprite {
     table.dataTable thead th.upper-row{
         position: -webkit-sticky;
         position: sticky;
-        background-color: #2d1b4e;
+        background-color: #071B2B;
         height: 27px;
         top: 0;
     }
@@ -206,7 +206,7 @@ img.icon-sprite {
     table.dataTable thead th.lower-row {
         position: -webkit-sticky;
         position: sticky;
-        background-color: #2d1b4e;
+        background-color: #071B2B;
         height: 20px;
         top: 37px;
     }
@@ -226,7 +226,7 @@ img.icon-sprite {
     table.dataTable thead th.upper-row{
         position: -webkit-sticky;
         position: sticky;
-        background-color: #2d1b4e;
+        background-color: #071B2B;
         height: 22px;
         top: 0;
     }
@@ -234,7 +234,7 @@ img.icon-sprite {
     table.dataTable thead th.lower-row {
         position: -webkit-sticky;
         position: sticky;
-        background-color: #2d1b4e;
+        background-color: #071B2B;
         height: 19px;
         top: 32px;
     }

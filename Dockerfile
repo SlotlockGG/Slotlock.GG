@@ -17,8 +17,8 @@ COPY intset.h .
 
 RUN cythonize -b -i _speedups.pyx
 
-# MultiworldGG
-FROM python:3.13-slim-bookworm AS multiworldgg
+# Slotlock.GG
+FROM python:3.13-slim-bookworm AS slotlock
 ARG TARGETARCH
 ENV VIRTUAL_ENV=/opt/venv
 ENV PYTHONUNBUFFERED=1

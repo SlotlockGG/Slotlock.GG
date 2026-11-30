@@ -1,5 +1,5 @@
 """
-MultiworldGG Launcher for bundled app.
+Slotlock.GG Launcher for bundled app.
 
 * If run with a patch file as argument, launch corresponding client with the patch file as an argument.
 * If run with component name as argument, run it passing argv[2:] as arguments.
@@ -142,12 +142,12 @@ components.extend([
               description="Open a patch file, downloaded from the room page or provided by the host."),
     Component("Generate Template Options", func=generate_yamls,
               description="Generate template YAMLs for currently installed games."),
-    Component("MultiworldGG Website", func=lambda: webbrowser.open("https://multiworld.gg/"),
+    Component("Slotlock.GG Website", func=lambda: webbrowser.open("https://multiworld.gg/"),
               description="Open multiworld.gg in your browser."),
-    Component("Unofficial AP Discord", icon="discord", func=lambda: webbrowser.open("https://discord.multiworld.gg"),
+    Component("Unofficial AP Discord", icon="discord", func=lambda: webbrowser.open("https://discord.gg/yUGyhP7YrD"),
               description="Join the Discord server to play public multiworlds, report issues, or just chat!"),
     Component("Browse Files", func=browse_files,
-              description="Open the MultiworldGG installation folder in your file browser."),
+              description="Open the Slotlock.GG installation folder in your file browser."),
 ])
 
 
@@ -201,7 +201,7 @@ def get_exe(component: str | Component) -> Sequence[str] | None:
         if not name:
             return None
         for c in components:
-            if c.script_name == name or c.frozen_name == apname + name:
+            if c.script_name == name or c.frozen_name == Utils.instance_file_name + name:
                 component = c
                 break
         if not component:
@@ -304,7 +304,7 @@ def create_shortcut(button: Any, component: Component) -> None:
         wkdir = Utils.local_path()
 
     script = f"{script} \"{component.display_name}\""
-    make_shortcut(script, name=f"MultiworldGG {component.display_name}", icon=local_path("data", "icon.ico"),
+    make_shortcut(script, name=f"Slotlock.GG {component.display_name}", icon=local_path("data", "icon.ico"),
                   startmenu=False, terminal=False, working_dir=wkdir, noexe=Utils.is_frozen())
     button.menu.dismiss()
 
@@ -1218,7 +1218,7 @@ def main(args: argparse.Namespace | dict | None = None):
 
     path = args.get("Patch|Game|Component|url", None)
     if path is not None:
-        if path.startswith("archipelago://") or path.startswith("mwgg://"):
+        if path.startswith("archipelago://") or path.startswith("sllk://"):
             args["args"] = (path, *args.get("args", ()))
             # add the url arg to the passthrough args
             launch_components, text_client_component = handle_uri(path)

@@ -5,6 +5,7 @@ from Options import Choice, TextChoice, ItemLinks, OptionSet, PlandoConnections,
 from Utils import restricted_dumps
 
 from worlds.AutoWorld import AutoWorldRegister
+from test.world_fixtures import requires_games
 
 
 class TestOptions(unittest.TestCase):
@@ -62,6 +63,7 @@ class TestOptions(unittest.TestCase):
                     self.assertFalse(option in seen_options, f"{option} found in assigned options multiple times.")
                     seen_options.add(option)
 
+    @requires_games("debug")
     def test_item_links_name_groups(self):
         """Tests that item links successfully unfold item_name_groups"""
         item_link_groups = [

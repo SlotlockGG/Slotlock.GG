@@ -225,7 +225,7 @@ def _load_apworlds(apworlds: list[WorldSource]) -> None:
             if version_tuple < (0, 7, 300):
                 logging.error(
                     f"Invalid or missing manifest file for {apworld_source.resolved_path}. "
-                    "This apworld will stop working with MultiworldGG ~v0.7.300."
+                    "This apworld will stop working with Slotlock.GG ~v0.7.300."
                 )
                 logging.error(e)
             else:

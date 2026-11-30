@@ -61,7 +61,7 @@ if __name__ == "__main__":
 import worlds as worlds_module
 from worlds import ensure_worlds_loaded
 from worlds.LauncherComponents import components, icon_paths
-from Utils import version_tuple, instance_name, archipelago_guid, is_windows, is_linux
+from Utils import version_tuple, instance_name, instance_file_name, instance_publisher, archipelago_guid, is_windows, is_linux
 from Cython.Build import cythonize
 
 def _install_cxfreeze_world_progress_logging() -> Callable[[], None]:
@@ -803,8 +803,10 @@ inno_lines = "" # Need to save unmodified inno to revert after build
 with open("inno_setup.iss", "r") as f:
     inno_lines = f.read()
 inno_replace_lines = inno_lines
-inno_replace_lines = inno_replace_lines.replace("MultiworldGG", instance_name)
-inno_replace_lines = inno_replace_lines.replace("{{918BA46A-FAB8-460C-9DFF-AE691E1C865B}}",archipelago_guid)
+inno_replace_lines = inno_replace_lines.replace("@APP_NAME@", instance_name)
+inno_replace_lines = inno_replace_lines.replace("@APP_FILE@", instance_file_name)
+inno_replace_lines = inno_replace_lines.replace("@APP_PUBLISHER@", instance_publisher)
+inno_replace_lines = inno_replace_lines.replace("@APP_GUID@", archipelago_guid)
 with open("inno_setup.iss", "w") as f:
     f.write(inno_replace_lines)
 

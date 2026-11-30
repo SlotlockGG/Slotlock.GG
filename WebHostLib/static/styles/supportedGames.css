@@ -59,7 +59,7 @@
 
 .favorites-divider {
     border: none;
-    border-top: 1px solid #b44ad9;
+    border-top: 1px solid #167D8D;
     margin: 1rem 0;
     opacity: 0.7
 }
@@ -71,25 +71,25 @@
     font-size: 0.8em;
     margin-left: 0.5rem;
     color: transparent;
-    text-shadow: 0 0 0 #b44ad9;
+    text-shadow: 0 0 0 #167D8D;
     transition: all 0.2s ease;
     user-select: none;
 }
 
 .star-icon:hover {
     transform: scale(1.1);
-    color: #ea166c;
-    text-shadow: 0 0 0 #ea166c;
+    color: #167D8D;
+    text-shadow: 0 0 0 #167D8D;
 }
 
 .star-icon.favorited {
-    color: #ea166c;
-    text-shadow: 0 0 0 #ea166c;
+    color: #167D8D;
+    text-shadow: 0 0 0 #167D8D;
 }
 
 .star-icon.favorited:hover {
-    color: #b44ad9;
-    text-shadow: 0 0 0 #b44ad9;
+    color: #167D8D;
+    text-shadow: 0 0 0 #167D8D;
 }
 
 /* Favorite Game Item Styles */
@@ -104,16 +104,16 @@
 .favorite-game-item details summary {
     cursor: pointer;
     font-weight: bold;
-    color: #b44ad9;
+    color: #167D8D;
     font-size: 0.9em;
 }
 
 .favorite-game-item .star-icon {
-    color: #ea166c;
-    text-shadow: 0 0 0 #ea166c;
+    color: #167D8D;
+    text-shadow: 0 0 0 #167D8D;
 }
 
 .favorite-game-item .star-icon:hover {
-    color: #b44ad9;
-    text-shadow: 0 0 0 #b44ad9;
+    color: #167D8D;
+    text-shadow: 0 0 0 #167D8D;
 }

@@ -1,8 +1,8 @@
 # API Guide
 
-MultiworldGG has a rudimentary API that can be queried by endpoints. The API is a work-in-progress and should be improved over time.
+Slotlock.GG has a rudimentary API that can be queried by endpoints. The API is a work-in-progress and should be improved over time.
 
-The following API requests are formatted as: `https://<MultiworldGG URL>/api/<endpoint>`
+The following API requests are formatted as: `https://<Slotlock.GG URL>/api/<endpoint>`
 
 The returned data will be formatted in a combination of JSON lists or dicts, with their keys or values being notated in `blocks` (if applicable)
 
@@ -34,7 +34,7 @@ API calls to these endpoints should not be faster than the listed timer. This wi
 
 
 ## Datapackage Endpoints
-These endpoints are used by applications to acquire a room's datapackage, and validate that they have the correct datapackage for use. Datapackages normally include, item IDs, location IDs, and name groupings, for a given room, and are essential for mapping IDs received from MultiworldGG to their correct items or locations.
+These endpoints are used by applications to acquire a room's datapackage, and validate that they have the correct datapackage for use. Datapackages normally include, item IDs, location IDs, and name groupings, for a given room, and are essential for mapping IDs received from Slotlock.GG to their correct items or locations.
 
 ### `/datapackage`
 <a name="datapackage"></a>
@@ -42,7 +42,7 @@ These endpoints are used by applications to acquire a room's datapackage, and va
 Fetches the current datapackage from the WebHost.  
 **Cache timer: None**
 
-You'll receive a dict named `games` that contains a named dict of every game and its data currently supported by MultiworldGG.  
+You'll receive a dict named `games` that contains a named dict of every game and its data currently supported by Slotlock.GG.  
 Each game will have:
 - A checksum `checksum`
 - A dict of item groups `item_name_groups`

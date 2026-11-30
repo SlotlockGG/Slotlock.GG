@@ -151,12 +151,34 @@ else:
     context_type = object
 
 remove_between_brackets = re.compile(r"\[.*?]")
-Window.clearcolor = (0.118, 0.004, 0.133, 1)
+Window.clearcolor = (0.027, 0.106, 0.169, 1)  # Slotlock navy #071B2B
 
-kivycolors = {"basecolor": [0.031, 0.024, 0.102, 1], #darker
-              "secondarycolor": [0, 0, 0.169, 1], #lighter
-              "buttoncolor": [0.839, 0.078, 0.078, 1], #this is an overlay
-              "accentcolor": [0.439, 0.078, 0.078, 1]
+
+def _register_brand_font() -> None:
+    """Use Inter Tight for every label: Kivy and KivyMD both default to the font name "Roboto"."""
+    from kivy.core.text import LabelBase
+    from Utils import local_path
+    fonts = local_path("data", "fonts")
+    regular = os.path.join(fonts, "InterTight-Regular.ttf")
+    bold = os.path.join(fonts, "InterTight-Bold.ttf")
+    if not (os.path.isfile(regular) and os.path.isfile(bold)):
+        return
+    LabelBase.register(name="Roboto", fn_regular=regular, fn_bold=bold, fn_italic=regular, fn_bolditalic=bold)
+    # the other font names KivyMD registers
+    for kivymd_name, weight in (("RobotoThin", "ExtraLight"), ("RobotoLight", "Light"),
+                                ("RobotoMedium", "Medium"), ("RobotoBlack", "Bold")):
+        path = os.path.join(fonts, f"InterTight-{weight}.ttf")
+        if os.path.isfile(path):
+            LabelBase.register(name=kivymd_name, fn_regular=path)
+
+
+_register_brand_font()
+
+# Slotlock palette: #071B2B navy, #167D8D teal, #B9E4E8 ice, #EEEEEE off-white
+kivycolors = {"basecolor": [0.027, 0.106, 0.169, 1], #darker, #071B2B
+              "secondarycolor": [0.055, 0.208, 0.314, 1], #lighter, #0E3550 (navy/teal blend)
+              "buttoncolor": [0.086, 0.490, 0.553, 1], #this is an overlay, #167D8D
+              "accentcolor": [0.725, 0.894, 0.910, 1] #B9E4E8
               }
 
 def kv_unescape(text: str) -> str:
@@ -225,7 +247,7 @@ class ThemedApp(MDApp):
         self.theme_cls.primary_palette = text_colors.primary_palette
         self.theme_cls.dynamic_scheme_name = text_colors.dynamic_scheme_name
         self.theme_cls.dynamic_scheme_contrast = text_colors.dynamic_scheme_contrast
-        self.theme_cls.backgroundColor = [0.118, 0.004, 0.133, 1]
+        self.theme_cls.backgroundColor = [0.027, 0.106, 0.169, 1]  # Slotlock navy #071B2B
 
 
 class ImageIcon(MDButtonIcon, AsyncImage):
@@ -1902,7 +1924,7 @@ class KivyJSONtoTextParser(JSONtoTextParser):
         orange: str = StringProperty("FF7700")
         # KivyMD parameters
         theme_style: str = StringProperty("Dark")
-        primary_palette: str = StringProperty("Lightsteelblue")
+        primary_palette: str = StringProperty("#167D8D")
         dynamic_scheme_name: str = StringProperty("VIBRANT")
         dynamic_scheme_contrast: int = NumericProperty(0)
 

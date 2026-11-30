@@ -81,7 +81,7 @@ html{
     padding: 3rem 1.5rem;
     font-size: 4rem;
     line-height: 5rem;
-    color: #ea166c;
+    color: #167D8D;
     border-top: 1px solid #093C4F;
 }
 
@@ -97,7 +97,7 @@ html{
     display: none;
     flex-direction: column;
     position: absolute;
-    background-color: #40155d;
+    background-color: #071B2B;
     margin-left: -98px;
     margin-top: 2.25rem;
     border-radius: 10px;

@@ -22,8 +22,8 @@ import Utils
 from Utils import normalize_tag, tuplize_version
 
 
-GITHUB_OWNER = "MultiworldGG"
-GITHUB_REPO = "MultiworldGG"
+GITHUB_OWNER = "MuratDev41"
+GITHUB_REPO = "Slotlock.GG"
 ASSET_PATTERNS: dict[str, tuple[str, ...]] = {
     "windows": ("*.exe",),
     "linux": ("*.AppImage",),
@@ -138,7 +138,7 @@ def get_latest_release_info() -> ReleaseInfo:
 
 
 def _download_update_asset(asset: UpdateAsset, suffix: str, progress_callback: ProgressCallback | None = None) -> Path:
-    fd, raw_path = tempfile.mkstemp(prefix="MultiworldGG-update-", suffix=suffix)
+    fd, raw_path = tempfile.mkstemp(prefix="Slotlock-update-", suffix=suffix)
     os.close(fd)
     path = Path(raw_path)
     with requests.get(asset.download_url, stream=True, timeout=30) as r:
@@ -231,7 +231,7 @@ def _download_and_install_appimage(asset: UpdateAsset, progress_callback: Progre
 
     backup_path = current_path.with_suffix(current_path.suffix + ".old")
     helper = _write_helper_script(
-        "MultiworldGG-appimage-update-",
+        "Slotlock-appimage-update-",
         _render_helper_template(
             "appimage_update.sh.template",
             parent_pid=os.getpid(),
@@ -289,7 +289,7 @@ def _download_and_install_macos(asset: UpdateAsset, progress_callback: ProgressC
     )
 
     helper = _write_helper_script(
-        "MultiworldGG-macos-update-",
+        "Slotlock-macos-update-",
         _render_helper_template(
             "macos_update.sh.template",
             parent_pid=os.getpid(),

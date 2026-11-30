@@ -17,7 +17,7 @@
 # A. This is a .yaml file. You are allowed to use most characters.
 #    To test if your yaml is valid or not, you can use this website:
 #        http://www.yamllint.com/
-#    You can also verify that your MultiworldGG options are valid at this site:
+#    You can also verify that your Slotlock.GG options are valid at this site:
 #        https://multiworld.gg/check
 
 # Your name in-game, limited to 16 characters.
@@ -32,7 +32,7 @@ description: {{ yaml_dump("%s Preset for %s" % (preset_name, game)) if preset_na
 
 game: {{ yaml_dump(game) }}
 requires:
-  version: {{ __version__ }} # Version of MWGG required for this yaml to work as expected.
+  version: {{ __version__ }} # Version of Slotlock.GG required for this yaml to work as expected.
   {%- if world_version != "0.0.0" %}
   game:
     {{ yaml_dump(game) }}: {{ world_version }} # Version of the world required for this yaml to work as expected.

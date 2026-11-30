@@ -7,8 +7,10 @@ from typing_extensions import override
 import NetUtils
 from NetUtils import GamesPackage
 from apmw.multiserver.gamespackagecache import GamesPackageCache
+from test.world_fixtures import requires_games
 
 
+@requires_games("APQuest")
 class GamesPackageCacheTest(TestCase):
     cache: GamesPackageCache
     any_game: t.ClassVar[str] = "APQuest"

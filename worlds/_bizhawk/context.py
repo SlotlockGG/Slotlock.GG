@@ -348,7 +348,7 @@ def _patch_and_run_game(patch_file: str):
 def launch(*launch_args: str) -> None:
     async def main():
         parser = get_base_parser()
-        parser.add_argument("patch_file", default="", type=str, nargs="?", help="Path to a MultiworldGG patch file")
+        parser.add_argument("patch_file", default="", type=str, nargs="?", help="Path to a Slotlock.GG patch file")
         args = parser.parse_args(launch_args)
 
         if args.patch_file.startswith("archipelago://"):

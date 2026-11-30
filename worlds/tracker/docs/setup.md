@@ -1,6 +1,6 @@
 # Tracker Prerequisites
 
-1) Have MultiworldGG installed with the generator enabled
+1) Have Slotlock.GG installed with the generator enabled
 2) Have the relevant player .yaml files in the Players folder in the AP install directory
 
 # Install
@@ -14,7 +14,7 @@ This part depends on if you have a game with tracker integration (like [Minit](h
 
 if you do, you can just launch that game's client and if you have the tracker installed it will just work™
 
-if you don't, you can launch the MultiworldGGLauncher and click the "Universal Tracker" button,  
+if you don't, you can launch the SlotlockLauncher and click the "Universal Tracker" button,  
 Then connect like you would with a text client and from there you can use the tracker as both a tracker AND as a normal text client
 
 # Known "Gaps" in UT

@@ -1,12 +1,12 @@
 # APWorld Dev FAQ
 
 This document is meant as a reference tool to show solutions to common problems when developing an apworld.
-It is not intended to answer every question about MultiworldGG and it assumes you have read the other docs,
+It is not intended to answer every question about Slotlock.GG and it assumes you have read the other docs,
 including [Contributing](contributing.md), [Adding Games](<adding games.md>), and [World API](<world api.md>).
 
 ---
 
-### I've never added a game to AP/MultiworldGG before. Should I start with the APWorld or the game client?
+### I've never added a game to AP/Slotlock.GG before. Should I start with the APWorld or the game client?
 
 Strictly speaking, this is a false dichotomy: we do *not* recommend doing 100% of client work before the APWorld,
 or 100% of APWorld work before the client. It's important to iterate on both parts and test them together.
@@ -43,7 +43,7 @@ There are a few assumptions in this recommendation worth stating explicitly, nam
 - You generally want to get to an "end-to-end playable" prototype quickly. On top of all the technical challenges these
   docs describe, it's also important to check that a randomizer is *fun to play*, and figure out what features would be
   essential for a public release.
-- A first-time world developer may or may not be deeply familiar with AP or MultiworldGG, but they're almost certainly familiar
+- A first-time world developer may or may not be deeply familiar with AP or Slotlock.GG, but they're almost certainly familiar
   with the game they want to randomize. So judging whether your game client is working correctly might be significantly
   easier than judging if your APWorld is working.
 
@@ -75,7 +75,7 @@ Some alternative ways to try to fix this problem are:
 In an ideal situation your system for producing locations and items wouldn't leave any opportunity for them to be
 unbalanced. But in real, complex situations, that might be unfeasible.
 
-If that's the case, you can create extra filler based on the difference between your unfilled locations and your itempool by comparing [get_unfilled_locations](https://github.com/MultiworldGG/MultiworldGG/blob/main/BaseClasses.py#:~:text=get_unfilled_locations) to your list of items to submit
+If that's the case, you can create extra filler based on the difference between your unfilled locations and your itempool by comparing [get_unfilled_locations](https://github.com/MuratDev41/Slotlock.GG/blob/main/BaseClasses.py#:~:text=get_unfilled_locations) to your list of items to submit
 
 Note: to use self.create_filler(), self.get_filler_item_name() should be defined to only return valid filler item names
 ```py
@@ -168,7 +168,7 @@ Remember that all items referenced by logic (however hard or soft) must be `prog
 
 ### What if my game has "missable" or "one-time-only" locations or region connections?
 
-MultiworldGG/AP logic assumes that once a region or location becomes reachable, it stays reachable forever, no matter what 
+Slotlock.GG/AP logic assumes that once a region or location becomes reachable, it stays reachable forever, no matter what 
 the player does in-game. Slightly more formally: Receiving an AP item must never cause a region connection or location 
 to "go out of logic" (become unreachable when it was previously reachable), and receiving AP items is the only kind of 
 state change that AP logic acknowledges. No other actions or events can change reachability.
