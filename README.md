@@ -14,16 +14,18 @@ Slotlock.GG is a fork of [MultiworldGG](https://github.com/MultiworldGG/Multiwor
 
 ## Games
 
-Slotlock.GG ships with these games:
+Slotlock.GG bundles over 100 games. The full list, with setup guides, is on
+[slotlockgg.com/games](https://slotlockgg.com/games). The bundled games come from:
 
-| Game | World version | Authors |
-| --- | --- | --- |
-| Gravity Circuit (MuratDev's Implementation) | 1.1.1 | Murat Kaan Tekeli |
-| Neon White | 0.2.0 | Badhamknibbs, stxticOVFL |
-| Ship of Harkinian | 1.4.1 | aMannus, jeromkiller, ScipioWright and the Ship of Harkinian Archipelago contributors |
-| SlotLock | 0.11.3 | Sandra (TheSandromatic) |
+* The games that ship with [Archipelago](https://github.com/ArchipelagoMW/Archipelago) 0.6.8 (MIT licensed), except
+  A Link to the Past, Lufia II Ancient Cave, MegaMan Battle Network 3, Ocarina of Time, Secret of Evermore, The Legend
+  of Zelda and Yoshi's Island.
+* Community worlds submitted on [slotlockgg.com](https://slotlockgg.com/apworlds/submit), tested with the Archipelago
+  Index's checks and picked by the Slotlock.GG team, including Gravity Circuit (MuratDev's Implementation), Neon White,
+  Ship of Harkinian and SlotLock.
 
-Universal Tracker is included as well. More games can be added as `.apworld` files with the "Install APWorld" option in the launcher.
+Universal Tracker is included as well. More games can be added as `.apworld` files with the "Install APWorld" option in
+the launcher.
 
 ## History
 

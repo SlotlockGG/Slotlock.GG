@@ -64,7 +64,8 @@ app.config["ROOM_AUTO_DELETE"] = 0
 app.config["GENERATOR_MEMORY_LIMIT"] = 4294967296
 app.config['SESSION_PERMANENT'] = True
 # set worlds requested to be removed by maintainer as hidden by default
-app.config['HIDDEN_WEBWORLDS'] = ["Super Mario World", "Sonic Adventure 2 Battle", "Celeste 64", "Donkey Kong Country 3", "Celeste (Open World)"]
+# Games left out of the website's games list, setup guides and options pages
+app.config['HIDDEN_WEBWORLDS'] = []
 
 # waitress uses one thread for I/O, these are for processing of views that then get sent
 # multiworld.gg uses gunicorn + nginx; ignoring this option
