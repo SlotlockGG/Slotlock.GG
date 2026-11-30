@@ -342,7 +342,7 @@ def run_server_process(
     Utils.init_logging(name)
     Utils.reload_application_options()
     import MultiServer
-    MultiServer.version_tuple = Utils.version_tuple
+    MultiServer.version_tuple = Utils.core_version_tuple
     try:
         import resource
     except ModuleNotFoundError:

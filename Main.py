@@ -15,7 +15,7 @@ from Fill import FillError, balance_multiworld_progression, distribute_items_res
     parse_planned_blocks, distribute_planned_blocks, resolve_early_locations_for_planned
 from NetUtils import convert_to_base_types
 from Options import StartInventoryPool
-from Utils import __version__, output_path, restricted_dumps, version_tuple, instance_name
+from Utils import __version__, output_path, restricted_dumps, core_version_tuple, instance_name
 from settings import get_settings
 from worlds import AutoWorld
 from worlds.generic.Rules import exclusion_rules, locality_rules
@@ -351,7 +351,7 @@ def main(args, seed=None, baked_server_options: dict[str, object] | None = None,
                     "er_hint_data": er_hint_data,
                     "precollected_items": precollected_items,
                     "precollected_hints": precollected_hints,
-                    "version": (version_tuple.major, version_tuple.minor, version_tuple.build),
+                    "version": (core_version_tuple.major, core_version_tuple.minor, core_version_tuple.build),
                     "world_versions": {game_world.game: game_world.world_version.as_simple_string()
                                        for game_world in multiworld.worlds.values()},
                     "tags": ["AP"],

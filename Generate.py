@@ -20,7 +20,7 @@ ModuleUpdate.update()
 import Utils
 import Options
 from BaseClasses import seeddigits, get_seed, PlandoOptions
-from Utils import parse_yamls, version_tuple, __version__, tuplize_version
+from Utils import parse_yamls, core_version_tuple, core_version, tuplize_version
 
 
 def mystery_argparse(argv: list[str] | None = None) -> argparse.Namespace:
@@ -559,10 +559,11 @@ def roll_settings(weights: dict, plando_options: PlandoOptions = PlandoOptions.b
 
     requirements = weights.get("requires", {})
     if requirements:
-        version = requirements.get("version", __version__)
-        if tuplize_version(version) > version_tuple:
+        # "requires: version" in player YAMLs refers to the core (Archipelago) version
+        version = requirements.get("version", core_version)
+        if tuplize_version(version) > core_version_tuple:
             raise Exception(f"Settings reports required version of generator is at least {version}, "
-                            f"however generator is of version {__version__}")
+                            f"however generator is of version {core_version}")
         required_plando_options = PlandoOptions.from_option_string(requirements.get("plando", ""))
         if required_plando_options not in plando_options:
             if required_plando_options:

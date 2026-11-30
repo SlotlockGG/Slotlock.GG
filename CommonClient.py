@@ -546,9 +546,8 @@ class CommonContext:
         Send a `Connect` packet to log in to the server,
         additional keyword args can override any value in the connection packet
         """
-        server_hostname = urllib.parse.urlparse(self.server_address or "").hostname or ""
-        is_multiworld_host = server_hostname == "multiworld.gg" or server_hostname.endswith(".multiworld.gg") or server_hostname == "localhost"
-        connect_version = Utils.version_tuple if is_multiworld_host else Utils.core_version_tuple
+        # Always report the core protocol version; the Slotlock.GG app version (Utils.version_tuple) is for display.
+        connect_version = Utils.core_version_tuple
         payload = {
             'cmd': 'Connect',
             'password': self.password, 'name': self.auth, 'version': connect_version,

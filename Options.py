@@ -1829,7 +1829,7 @@ def generate_yaml_templates(target_folder: typing.Union[str, "pathlib.Path"], ge
     from jinja2 import Template
 
     from worlds import AutoWorldRegister, ensure_worlds_loaded
-    from Utils import local_path, __version__
+    from Utils import local_path, core_version as __version__
 
     ensure_worlds_loaded()
 
