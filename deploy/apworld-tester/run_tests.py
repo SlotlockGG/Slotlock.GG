@@ -43,7 +43,7 @@ VARIANTS = [
      "Output doesn't change placements"),
     ("check-ut", "worlds.tracker.fuzzer_hook:Hook", "check", "Universal Tracker support"),
 ]
-FAILURE_RATE_LIMIT = 0.01
+FAILURE_RATE_LIMIT = 0.01  # share of generations a fuzz check may fail; --failure-limit overrides it per check
 MAX_ERROR_SAMPLES = 10  # per error kind and variant, kept in the report
 MAX_LOG_BYTES = 512 * 1024
 BUILTIN_WORLDS = {"generic", "tracker", "tracker_addons"}
@@ -170,7 +170,8 @@ def keep_error_samples(fuzz_output: str, destination: str) -> None:
                 shutil.copytree(os.path.join(kind_dir, world, run), os.path.join(destination, kind, world, run))
 
 
-def judge_fuzz(stats: dict | None, exit_code: int | None, stopped_early: bool = False) -> tuple[bool, list[str]]:
+def judge_fuzz(stats: dict | None, exit_code: int | None, stopped_early: bool = False,
+               limit: float = FAILURE_RATE_LIMIT) -> tuple[bool, list[str]]:
     if exit_code is None:
         return False, ["The fuzzer ran out of time."]
     if not stats:
@@ -184,11 +185,11 @@ def judge_fuzz(stats: dict | None, exit_code: int | None, stopped_early: bool = 
         notes.append("The fuzzer crashed." if exit_code == 2 else "The fuzzer gave up waiting for generations.")
     if total == 0:
         return False, notes + ["No generation finished."]
-    if failure / total >= FAILURE_RATE_LIMIT:
+    if failure / total >= limit:
         ok = False
-        notes.append(f"{failure} of {total} generations failed ({failure / total:.1%}); the limit is under 1%.")
+        notes.append(f"{failure} of {total} generations failed ({failure / total:.1%}); the limit is under {limit:.0%}.")
     elif failure:
-        notes.append(f"{failure} of {total} generations failed, under the 1% limit.")
+        notes.append(f"{failure} of {total} generations failed, under the {limit:.0%} limit.")
     ignored = stats.get("ignored", 0)
     if ignored / total > 0.8:
         ok = False
@@ -212,6 +213,10 @@ def main() -> int:
     parser.add_argument("--generation-timeout", type=int, default=30)
     parser.add_argument("--unit-timeout", type=int, default=1800)
     parser.add_argument("--skip-fuzz", action="store_true")
+    parser.add_argument("--failure-limit", action="append", default=[], metavar="CHECK=RATE",
+                        help="share of generations a fuzz check may fail, e.g. default=0.1 (default 0.01)")
+    parser.add_argument("--advisory", action="append", default=[], metavar="CHECK",
+                        help="a fuzz check that is reported but can't fail the submission, e.g. check-ut")
     parser.add_argument("--input", help="read the apworld from this file instead of stdin")
     args = parser.parse_args()
 
@@ -220,7 +225,8 @@ def main() -> int:
     result: dict = {
         "schema": 1,
         "settings": {"runs_full": args.runs_full, "runs_check": args.runs_check, "jobs": args.jobs,
-                     "generation_timeout": args.generation_timeout},
+                     "generation_timeout": args.generation_timeout,
+                     "failure_limits": parse_limits(args.failure_limit), "advisory": args.advisory},
         "fuzzer_commit": os.environ.get("FUZZER_COMMIT", ""),
         "passed": False,
     }
@@ -238,7 +244,16 @@ def main() -> int:
     return 0
 
 
+def parse_limits(values: list[str]) -> dict[str, float]:
+    limits = {}
+    for value in values:
+        name, _, rate = value.partition("=")
+        limits[name.strip()] = float(rate)
+    return limits
+
+
 def run(args, data: bytes, out_dir: str) -> dict:
+    limits = parse_limits(args.failure_limit)
     module, manifest = read_apworld(data)
     progress(step="setup", module=module)
     ap_root = args.ap_root
@@ -296,8 +311,9 @@ def run(args, data: bytes, out_dir: str) -> dict:
             budget = runs * (args.generation_timeout + 5) / max(1, args.jobs) + 900
             fuzz_output = os.path.join(ap_root, "fuzz_output")
             shutil.rmtree(fuzz_output, ignore_errors=True)
-            # Once 1% of the planned generations have failed, the check can't pass any more: stop there.
-            stop_after = max(1, math.ceil(runs * FAILURE_RATE_LIMIT))
+            limit = limits.get(name, FAILURE_RATE_LIMIT)
+            # Once the allowed share of the planned generations has failed, the check can't pass: stop there.
+            stop_after = max(1, math.ceil(runs * limit))
             code, elapsed, stopped_at = run_logged(
                 cmd, ap_root, os.path.join(variant_dir, "fuzz.log"), budget, {"AP_LOAD_WORLDS_ON_IMPORT": "1"},
                 failures_dir=os.path.join(fuzz_output, "error", module), stop_after_failures=stop_after)
@@ -305,19 +321,23 @@ def run(args, data: bytes, out_dir: str) -> dict:
             report_path = os.path.join(fuzz_output, "report.json")
             report = json.load(open(report_path, encoding="utf-8")) if os.path.isfile(report_path) else {}
             stats = report.get("stats")
-            ok, notes = judge_fuzz(stats, code, stopped_early=bool(stopped_at))
+            ok, notes = judge_fuzz(stats, code, stopped_early=bool(stopped_at), limit=limit)
             if stopped_at:
                 ok = False
                 notes.insert(0, f"Stopped early: {stopped_at} generations had failed, so this check could no longer "
-                                f"stay under 1% of {runs}.")
+                                f"stay under {limit:.0%} of {runs}.")
+            if name in args.advisory and not ok:
+                notes.append("This check is informational on this site, so it doesn't fail the submission.")
             errors = {kind_name: len(yamls) for game_errors in report.get("errors", {}).values()
                       for kind_name, yamls in game_errors.items()}
             fuzz_results.append({"variant": name, "description": description, "runs": runs, "exit_code": code,
                                  "seconds": round(elapsed, 1), "stats": stats, "errors": errors,
-                                 "passed": ok, "notes": notes})
+                                 "passed": ok, "notes": notes, "limit": limit,
+                                 "advisory": name in args.advisory})
             log(f"{name}: {'passed' if ok else 'failed'} {stats}")
     result["fuzz"] = fuzz_results
-    result["passed"] = unit["passed"] and all(variant["passed"] for variant in fuzz_results)
+    result["passed"] = unit["passed"] and all(variant["passed"] or variant.get("advisory")
+                                               for variant in fuzz_results)
     progress(step="done", index=total_steps, total=total_steps)
     return result
 

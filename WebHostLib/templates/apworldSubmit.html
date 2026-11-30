@@ -26,7 +26,9 @@
                         of {{ settings.runs_check }} generations each, at most {{ settings.timeout }} seconds per generation.</li>
                 </ul>
                 <p>
-                    A world passes when its unit tests pass and fewer than 1% of the generations in each fuzz check fail.
+                    A world passes when its unit tests pass and few enough generations fail in each fuzz check:
+                    under {{ settings.default_limit }} in the default check and under 1% in the others.
+                    {% if settings.advisory %}The {{ settings.advisory | join(", ") }} check is shown for information only.{% endif %}
                     Testing takes from a few minutes to about an hour. The Slotlock.GG team can see the results.
                 </p>
                 <form id="apworld-submit-form" method="post" enctype="multipart/form-data">

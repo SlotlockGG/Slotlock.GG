@@ -97,6 +97,10 @@ app.config["APWORLD_TESTS_JOBS"] = 4  # parallel fuzzer generations
 app.config["APWORLD_TESTS_GENERATION_TIMEOUT"] = 30  # seconds per fuzzer generation, as in the Index
 app.config["APWORLD_TESTS_RUNS_FULL"] = 500  # default fuzz variants; the Index uses 5000
 app.config["APWORLD_TESTS_RUNS_CHECK"] = 50  # the 9 check variants; the Index uses 500
+# Share of generations a fuzz check may fail (the Index allows under 1% everywhere); others use 1%
+app.config["APWORLD_TESTS_FAILURE_LIMITS"] = {"default": 0.10}
+# Fuzz checks that are reported but can't fail a submission on their own
+app.config["APWORLD_TESTS_ADVISORY_CHECKS"] = ["check-ut"]
 app.config["APWORLD_TESTS_MAX_SECONDS"] = 3 * 60 * 60  # a submission's whole test run is stopped after this
 app.config["APWORLD_TESTS_CONCURRENCY"] = 1  # submissions tested at the same time
 app.config["APWORLD_TESTS_MAX_UPLOAD_MB"] = 32

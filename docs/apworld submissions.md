@@ -14,9 +14,11 @@ the same checks as the [Archipelago Index](https://github.com/ionium-ap/Archipel
 The tests run on Slotlock.GG's own core (not the Index's Archipelago build), since that is what the world will run on.
 By default the fuzz variants run a tenth of the Index's generation counts (500 and 50 instead of 5000 and 500).
 
-A submission **passes** when its unit tests pass and every fuzz variant fails fewer than 1% of its generations
-(OptionErrors don't count, as in the Index). A variant also fails if the fuzzer crashes or more than 80% of the
-generations hit an OptionError. A variant stops as soon as 1% of its planned generations have failed, since it
+A submission **passes** when its unit tests pass and every fuzz variant stays under its failure limit: 10% for
+`default` and 1% for the others (`APWORLD_TESTS_FAILURE_LIMITS`; the Index uses 1% everywhere). OptionErrors don't
+count, as in the Index. `check-ut` (Universal Tracker support) is shown but can't fail a submission on its own
+(`APWORLD_TESTS_ADVISORY_CHECKS`). A variant also fails if the fuzzer crashes or more than 80% of the
+generations hit an OptionError. A variant stops as soon as its limit's share of the planned generations has failed, since it
 can't pass any more, so failing worlds finish much sooner.
 
 Admins see the results at `/admin/apworlds`, sign in with Discord, and can download each `.apworld` and its test report.
