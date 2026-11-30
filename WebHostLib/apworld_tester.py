@@ -96,6 +96,8 @@ def build_command(config: dict[str, Any], submission_id: UUID, local_root: str |
             "--name", _container_name(submission_id),
             "--network", "none",
             "--cpus", str(config["APWORLD_TESTS_CPUS"]),
+            # Low CPU priority: the tests can use every core, but the website and game rooms come first.
+            "--cpu-shares", str(config["APWORLD_TESTS_CPU_SHARES"]),
             "--memory", memory, "--memory-swap", memory,
             "--pids-limit", "2048",
             "--cap-drop", "ALL",

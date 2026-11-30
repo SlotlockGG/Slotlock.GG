@@ -13,9 +13,11 @@ fails fewer than 1% of its generations (OptionErrors don't count, as in the Inde
 import argparse
 import io
 import json
+import math
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
@@ -85,20 +87,62 @@ def read_apworld(data: bytes) -> tuple[str, dict]:
 
 
 def run_logged(cmd: list[str], cwd: str, log_path: str, timeout: float,
-               extra_env: dict | None = None) -> tuple[int | None, float]:
+               extra_env: dict | None = None, failures_dir: str | None = None,
+               stop_after_failures: int = 0) -> tuple[int | None, float, int]:
+    """Run cmd with its output in log_path. Returns (exit code or None on timeout, seconds, failures seen
+    when stopped early, else 0). When failures_dir holds stop_after_failures entries, the run is
+    interrupted: the fuzzer then stops cleanly and still writes its report."""
     start = time.monotonic()
+    stopped_at = 0
     with open(log_path, "wb") as log_file:
+        # Its own process group, so its workers can be stopped along with it.
         process = subprocess.Popen(cmd, cwd=cwd, stdout=log_file, stderr=subprocess.STDOUT,
-                                   stdin=subprocess.DEVNULL,
+                                   stdin=subprocess.DEVNULL, start_new_session=True,
                                    env={**os.environ, "PYTHONUNBUFFERED": "1", **(extra_env or {})})
-        try:
-            code = process.wait(timeout)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait()
-            code = None
+        code = None
+        deadline = start + timeout
+        while True:
+            try:
+                code = process.wait(2)
+                break
+            except subprocess.TimeoutExpired:
+                pass
+            if time.monotonic() > deadline:
+                kill_group(process)
+                code = None
+                break
+            if not stopped_at and failures_dir and stop_after_failures and os.path.isdir(failures_dir) \
+                    and len(os.listdir(failures_dir)) >= stop_after_failures:
+                stopped_at = len(os.listdir(failures_dir))
+                interrupt(process)
+                try:
+                    code = process.wait(120)
+                except subprocess.TimeoutExpired:
+                    kill_group(process)
+                    code = None
+                break
+        kill_group(process)  # workers a crashed or interrupted fuzzer left behind
     trim_log(log_path)
-    return code, time.monotonic() - start
+    return code, time.monotonic() - start, stopped_at
+
+
+def interrupt(process: subprocess.Popen) -> None:
+    if os.name == "posix":
+        process.send_signal(signal.SIGINT)
+    else:
+        process.terminate()
+
+
+def kill_group(process: subprocess.Popen) -> None:
+    if os.name == "posix":
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+    elif process.poll() is None:
+        process.kill()
+    if process.poll() is None:
+        process.wait()
 
 
 def trim_log(path: str) -> None:
@@ -126,7 +170,7 @@ def keep_error_samples(fuzz_output: str, destination: str) -> None:
                 shutil.copytree(os.path.join(kind_dir, world, run), os.path.join(destination, kind, world, run))
 
 
-def judge_fuzz(stats: dict | None, exit_code: int | None) -> tuple[bool, list[str]]:
+def judge_fuzz(stats: dict | None, exit_code: int | None, stopped_early: bool = False) -> tuple[bool, list[str]]:
     if exit_code is None:
         return False, ["The fuzzer ran out of time."]
     if not stats:
@@ -153,7 +197,7 @@ def judge_fuzz(stats: dict | None, exit_code: int | None) -> tuple[bool, list[st
         notes.append(f"{ignored} of {total} generations hit an OptionError.")
     if stats.get("timeout"):
         notes.append(f"{stats['timeout']} generations timed out.")
-    if stats.get("unfinished"):
+    if stats.get("unfinished") and not stopped_early:
         notes.append(f"{stats['unfinished']} generations never finished.")
     return ok, notes
 
@@ -218,8 +262,8 @@ def run(args, data: bytes, out_dir: str) -> dict:
     total_steps = 1 + (0 if args.skip_fuzz else len(VARIANTS))
     progress(step="unit", index=1, total=total_steps)
     unit_json = os.path.join(out_dir, "unit.json")
-    code, elapsed = run_logged([sys.executable, os.path.join(os.path.dirname(__file__), "unit_tests.py"),
-                                module, unit_json], ap_root, os.path.join(out_dir, "unit.log"), args.unit_timeout)
+    code, elapsed, _ = run_logged([sys.executable, os.path.join(os.path.dirname(__file__), "unit_tests.py"),
+                                   module, unit_json], ap_root, os.path.join(out_dir, "unit.log"), args.unit_timeout)
     unit = json.load(open(unit_json, encoding="utf-8")) if os.path.isfile(unit_json) else {}
     unit.update(exit_code=code, seconds=round(elapsed, 1))
     if code is None:
@@ -252,13 +296,20 @@ def run(args, data: bytes, out_dir: str) -> dict:
             budget = runs * (args.generation_timeout + 5) / max(1, args.jobs) + 900
             fuzz_output = os.path.join(ap_root, "fuzz_output")
             shutil.rmtree(fuzz_output, ignore_errors=True)
-            code, elapsed = run_logged(cmd, ap_root, os.path.join(variant_dir, "fuzz.log"), budget,
-                                       {"AP_LOAD_WORLDS_ON_IMPORT": "1"})
+            # Once 1% of the planned generations have failed, the check can't pass any more: stop there.
+            stop_after = max(1, math.ceil(runs * FAILURE_RATE_LIMIT))
+            code, elapsed, stopped_at = run_logged(
+                cmd, ap_root, os.path.join(variant_dir, "fuzz.log"), budget, {"AP_LOAD_WORLDS_ON_IMPORT": "1"},
+                failures_dir=os.path.join(fuzz_output, "error", module), stop_after_failures=stop_after)
             keep_error_samples(fuzz_output, variant_dir)
             report_path = os.path.join(fuzz_output, "report.json")
             report = json.load(open(report_path, encoding="utf-8")) if os.path.isfile(report_path) else {}
             stats = report.get("stats")
-            ok, notes = judge_fuzz(stats, code)
+            ok, notes = judge_fuzz(stats, code, stopped_early=bool(stopped_at))
+            if stopped_at:
+                ok = False
+                notes.insert(0, f"Stopped early: {stopped_at} generations had failed, so this check could no longer "
+                                f"stay under 1% of {runs}.")
             errors = {kind_name: len(yamls) for game_errors in report.get("errors", {}).values()
                       for kind_name, yamls in game_errors.items()}
             fuzz_results.append({"variant": name, "description": description, "runs": runs, "exit_code": code,

@@ -91,6 +91,7 @@ app.config["APWORLD_TESTS_DOCKER"] = "docker"  # docker command
 app.config["APWORLD_TESTS_FUZZER_DIR"] = ""  # "local" runner only: a checkout of ionium-ap/Archipelago-fuzzer
 app.config["APWORLD_TESTS_IMAGE"] = "slotlock-apworld-tester:latest"
 app.config["APWORLD_TESTS_CPUS"] = 4  # container CPU limit
+app.config["APWORLD_TESTS_CPU_SHARES"] = 256  # container CPU priority; 1024 is normal
 app.config["APWORLD_TESTS_MEMORY"] = "4g"  # container memory limit
 app.config["APWORLD_TESTS_JOBS"] = 4  # parallel fuzzer generations
 app.config["APWORLD_TESTS_GENERATION_TIMEOUT"] = 30  # seconds per fuzzer generation, as in the Index
@@ -100,6 +101,15 @@ app.config["APWORLD_TESTS_MAX_SECONDS"] = 3 * 60 * 60  # a submission's whole te
 app.config["APWORLD_TESTS_CONCURRENCY"] = 1  # submissions tested at the same time
 app.config["APWORLD_TESTS_MAX_UPLOAD_MB"] = 32
 app.config["APWORLD_TESTS_MAX_PENDING"] = 3  # queued or running submissions per visitor
+# "Include in next release": admins commit a passed apworld into worlds/ on the release branch.
+# Releases are built from version tags only, so these commits don't start one.
+app.config["APWORLD_RELEASE_ENABLED"] = False
+app.config["APWORLD_RELEASE_REPO"] = "git@github.com:SlotlockGG/Slotlock.GG.git"
+app.config["APWORLD_RELEASE_BRANCH"] = "main"
+app.config["APWORLD_RELEASE_CHECKOUT"] = os.path.abspath("release-checkout")  # a clone kept just for this
+app.config["APWORLD_RELEASE_SSH_KEY"] = ""  # private key of a deploy key with write access
+app.config["APWORLD_RELEASE_GIT_NAME"] = "Slotlock.GG website"
+app.config["APWORLD_RELEASE_GIT_EMAIL"] = "website@slotlockgg.com"
 # Admin pages (/admin/apworlds) sign in with Discord. Create an application at
 # https://discord.com/developers/applications and add <site>/admin/discord/callback as a redirect.
 app.config["DISCORD_CLIENT_ID"] = ""
