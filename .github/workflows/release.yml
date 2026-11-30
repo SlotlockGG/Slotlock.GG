@@ -174,7 +174,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   build-release-macos:
-    runs-on: macos-latest
+    # macos-15 (Apple Silicon): widely available, and its builds also run on newer macOS
+    runs-on: macos-15
     needs: create-release
     steps:
       - name: Set RELEASE_VERSION
