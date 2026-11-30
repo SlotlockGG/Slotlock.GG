@@ -117,3 +117,24 @@
     color: #167D8D;
     text-shadow: 0 0 0 #167D8D;
 }
+
+/* Content tags set on the admin "Game tags" page */
+.game-tag{
+    display: inline-block;
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    vertical-align: middle;
+}
+
+.game-tag-after-dark{
+    background: #3a1f5c;
+    color: #e5d4ff;
+}
+
+.game-tag-nsfw{
+    background: #6b1d2a;
+    color: #ffd6dc;
+}

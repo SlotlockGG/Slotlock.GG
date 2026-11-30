@@ -157,7 +157,9 @@ def game_info(game, lang):
 @cache.cached()
 def games():
     """List of supported games"""
-    return render_template("supportedGames.html", worlds=get_visible_worlds(), get_world_authors=get_world_authors, get_world_version=get_world_version)
+    from .game_tags import all_tags
+    return render_template("supportedGames.html", worlds=get_visible_worlds(), get_world_authors=get_world_authors,
+                           get_world_version=get_world_version, tags=all_tags())
 
 
 @app.route('/tutorial/<string:game>/<string:file>')

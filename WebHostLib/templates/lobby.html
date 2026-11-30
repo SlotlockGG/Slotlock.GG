@@ -423,6 +423,35 @@
                                             {% endif %}
                                         </td>
                                     </tr>
+                                    {% set content_meta = lobby.meta | from_json_or_empty %}
+                                    <tr>
+                                        <td><label for="edit-allow-after-dark">Allow After Dark Games:
+                                            <span class="interactive" data-tooltip="Allows games tagged After Dark (rated PEGI 18).">(?)
+                                            </span>
+                                        </label></td>
+                                        <td><input type="checkbox" id="edit-allow-after-dark"
+                                                   {% if content_meta.get("allow_after_dark") %}checked{% endif %}></td>
+                                    </tr>
+                                    <tr id="edit-allow-nsfw-row" {% if not content_meta.get("allow_after_dark") %}hidden{% endif %}>
+                                        <td><label for="edit-allow-nsfw">Allow NSFW Games:
+                                            <span class="interactive" data-tooltip="Allows games tagged NSFW (sexual content).">(?)
+                                            </span>
+                                        </label></td>
+                                        <td><input type="checkbox" id="edit-allow-nsfw"
+                                                   {% if content_meta.get("allow_after_dark") and content_meta.get("allow_nsfw") %}checked{% endif %}></td>
+                                    </tr>
+                                    <script>
+                                        (() => {
+                                            const afterDark = document.getElementById("edit-allow-after-dark");
+                                            const nsfwRow = document.getElementById("edit-allow-nsfw-row");
+                                            const nsfw = document.getElementById("edit-allow-nsfw");
+                                            if (!afterDark || !nsfwRow || !nsfw) return;
+                                            afterDark.addEventListener("change", () => {
+                                                nsfwRow.hidden = !afterDark.checked;
+                                                if (!afterDark.checked) nsfw.checked = false;
+                                            });
+                                        })();
+                                    </script>
                                     <tr>
                                         <td><label for="edit-listed">Show in Lobby Browser:
                                             <span class="interactive" data-tooltip="Unlisted lobbies remain accessible to anyone with the direct link.">(?)

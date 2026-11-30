@@ -1,0 +1,46 @@
+{% extends 'pageWrapper.html' %}
+
+{% block head %}
+    <title>Game tags</title>
+    <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename="styles/markdown.css") }}" />
+    <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename="styles/apworldTests.css") }}" />
+{% endblock %}
+
+{% block body %}
+    {% include 'header/oceanHeader.html' %}
+    <div id="apworld-tests-wrapper" class="markdown">
+        <div id="apworld-tests" class="grass-island">
+            <div class="apworld-admin-bar">
+                <a href="{{ url_for('admin_apworlds') }}">&larr; APWorld submissions</a>
+                <span>Signed in as {{ admin.discord_name }}</span>
+            </div>
+            <h1>Game tags</h1>
+            <p>
+                <strong>After Dark</strong> marks games rated PEGI 18. <strong>NSFW</strong> marks games with sexual content.
+                Lobbies only accept YAMLs for tagged games when their host allows them: "Allow After Dark games",
+                and for NSFW games also "Allow NSFW games". Tags show on the supported games page.
+            </p>
+            <form method="post">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <p><button type="submit">Save tags</button></p>
+                <table>
+                    <thead><tr><th>Game</th><th>After Dark</th><th>NSFW</th><th>Last changed by</th></tr></thead>
+                    <tbody>
+                    {% for game in games %}
+                        {% set tag = tags.get(game) %}
+                        <tr>
+                            <td>{{ game }}</td>
+                            <td><input type="checkbox" name="after_dark" value="{{ game }}" aria-label="{{ game }} is After Dark"
+                                       {% if tag and tag.after_dark %}checked{% endif %}></td>
+                            <td><input type="checkbox" name="nsfw" value="{{ game }}" aria-label="{{ game }} is NSFW"
+                                       {% if tag and tag.nsfw %}checked{% endif %}></td>
+                            <td>{% if tag and tag.updated_by %}<small>{{ tag.updated_by }}</small>{% endif %}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+                <p><button type="submit">Save tags</button></p>
+            </form>
+        </div>
+    </div>
+{% endblock %}

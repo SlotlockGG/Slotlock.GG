@@ -246,3 +246,12 @@ class ReleaseInclusion(db.Entity):
     commit = Optional(str, nullable=True)
     marked_by = Required(str)
     marked_at = Required(datetime, default=lambda: utcnow())
+
+
+class GameTag(db.Entity):
+    """Content tags admins set on games: After Dark (PEGI 18) and NSFW. Lobbies have to allow tagged games."""
+    game = PrimaryKey(str)
+    after_dark = Required(bool, default=False)
+    nsfw = Required(bool, default=False)
+    updated_by = Optional(str, nullable=True)
+    updated_at = Required(datetime, default=lambda: utcnow())

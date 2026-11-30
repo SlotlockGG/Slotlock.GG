@@ -185,6 +185,9 @@ def lobby_create():
 
         meta = get_meta(request.form, race)
         meta["host_display_name"] = creator_name
+        # Content settings for games tagged After Dark (PEGI 18) or NSFW; NSFW needs After Dark
+        meta["allow_after_dark"] = bool(request.form.get("allow_after_dark"))
+        meta["allow_nsfw"] = meta["allow_after_dark"] and bool(request.form.get("allow_nsfw"))
 
         lobby = Lobby(
             title=title,

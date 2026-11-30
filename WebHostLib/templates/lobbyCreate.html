@@ -119,6 +119,38 @@
                                         <input type="checkbox" id="allow_custom_apworlds" name="allow_custom_apworlds" value="1">
                                     </td>
                                 </tr>
+                                <tr>
+                                    <td>
+                                        <label for="allow_after_dark">Allow After Dark Games:
+                                            <span class="interactive" data-tooltip="Allows games tagged After Dark (rated PEGI 18).">(?)
+                                            </span>
+                                        </label>
+                                    </td>
+                                    <td>
+                                        <input type="checkbox" id="allow_after_dark" name="allow_after_dark" value="1">
+                                    </td>
+                                </tr>
+                                <tr id="allow-nsfw-row" hidden>
+                                    <td>
+                                        <label for="allow_nsfw">Allow NSFW Games:
+                                            <span class="interactive" data-tooltip="Allows games tagged NSFW (sexual content).">(?)
+                                            </span>
+                                        </label>
+                                    </td>
+                                    <td>
+                                        <input type="checkbox" id="allow_nsfw" name="allow_nsfw" value="1">
+                                    </td>
+                                </tr>
+                                <script>
+                                    (() => {
+                                        const afterDark = document.getElementById("allow_after_dark");
+                                        const nsfwRow = document.getElementById("allow-nsfw-row");
+                                        const nsfw = document.getElementById("allow_nsfw");
+                                        const sync = () => { nsfwRow.hidden = !afterDark.checked; if (!afterDark.checked) nsfw.checked = false; };
+                                        afterDark.addEventListener("change", sync);
+                                        sync();
+                                    })();
+                                </script>
                             </tbody>
                         </table>
                     </div>

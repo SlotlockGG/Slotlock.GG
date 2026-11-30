@@ -56,9 +56,12 @@
 
         {% for game_name in worlds | world_list_sorted(worlds=worlds) %}
         {% set world = worlds[game_name] %}
-        <details data-game="{{ game_name }}" data-display-name="{{ world.web.display_name | default(game_name) }}" {% if world.web.rating == "nsfw" %} data-nsfw="true"{% endif %}>
+        {% set game_tag = tags.get(game_name) or {} %}
+        <details data-game="{{ game_name }}" data-display-name="{{ world.web.display_name | default(game_name) }}" {% if world.web.rating == "nsfw" or game_tag.get("nsfw") %} data-nsfw="true"{% endif %}{% if game_tag.get("after_dark") %} data-after-dark="true"{% endif %}>
             <summary class="h2">
                 {{ world.web.display_name | default(game_name) }}
+                {% if game_tag.get("after_dark") %}<span class="game-tag game-tag-after-dark" title="Rated PEGI 18">After Dark</span>{% endif %}
+                {% if game_tag.get("nsfw") %}<span class="game-tag game-tag-nsfw" title="Sexual content">NSFW</span>{% endif %}
                 <span class="star-icon" data-game="{{ game_name }}" title="Add to favorites">★</span>
             </summary>
             {% set version = get_world_version(world) %}

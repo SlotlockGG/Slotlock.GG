@@ -24,6 +24,7 @@ from WebHostLib.models import (
     Generation, Seed, uuid4,
 )
 from WebHostLib import app, limiter
+from WebHostLib.game_tags import blocked_games, lobby_allows, yaml_games
 
 APWORLD_MAX_SIZE = 60 * 1024 * 1024  # 60 MB - leaves headroom under 64 MB global limit
 LOBBY_LOCAL_GENERATION_YAML_LIMIT = 25
@@ -1102,6 +1103,8 @@ def lobby_status(lobby: UUID):
         "max_players": lobby.max_players,
         "timeout_minutes": lobby.timeout_minutes,
         "allow_custom_apworlds": lobby.allow_custom_apworlds,
+        "allow_after_dark": lobby_allows(lobby)[0],
+        "allow_nsfw": lobby_allows(lobby)[1],
         "listed": lobby.listed,
         "meta_yaml": {"filename": "meta.yaml", "uploaded_at": lobby.meta_yaml.uploaded_at.isoformat() + "Z"}
                      if lobby.meta_yaml else None,
@@ -1260,6 +1263,10 @@ def lobby_upload_yaml(lobby: UUID):
             {f"{y.id}/{y.filename}": y.content for y in existing_yamls}, player_count)
     if name_error:
         return jsonify({"error": name_error}), 400
+
+    content_problems = blocked_games(lobby, {game for content in options.values() for game in yaml_games(content)})
+    if content_problems:
+        return jsonify({"error": " ".join(content_problems)}), 400
 
     force_custom_filenames = set(request.form.getlist("force_custom_file"))
 
@@ -1697,6 +1704,12 @@ def lobby_generate(lobby: UUID):
     if lobby.state not in (LOBBY_OPEN, LOBBY_LOCKED):
         return jsonify({"error": "Lobby is not in a state to generate"}), 400
 
+    # A game may have been tagged After Dark or NSFW after its YAML was uploaded
+    content_problems = blocked_games(
+        lobby, {game for y in select(y for y in LobbyYaml if y.lobby == lobby) for game in yaml_games(y.content)})
+    if content_problems:
+        return jsonify({"error": " ".join(content_problems)}), 400
+
     # Block generation when custom YAMLs are present, or when any YAML has an upgrade apworld
     custom_yamls = select(y for y in LobbyYaml if y.lobby == lobby and y.is_custom)[:]
     upgrade_apworlds = select(a for a in LobbyApworld if a.lobby == lobby and not a.yaml.is_custom)[:]
@@ -1821,6 +1834,16 @@ def lobby_update_settings(lobby: UUID):
         elif not data["allow_custom_apworlds"] and lobby.allow_custom_apworlds:
             return jsonify({"error": "Custom APWorlds cannot be disabled once enabled."}), 400
 
+    new_allows = None
+    if "allow_after_dark" in data or "allow_nsfw" in data:
+        current = lobby_allows(lobby)
+        new_after_dark = bool(data.get("allow_after_dark", current[0]))
+        new_allows = (new_after_dark, new_after_dark and bool(data.get("allow_nsfw", current[1])))
+        held = {game for y in select(y for y in LobbyYaml if y.lobby == lobby) for game in yaml_games(y.content)}
+        content_problems = blocked_games(lobby, held, new_allows)
+        if content_problems:
+            return jsonify({"error": "Remove those YAMLs first: " + " ".join(content_problems)}), 400
+
     if "listed" in data:
         lobby.listed = data["listed"]
 
@@ -1907,6 +1930,8 @@ def lobby_update_settings(lobby: UUID):
 
     meta["server_options"] = server_opts
     meta["generator_options"] = gen_opts
+    if new_allows is not None:
+        meta["allow_after_dark"], meta["allow_nsfw"] = new_allows
     lobby.meta = json.dumps(meta)
     lobby.last_activity = utcnow()
 

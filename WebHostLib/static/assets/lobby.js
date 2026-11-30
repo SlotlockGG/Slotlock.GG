@@ -728,7 +728,9 @@
         if (metaMain && data.max_yamls_per_player != null) {
             const race = data.race ? "Race Mode | " : "";
             const customAP = data.allow_custom_apworlds ? "Custom APWorlds: enabled" : "Custom APWorlds: disabled";
-            metaMain.textContent = `Max YAMLs: ${data.max_yamls_per_player} | Timeout: ${formatTimeout(data.timeout_minutes)} | ${race}${customAP}`;
+            const content = data.allow_nsfw ? " | After Dark & NSFW games allowed"
+                : data.allow_after_dark ? " | After Dark games allowed" : "";
+            metaMain.textContent = `Max YAMLs: ${data.max_yamls_per_player} | Timeout: ${formatTimeout(data.timeout_minutes)} | ${race}${customAP}${content}`;
         }
 
         const playerBadge = document.getElementById("player-count-badge");
@@ -1830,6 +1832,8 @@
 
             const allowCustomEl = document.getElementById("edit-allow-custom-apworlds");
             const listedEl = document.getElementById("edit-listed");
+            const afterDarkEl = document.getElementById("edit-allow-after-dark");
+            const nsfwEl = document.getElementById("edit-allow-nsfw");
             const payload = {
                 title: document.getElementById("edit-title").value.trim(),
                 max_yamls_per_player: newMaxYamls,
@@ -1855,6 +1859,8 @@
                     Math.min(parseInt(document.getElementById("edit-progression-equalization").value, 10) || 0, 100)
                 ),
                 allow_custom_apworlds: allowCustomEl ? allowCustomEl.checked : undefined,
+                allow_after_dark: afterDarkEl ? afterDarkEl.checked : undefined,
+                allow_nsfw: nsfwEl && afterDarkEl ? afterDarkEl.checked && nsfwEl.checked : undefined,
                 listed: listedEl ? listedEl.checked : undefined,
             };
 
