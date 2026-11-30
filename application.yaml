@@ -3,4 +3,4 @@ application_options:
   app_file_name: "Slotlock"
   app_publisher: "Slotlock Moderation Team"
   app_guid: "{{68C622DA-3A2C-4396-9C99-1E4F280AEDA3}}"
-  app_version: "0.1.2"
+  app_version: "0.1.3"
