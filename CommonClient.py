@@ -528,9 +528,18 @@ class CommonContext:
     def event_invalid_game(self):
         raise Exception('Invalid Game; please verify that you connected with the right game to the correct world.')
 
+    # False for clients that read the slot name from the game (such as SNI clients) instead of asking for it
+    asks_for_slot_name: bool = True
+
     async def server_auth(self, password_requested: bool = False):
         if password_requested and not self.password:
-            logger.info('Enter the password required to join this game:')
+            # Ask for the slot first: with slot passwords, the password belongs to that slot.
+            if self.asks_for_slot_name:
+                await self.get_username()
+            if self.auth and isinstance(self.auth, str):
+                logger.info(f'Enter the password for slot "{self.auth}" (leave it empty if it has none):')
+            else:
+                logger.info('Enter the password required to join this game (leave it empty if there is none):')
             self.password = await self.console_input()
             return self.password
 
@@ -1211,7 +1220,7 @@ def handle_url_arg(args: "argparse.Namespace",
     if url.scheme != "archipelago" and url.scheme != "sllk":
         if not parser:
             parser = get_base_parser()
-        parser.error(f"bad url, found {args.url}, expected url in form of archipelago://multiworld.gg:38281 or sllk://multiworld.gg:38281")
+        parser.error(f"bad url, found {args.url}, expected url in form of archipelago://slotlockgg.com:38281 or sllk://slotlockgg.com:38281")
         return args
 
     args.url = url

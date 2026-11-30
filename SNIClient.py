@@ -118,6 +118,7 @@ class SNIClientCommandProcessor(ClientCommandProcessor):
 
 class SNIContext(CommonContext):
     command_processor: typing.Type[SNIClientCommandProcessor] = SNIClientCommandProcessor
+    asks_for_slot_name = False  # the slot name comes from the ROM
     game: typing.Optional[str] = None  # set in validate_rom
     items_handling: typing.Optional[int] = None  # set in game_watcher
     snes_connect_task: "typing.Optional[asyncio.Task[None]]" = None

@@ -1179,7 +1179,7 @@ class GameManager(ThemedApp):
         # top part
         server_label = ServerLabel(width=dp(75))
         self.connect_layout.add_widget(server_label)
-        self.server_connect_bar = ConnectBarTextInput(text=self.ctx.suggested_address or "multiworld.gg:",
+        self.server_connect_bar = ConnectBarTextInput(text=self.ctx.suggested_address or "slotlockgg.com:",
                                                       pos_hint={"center_x": 0.5, "center_y": 0.5})
 
         def connect_bar_validate(sender):

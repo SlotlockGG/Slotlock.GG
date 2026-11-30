@@ -641,7 +641,7 @@ class OptionsCreator(ThemedApp):
                 world_button.state = "normal"
             else:
                 # attach onto archipelago.gg and see if we pass
-                new_url = "https://multiworld.gg/" + cls.web.options_page
+                new_url = "https://slotlockgg.com/" + cls.web.options_page
                 if validate_url(new_url):
                     webbrowser.open(new_url)
                     MDSnackbar(MDSnackbarText(text="Launching in default browser..."), y=dp(24),
