@@ -347,3 +347,35 @@ class TestPassedByAdmin(TestBase):
         self.post(submission_id, "mark-passed")
         with db_session:
             self.assertEqual(ApworldSubmission[submission_id].state, SUBMISSION_QUEUED)
+
+
+class TestManifestNextToTheWorld(TestBase):
+    """Archipelago reads archipelago.json at the top of the zip first, so that layout must be accepted."""
+
+    @staticmethod
+    def build(extra_root_file: bool = False) -> bytes:
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr("archipelago.json", json.dumps({"game": "Top Game", "world_version": "0.7.5",
+                                                             "version": 7, "compatible_version": 7}))
+            archive.writestr("top_game/__init__.py", "")
+            if extra_root_file:
+                archive.writestr("README.md", "")
+        return buffer.getvalue()
+
+    def test_upload_accepts_it(self) -> None:
+        from WebHostLib.apworld_tests import InvalidApworld, inspect_apworld
+        module, manifest = inspect_apworld(self.build())
+        self.assertEqual((module, manifest["game"], manifest["world_version"]), ("top_game", "Top Game", "0.7.5"))
+        with self.assertRaises(InvalidApworld):
+            inspect_apworld(self.build(extra_root_file=True))
+
+    def test_release_puts_the_manifest_in_the_folder(self) -> None:
+        import os
+        import tempfile
+        from WebHostLib.release_inclusion import _extract
+        with tempfile.TemporaryDirectory() as worlds:
+            _extract(self.build(), worlds, "top_game")
+            self.assertEqual(sorted(os.listdir(os.path.join(worlds, "top_game"))), ["__init__.py", "archipelago.json"])
+            with open(os.path.join(worlds, "top_game", "archipelago.json"), encoding="utf-8") as f:
+                self.assertEqual(json.load(f), {"game": "Top Game", "world_version": "0.7.5"})

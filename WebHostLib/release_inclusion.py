@@ -67,10 +67,14 @@ def _prepare_checkout(config: dict[str, Any]) -> str:
 def _extract(data: bytes, worlds_dir: str, module: str) -> None:
     """Unpack the apworld's single world folder, refusing anything that would land outside it."""
     target_root = os.path.realpath(os.path.join(worlds_dir, module))
+    root_manifest = None
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         for info in archive.infolist():
             name = posixpath.normpath(info.filename)
             if name in (".", module) or info.is_dir():
+                continue
+            if name == "archipelago.json":
+                root_manifest = archive.read(info)  # Archipelago reads this one first; it goes in the folder
                 continue
             if name.startswith(("/", "../")) or not name.startswith(module + "/") or "\\" in info.filename:
                 raise ReleaseError(f"Refusing to unpack {info.filename!r}.")
@@ -86,6 +90,10 @@ def _extract(data: bytes, worlds_dir: str, module: str) -> None:
             with archive.open(info) as source, open(destination, "wb") as target:
                 shutil.copyfileobj(source, target)
     manifest_path = os.path.join(target_root, "archipelago.json")
+    if root_manifest is not None:
+        os.makedirs(target_root, exist_ok=True)
+        with open(manifest_path, "wb") as f:
+            f.write(root_manifest)
     if os.path.isfile(manifest_path):
         with open(manifest_path, encoding="utf-8") as f:
             manifest = json.load(f)

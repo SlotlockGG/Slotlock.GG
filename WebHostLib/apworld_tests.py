@@ -40,18 +40,22 @@ def inspect_apworld(data: bytes) -> tuple[str, dict]:
         names = archive.namelist()
     except zipfile.BadZipFile:
         raise InvalidApworld("That file is not a valid .apworld (zip) file.")
-    tops = {name.split("/", 1)[0] for name in names if name.strip("/")}
-    if len(tops) != 1:
-        raise InvalidApworld("An .apworld must contain exactly one top-level folder.")
-    module = tops.pop()
+    # One world folder, plus optionally the manifest next to it (where Archipelago looks for it first)
+    folders = {name.split("/", 1)[0] for name in names if "/" in name.strip("/")}
+    root_files = {name for name in names if "/" not in name.strip("/") and not name.endswith("/")}
+    if len(folders) != 1 or root_files - {"archipelago.json"}:
+        raise InvalidApworld("An .apworld must contain exactly one world folder (and at most an archipelago.json "
+                             "next to it).")
+    module = folders.pop()
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", module) or module.startswith("_") or module in BUILTIN_WORLDS:
         raise InvalidApworld(f"The world folder name {module!r} can't be used.")
     if f"{module}/__init__.py" not in names:
         raise InvalidApworld(f"{module}/__init__.py is missing from the .apworld.")
     manifest: dict = {}
-    if f"{module}/archipelago.json" in names:
+    manifest_name = "archipelago.json" if "archipelago.json" in names else f"{module}/archipelago.json"
+    if manifest_name in names:
         try:
-            manifest = json.loads(archive.read(f"{module}/archipelago.json"))
+            manifest = json.loads(archive.read(manifest_name))
         except (ValueError, KeyError, zipfile.BadZipFile):
             raise InvalidApworld("archipelago.json in the .apworld is not valid JSON.")
         if not isinstance(manifest, dict):
