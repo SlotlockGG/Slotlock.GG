@@ -19,11 +19,13 @@ from pony.orm import commit, count, select
 
 from Utils import utcnow
 from . import app, apworld_tester, limiter, release_inclusion
-from .models import (AdminSession, ApworldSubmission, ReleaseInclusion, PASSED_STATES, SUBMISSION_ADMIN_PASSED, SUBMISSION_ERROR, SUBMISSION_FAILED, SUBMISSION_PASSED,
+from .models import (AdminSession, ApworldSubmission, ReleaseInclusion, PASSED_STATES, SUBMISSION_ADMIN_PASSED,
+                     SUBMISSION_REPLACED, version_key, SUBMISSION_ERROR, SUBMISSION_FAILED, SUBMISSION_PASSED,
                      SUBMISSION_QUEUED, SUBMISSION_RUNNING)
 
 STATE_NAMES = {SUBMISSION_QUEUED: "Queued", SUBMISSION_RUNNING: "Testing", SUBMISSION_PASSED: "Passed",
-               SUBMISSION_FAILED: "Failed", SUBMISSION_ERROR: "Tester error", SUBMISSION_ADMIN_PASSED: "Passed by Admin"}
+               SUBMISSION_FAILED: "Failed", SUBMISSION_ERROR: "Tester error", SUBMISSION_ADMIN_PASSED: "Passed by Admin",
+               SUBMISSION_REPLACED: "Replaced by a newer version"}
 BUILTIN_WORLDS = {"generic", "tracker", "tracker_addons"}
 ADMIN_SESSION_DAYS = 7
 DISCORD_API = "https://discord.com/api/v10"
@@ -111,18 +113,20 @@ def submit_apworld():
                   "Try again when one of them has finished.")
             return redirect(url_for("submit_apworld"))
         digest = hashlib.sha256(data).hexdigest()
-        existing = select(s for s in ApworldSubmission if s.owner == owner and s.sha256 == digest
-                          and s.state in (SUBMISSION_QUEUED, SUBMISSION_RUNNING)).first()
-        if existing:
-            return redirect(url_for("view_apworld_submission", submission=existing.id))
+        world_version = str(manifest.get("world_version"))[:50] if manifest.get("world_version") else None
+        duplicate = _find_duplicate(module, digest, world_version)
+        if duplicate:
+            flash(duplicate)
+            return redirect(url_for("submit_apworld"))
         submission = ApworldSubmission(
             owner=owner, file_name=upload.filename[-200:], module=module,
             game=str(manifest.get("game"))[:200] if manifest.get("game") else None,
-            world_version=str(manifest.get("world_version"))[:50] if manifest.get("world_version") else None,
+            world_version=world_version,
             contact=request.form.get("contact", "").strip()[:200] or None,
             notes=request.form.get("notes", "").strip()[:5000] or None,
             apworld=data, sha256=digest, file_size=len(data), progress="Waiting in the queue",
         )
+        replace_older_versions(submission)
         commit()
         return redirect(url_for("view_apworld_submission", submission=submission.id))
 
@@ -145,7 +149,49 @@ def view_apworld_submission(submission: UUID):
     return render_template("apworldSubmission.html", submission=found, result=parse_result(found),
                            admin=admin, queue_position=queue_position, csrf=_csrf_token(),
                            settings=_test_settings(), inclusion=ReleaseInclusion.get(submission_id=found.id),
-                           release_enabled=release_inclusion.enabled(app.config))
+                           release_enabled=release_inclusion.enabled(app.config),
+                           newer=newer_submission(found) if found.state == SUBMISSION_REPLACED else None)
+
+
+def _find_duplicate(module: str, digest: str, world_version: str | None) -> str | None:
+    """Why this upload duplicates an earlier submission of the same world, or None."""
+    current = select(s for s in ApworldSubmission if s.module == module and s.state != SUBMISSION_REPLACED)[:]
+    if any(s.sha256 == digest for s in current):
+        return "This exact file was already submitted."
+    new_key = version_key(world_version)
+    if new_key is None:
+        return None  # no version number to compare
+    for other in current:
+        other_key = version_key(other.world_version)
+        if other_key is None:
+            continue
+        if other_key == new_key:
+            return (f"Version {other.world_version} of {other.game or module} was already submitted. "
+                    f"Raise world_version in archipelago.json to submit a new build.")
+        if other_key > new_key:
+            return f"A newer version of {other.game or module} ({other.world_version}) was already submitted."
+    return None
+
+
+def replace_older_versions(newest: ApworldSubmission) -> None:
+    """Mark older versions of the same world as replaced; one being tested is marked when its test ends."""
+    new_key = version_key(newest.world_version)
+    if new_key is None:
+        return
+    for other in select(s for s in ApworldSubmission if s.module == newest.module and s.id != newest.id
+                        and s.state not in (SUBMISSION_REPLACED, SUBMISSION_RUNNING)):
+        other_key = version_key(other.world_version)
+        if other_key is not None and other_key < new_key:
+            other.state = SUBMISSION_REPLACED
+            other.progress = f"Replaced by version {newest.world_version}"
+
+
+def newer_submission(found: ApworldSubmission) -> ApworldSubmission | None:
+    """The newest current submission of the same world, shown on a replaced one."""
+    candidates = [s for s in select(s for s in ApworldSubmission if s.module == found.module and s.id != found.id
+                                    and s.state != SUBMISSION_REPLACED)
+                  if version_key(s.world_version) is not None]
+    return max(candidates, key=lambda s: version_key(s.world_version), default=None)
 
 
 def _test_settings() -> dict:
@@ -264,7 +310,8 @@ ADMIN_FILTERS = {
     "failed": ("Failed", (SUBMISSION_FAILED, SUBMISSION_ERROR)),
     "pending": ("Queued and testing", (SUBMISSION_QUEUED, SUBMISSION_RUNNING)),
     "all": ("All", (SUBMISSION_QUEUED, SUBMISSION_RUNNING, SUBMISSION_PASSED, SUBMISSION_FAILED, SUBMISSION_ERROR,
-                     SUBMISSION_ADMIN_PASSED)),
+                     SUBMISSION_ADMIN_PASSED, SUBMISSION_REPLACED)),
+    "replaced": ("Replaced by a newer version", (SUBMISSION_REPLACED,)),
     "release": ("In the next release", ()),  # submissions committed with "Include in next release"
 }
 
@@ -318,7 +365,7 @@ def admin_download_report(submission: UUID):
 @admin_required
 def admin_retest_apworld(submission: UUID):
     found = _get_submission(submission)
-    if found.state != SUBMISSION_RUNNING:
+    if found.state not in (SUBMISSION_RUNNING, SUBMISSION_REPLACED):
         found.state = SUBMISSION_QUEUED
         found.progress = "Queued again by an admin"
         found.result = found.error = found.report = found.started = found.finished = None

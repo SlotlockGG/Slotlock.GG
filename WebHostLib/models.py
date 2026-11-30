@@ -191,6 +191,18 @@ SUBMISSION_FAILED = 3
 SUBMISSION_ERROR = 4  # the tester itself broke, not the apworld
 SUBMISSION_ADMIN_PASSED = 5  # failed its tests, but an admin marked it as passed
 PASSED_STATES = (SUBMISSION_PASSED, SUBMISSION_ADMIN_PASSED)
+SUBMISSION_REPLACED = 6  # a newer version of the same world was submitted
+
+
+def version_key(version: str | None) -> tuple[int, ...] | None:
+    """Comparable form of a world_version such as "0.7.5"; None when there is no number to compare."""
+    import re
+    numbers = [int(part) for part in re.findall(r"\d+", version or "")]
+    if not numbers:
+        return None
+    while len(numbers) > 1 and numbers[-1] == 0:
+        numbers.pop()  # 1.2 and 1.2.0 are the same version
+    return tuple(numbers)
 
 
 class ApworldSubmission(db.Entity):

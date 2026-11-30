@@ -379,3 +379,63 @@ class TestManifestNextToTheWorld(TestBase):
             self.assertEqual(sorted(os.listdir(os.path.join(worlds, "top_game"))), ["__init__.py", "archipelago.json"])
             with open(os.path.join(worlds, "top_game", "archipelago.json"), encoding="utf-8") as f:
                 self.assertEqual(json.load(f), {"game": "Top Game", "world_version": "0.7.5"})
+
+
+class TestDuplicates(TestBase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.app.config.update(APWORLD_TESTS_ENABLED=True, APWORLD_TESTS_MAX_PENDING=50)
+
+    @staticmethod
+    def apworld(version: str | None, body: str = "") -> bytes:
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr("my_game/__init__.py", body)
+            manifest = {"game": "My Game"}
+            if version:
+                manifest["world_version"] = version
+            archive.writestr("my_game/archipelago.json", json.dumps(manifest))
+        return buffer.getvalue()
+
+    def submit(self, data: bytes):
+        response = self.client.post("/apworlds/submit", data={"file": (io.BytesIO(data), "my_game.apworld")},
+                                    content_type="multipart/form-data")
+        return response.headers["Location"]
+
+    def states(self) -> dict:
+        from pony.orm import db_session
+        from WebHostLib.models import ApworldSubmission
+        with db_session:
+            return {s.world_version or s.sha256[:6]: s.state for s in ApworldSubmission.select()}
+
+    def test_version_key(self) -> None:
+        from WebHostLib.models import version_key
+        self.assertEqual(version_key("0.7.5"), (0, 7, 5))
+        self.assertEqual(version_key("1.2.0"), version_key("1.2"))
+        self.assertLess(version_key("0.9.9"), version_key("0.10.0"))
+        self.assertIsNone(version_key(None))
+        self.assertIsNone(version_key("beta"))
+
+    def test_same_or_older_version_is_rejected(self) -> None:
+        from WebHostLib.models import SUBMISSION_QUEUED
+        self.assertIn("/apworlds/test/", self.submit(self.apworld("1.2.0")))
+        self.assertTrue(self.submit(self.apworld("1.2.0", "changed")).endswith("/apworlds/submit"))
+        self.assertTrue(self.submit(self.apworld("1.1.9")).endswith("/apworlds/submit"))
+        self.assertEqual(self.states(), {"1.2.0": SUBMISSION_QUEUED})
+
+    def test_newer_version_replaces_older(self) -> None:
+        from WebHostLib.models import SUBMISSION_QUEUED, SUBMISSION_REPLACED
+        old_page = self.submit(self.apworld("1.2.0"))
+        self.assertIn("/apworlds/test/", self.submit(self.apworld("1.10.0")))
+        old = self.client.get(old_page).data.decode()
+        self.assertIn("A newer version of this world was submitted", old)
+        self.assertIn("version 1.10.0", old)
+        self.assertEqual(self.states(), {"1.2.0": SUBMISSION_REPLACED, "1.10.0": SUBMISSION_QUEUED})
+        page = self.client.get("/apworlds/submit").data.decode()
+        self.assertIn("Replaced by a newer version", page)
+
+    def test_without_version_only_exact_copies_are_rejected(self) -> None:
+        self.assertIn("/apworlds/test/", self.submit(self.apworld(None, "a")))
+        self.assertTrue(self.submit(self.apworld(None, "a")).endswith("/apworlds/submit"))
+        self.assertIn("/apworlds/test/", self.submit(self.apworld(None, "b")))
+        self.assertEqual(len(self.states()), 2)

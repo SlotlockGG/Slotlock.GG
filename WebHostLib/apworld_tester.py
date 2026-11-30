@@ -23,7 +23,7 @@ from uuid import UUID
 from pony.orm import db_session, select
 
 from Utils import local_path, utcnow
-from .models import (ApworldSubmission, SUBMISSION_ERROR, SUBMISSION_FAILED, SUBMISSION_PASSED, SUBMISSION_QUEUED,
+from .models import (ApworldSubmission, SUBMISSION_REPLACED, version_key, SUBMISSION_ERROR, SUBMISSION_FAILED, SUBMISSION_PASSED, SUBMISSION_QUEUED,
                      SUBMISSION_RUNNING)
 
 logger = logging.getLogger("ApworldTester")
@@ -180,6 +180,16 @@ def run_submission(config: dict[str, Any], submission_id: UUID) -> None:
         submission.finished = utcnow()
         if result:
             submission.game = result.get("game") or submission.game
+        # A newer version of the world arrived while this one was being tested
+        own = version_key(submission.world_version)
+        if own is not None:
+            for other in select(s for s in ApworldSubmission if s.module == submission.module
+                                and s.id != submission.id and s.state != SUBMISSION_REPLACED):
+                other_key = version_key(other.world_version)
+                if other_key is not None and other_key > own:
+                    submission.state = SUBMISSION_REPLACED
+                    submission.progress = f"Replaced by version {other.world_version}"
+                    break
     logger.info("Apworld submission %s finished: %s", submission_id, progress)
 
 
