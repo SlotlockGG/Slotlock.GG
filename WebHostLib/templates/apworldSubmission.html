@@ -151,6 +151,10 @@
                         <input type="hidden" name="csrf" value="{{ csrf }}">
                         <button type="submit">Remove from next release</button>
                     </form>
+                {% elif inclusion and inclusion.state.startswith("released:") %}
+                    <p>Released in {{ inclusion.state[9:] }}: added to the repository by {{ inclusion.marked_by }} on
+                        {{ inclusion.marked_at.strftime("%Y-%m-%d %H:%M") }} UTC
+                        {% if inclusion.commit %}(<a href="{{ repo }}/commit/{{ inclusion.commit }}">{{ inclusion.commit[:7] }}</a>){% endif %}.</p>
                 {% elif submission.state in (2, 5) %}
                     {% if inclusion and inclusion.state == "replaced" %}<p>A newer submission of this world replaced it in the repository.</p>{% endif %}
                     {% if inclusion and inclusion.state == "removed" %}<p>This world was removed from the next release.</p>{% endif %}

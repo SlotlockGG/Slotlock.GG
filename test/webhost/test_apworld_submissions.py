@@ -439,3 +439,36 @@ class TestDuplicates(TestBase):
         self.assertTrue(self.submit(self.apworld(None, "a")).endswith("/apworlds/submit"))
         self.assertIn("/apworlds/test/", self.submit(self.apworld(None, "b")))
         self.assertEqual(len(self.states()), 2)
+
+
+class TestReleasedInclusions(TestReleaseInclusion):
+    """Included worlds show as released once a published release contains them."""
+
+    def test_marked_released_by_the_release_that_contains_them(self) -> None:
+        import subprocess
+        from pony.orm import db_session
+        from WebHostLib import apworld_tester
+        from WebHostLib.models import ReleaseInclusion, SUBMISSION_PASSED
+        git = lambda *args: subprocess.run(["git", *args], cwd=self.remote, check=True, capture_output=True)
+        git("tag", "0.1.2", "main")  # a release from before the world was added
+        sid = self.make_submission(SUBMISSION_PASSED)
+        self.admin_post(f"/admin/apworlds/{sid}/include")
+
+        with mock.patch("WebHostLib.release_inclusion.published_release_tags", return_value=["0.1.2"]):
+            self.assertEqual(apworld_tester.mark_released(self.app.config), 0)
+        with db_session:
+            self.assertEqual(ReleaseInclusion.get().state, "included")
+
+        git("tag", "0.1.3", "main")
+        with mock.patch("WebHostLib.release_inclusion.published_release_tags", return_value=["0.1.2", "0.1.3"]):
+            self.assertEqual(apworld_tester.mark_released(self.app.config), 1)
+        with db_session:
+            self.assertEqual(ReleaseInclusion.get().state, "released:0.1.3")
+        listing = self.client.get("/admin/apworlds?show=release").data.decode()
+        self.assertIn("In the next release (0)", listing)
+        self.assertIn("Released (1)", listing)
+        released = self.client.get("/admin/apworlds?show=released").data.decode()
+        self.assertIn("Released in 0.1.3", released)
+        page = self.client.get(f"/apworlds/test/{sid}").data.decode()
+        self.assertIn("Released in 0.1.3", page)
+        self.assertNotIn("Remove from next release", page)

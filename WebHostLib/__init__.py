@@ -115,6 +115,9 @@ app.config["APWORLD_RELEASE_CHECKOUT"] = os.path.abspath("release-checkout")  # 
 app.config["APWORLD_RELEASE_SSH_KEY"] = ""  # private key of a deploy key with write access
 app.config["APWORLD_RELEASE_GIT_NAME"] = "Slotlock.GG website"
 app.config["APWORLD_RELEASE_GIT_EMAIL"] = "website@slotlockgg.com"
+# Included worlds show as "Released" once a published release on this GitHub repository contains them
+app.config["APWORLD_RELEASE_GITHUB"] = "SlotlockGG/Slotlock.GG"
+app.config["APWORLD_RELEASE_CHECK_SECONDS"] = 600
 # "Updateable APWorlds": bundled worlds are compared with this Archipelago Index
 app.config["APWORLD_INDEX_REPO"] = "ionium-ap/Archipelago-index"
 app.config["APWORLD_INDEX_BRANCH"] = "main"

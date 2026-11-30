@@ -312,7 +312,8 @@ ADMIN_FILTERS = {
     "all": ("All", (SUBMISSION_QUEUED, SUBMISSION_RUNNING, SUBMISSION_PASSED, SUBMISSION_FAILED, SUBMISSION_ERROR,
                      SUBMISSION_ADMIN_PASSED, SUBMISSION_REPLACED)),
     "replaced": ("Replaced by a newer version", (SUBMISSION_REPLACED,)),
-    "release": ("In the next release", ()),  # submissions committed with "Include in next release"
+    "release": ("In the next release", ()),  # committed with "Include in next release", not released yet
+    "released": ("Released", ()),  # included worlds a published release contains
 }
 
 
@@ -323,17 +324,22 @@ def admin_apworlds():
     if show not in ADMIN_FILTERS:
         show = "passed"
     included = {i.submission_id: i for i in ReleaseInclusion.select(lambda i: i.state == "included")}
-    if show == "release":
-        submissions = sorted((s for s in (ApworldSubmission.get(id=sid) for sid in included) if s),
+    prefix = release_inclusion.RELEASED_PREFIX
+    released = {i.submission_id: i for i in ReleaseInclusion.select(lambda i: i.state.startswith(prefix))}
+    if show in ("release", "released"):
+        chosen = included if show == "release" else released
+        submissions = sorted((s for s in (ApworldSubmission.get(id=sid) for sid in chosen) if s),
                              key=lambda s: s.created)
     else:
         states = ADMIN_FILTERS[show][1]
         submissions = select(s for s in ApworldSubmission if s.state in states).order_by(lambda s: s.created)[:]
     counts = {key: count(s for s in ApworldSubmission if s.state in value[1]) for key, value in ADMIN_FILTERS.items()}
     counts["release"] = len(included)
+    counts["released"] = len(released)
     return render_template("adminApworlds.html", submissions=list(reversed(submissions)), show=show,
                            filters=ADMIN_FILTERS, counts=counts, admin=current_admin(), csrf=_csrf_token(),
-                           results={s.id: parse_result(s) for s in submissions}, included=included)
+                           results={s.id: parse_result(s) for s in submissions}, included=included,
+                           released={sid: release_inclusion.released_tag(i.state) for sid, i in released.items()})
 
 
 def _get_submission(submission: UUID) -> ApworldSubmission:

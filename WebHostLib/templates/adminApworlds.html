@@ -38,7 +38,7 @@
                                 {{ submission_state_name(submission.state) }}
                                 {% if submission.state == 1 and submission.progress %}<br><small>{{ submission.progress }}</small>{% endif %}
                             </td>
-                            <td>{% if submission.id in included %}<span class="apworld-state-2">Included</span>{% endif %}</td>
+                            <td>{% if submission.id in included %}<span class="apworld-state-2">Included</span>{% elif submission.id in released %}<span class="apworld-state-6">Released in {{ released[submission.id] }}</span>{% endif %}</td>
                             <td>{{ submission.contact or "" }}</td>
                         </tr>
                     {% endfor %}

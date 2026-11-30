@@ -55,9 +55,12 @@ def _prepare_checkout(config: dict[str, Any]) -> str:
     branch = config["APWORLD_RELEASE_BRANCH"]
     if not os.path.isdir(os.path.join(checkout, ".git")):
         os.makedirs(os.path.dirname(os.path.abspath(checkout)), exist_ok=True)
-        _git(config, "clone", "--quiet", "--depth", "50", "--branch", branch, config["APWORLD_RELEASE_REPO"],
+        _git(config, "clone", "--quiet", "--branch", branch, config["APWORLD_RELEASE_REPO"],
              checkout, cwd=os.path.dirname(os.path.abspath(checkout)))
-    _git(config, "fetch", "--quiet", "--depth", "50", "origin", branch)
+    if os.path.isfile(os.path.join(checkout, ".git", "shallow")):
+        # full history is needed to tell which release tags contain a commit
+        _git(config, "fetch", "--quiet", "--unshallow", "origin")
+    _git(config, "fetch", "--quiet", "origin", branch)
     _git(config, "checkout", "--quiet", "-B", branch, f"origin/{branch}")
     _git(config, "reset", "--quiet", "--hard", f"origin/{branch}")
     _git(config, "clean", "--quiet", "-fdx")
@@ -114,9 +117,51 @@ def _commit_and_push(config: dict[str, Any], message: str) -> str:
         _git(config, "push", "--quiet", "origin", f"HEAD:refs/heads/{branch}")
     except ReleaseError:
         # Someone pushed in the meantime: replay this commit on top and try once more.
-        _git(config, "pull", "--quiet", "--rebase", "--depth", "50", "origin", branch)
+        _git(config, "pull", "--quiet", "--rebase", "origin", branch)
         _git(config, "push", "--quiet", "origin", f"HEAD:refs/heads/{branch}")
     return _git(config, "rev-parse", "HEAD")
+
+
+RELEASED_PREFIX = "released:"
+
+
+def released_tag(state: str | None) -> str | None:
+    """The release an inclusion shipped in ("released:0.1.3" -> "0.1.3"), or None."""
+    return state[len(RELEASED_PREFIX):] if state and state.startswith(RELEASED_PREFIX) else None
+
+
+def published_release_tags(config: dict[str, Any]) -> list[str]:
+    """Tags of the published (not draft) releases on GitHub, oldest version first."""
+    import re
+    import requests
+    response = requests.get(f"https://api.github.com/repos/{config['APWORLD_RELEASE_GITHUB']}/releases?per_page=100",
+                            timeout=30, headers={"User-Agent": "Slotlock.GG website"})
+    response.raise_for_status()
+    tags = [release["tag_name"] for release in response.json() if not release.get("draft")]
+
+    def version(tag: str) -> tuple[int, ...]:
+        return tuple(int(part) for part in re.findall(r"\d+", tag))
+    return sorted(tags, key=version)
+
+
+def released_in(config: dict[str, Any], commits: list[str]) -> dict[str, str]:
+    """For each commit, the first published release whose tag contains it (commits not released yet are left out)."""
+    if not commits:
+        return {}
+    tags = published_release_tags(config)
+    found: dict[str, str] = {}
+    with _lock:
+        _prepare_checkout(config)
+        _git(config, "fetch", "--quiet", "--tags", "--force", "origin")
+        for commit in commits:
+            for tag in tags:
+                result = subprocess.run(["git", "merge-base", "--is-ancestor", commit, f"refs/tags/{tag}"],
+                                        cwd=config["APWORLD_RELEASE_CHECKOUT"], env=_env(config),
+                                        capture_output=True, timeout=GIT_TIMEOUT)
+                if result.returncode == 0:
+                    found[commit] = tag
+                    break
+    return found
 
 
 CORE_WORLD_FOLDERS = {"generic", "tracker", "tracker_addons"}

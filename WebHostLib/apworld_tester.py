@@ -48,8 +48,39 @@ def start(config: dict[str, Any]) -> None:
         for submission in select(s for s in ApworldSubmission if s.state == SUBMISSION_RUNNING):
             submission.state = SUBMISSION_QUEUED
             submission.progress = "Queued again after a server restart"
+    from . import release_inclusion
+    if release_inclusion.enabled(config):
+        threading.Thread(target=_watch_releases, args=(config,), name="ReleaseWatcher", daemon=True).start()
     for number in range(max(1, int(config["APWORLD_TESTS_CONCURRENCY"]))):
         threading.Thread(target=_worker, args=(config,), name=f"ApworldTester{number}", daemon=True).start()
+
+
+def mark_released(config: dict[str, Any]) -> int:
+    """Mark included worlds that a published release now contains as released. Returns how many changed."""
+    from . import release_inclusion
+    from .models import ReleaseInclusion
+    with db_session:
+        pending = {i.commit: i.id for i in ReleaseInclusion.select(lambda i: i.state == "included") if i.commit}
+    if not pending:
+        return 0
+    found = release_inclusion.released_in(config, list(pending))
+    with db_session:
+        for commit, tag in found.items():
+            inclusion = ReleaseInclusion.get(id=pending[commit])
+            if inclusion is not None and inclusion.state == "included":
+                inclusion.state = release_inclusion.RELEASED_PREFIX + tag
+    if found:
+        logger.info("Marked %d included world(s) as released", len(found))
+    return len(found)
+
+
+def _watch_releases(config: dict[str, Any]) -> None:
+    while not _stop.is_set():
+        try:
+            mark_released(config)
+        except Exception:
+            logger.exception("Checking which included worlds were released failed")
+        _stop.wait(max(60, int(config["APWORLD_RELEASE_CHECK_SECONDS"])))
 
 
 def stop() -> None:
