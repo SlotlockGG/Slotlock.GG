@@ -134,6 +134,29 @@
 
             {% if admin %}
                 <h2>Admin</h2>
+                {% set repo = "https://github.com/SlotlockGG/Slotlock.GG" %}
+                {% if inclusion and inclusion.state == "included" %}
+                    <p class="apworld-release">
+                        In the next release: added to the repository by {{ inclusion.marked_by }} on
+                        {{ inclusion.marked_at.strftime("%Y-%m-%d %H:%M") }} UTC
+                        {% if inclusion.commit %}(<a href="{{ repo }}/commit/{{ inclusion.commit }}">{{ inclusion.commit[:7] }}</a>){% endif %}.
+                    </p>
+                    <form class="inline" method="post" action="{{ url_for('admin_exclude_apworld', submission=submission.id) }}">
+                        <input type="hidden" name="csrf" value="{{ csrf }}">
+                        <button type="submit">Remove from next release</button>
+                    </form>
+                {% elif submission.state == 2 %}
+                    {% if inclusion and inclusion.state == "replaced" %}<p>A newer submission of this world replaced it in the repository.</p>{% endif %}
+                    {% if inclusion and inclusion.state == "removed" %}<p>This world was removed from the next release.</p>{% endif %}
+                    {% if release_enabled %}
+                        <form class="inline" method="post" action="{{ url_for('admin_include_apworld', submission=submission.id) }}">
+                            <input type="hidden" name="csrf" value="{{ csrf }}">
+                            <button type="submit" title="Commits this world to worlds/{{ submission.module }} on GitHub. It doesn't start a release.">Include in next release</button>
+                        </form>
+                    {% else %}
+                        <p>Including worlds in the next release isn't set up on this site (APWORLD_RELEASE_ENABLED).</p>
+                    {% endif %}
+                {% endif %}
                 {% if submission.state != 1 %}
                     <form class="inline" method="post" action="{{ url_for('admin_retest_apworld', submission=submission.id) }}">
                         <input type="hidden" name="csrf" value="{{ csrf }}">

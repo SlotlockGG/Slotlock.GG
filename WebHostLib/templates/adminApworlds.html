@@ -25,7 +25,7 @@
             </p>
             {% if submissions %}
                 <table>
-                    <thead><tr><th>Game</th><th>Version</th><th>File</th><th>Submitted (UTC)</th><th>Status</th><th>Contact</th></tr></thead>
+                    <thead><tr><th>Game</th><th>Version</th><th>File</th><th>Submitted (UTC)</th><th>Status</th><th>Next release</th><th>Contact</th></tr></thead>
                     <tbody>
                     {% for submission in submissions %}
                         <tr>
@@ -37,6 +37,7 @@
                                 {{ submission_state_name(submission.state) }}
                                 {% if submission.state == 1 and submission.progress %}<br><small>{{ submission.progress }}</small>{% endif %}
                             </td>
+                            <td>{% if submission.id in included %}<span class="apworld-state-2">Included</span>{% endif %}</td>
                             <td>{{ submission.contact or "" }}</td>
                         </tr>
                     {% endfor %}

@@ -1,0 +1,145 @@
+"""Commits tested apworlds into the repository, so the next release bundles them.
+
+Admins mark a passed submission for the next release; this unpacks it into worlds/<name> in a
+separate checkout of the repository and pushes one commit. Releases are only built from version
+tags, so pushing here never starts a release by itself.
+"""
+from __future__ import annotations
+
+import io
+import json
+import os
+import posixpath
+import shutil
+import stat
+import subprocess
+import threading
+import zipfile
+from typing import Any
+
+_lock = threading.Lock()
+GIT_TIMEOUT = 180
+BUILD_ONLY_MANIFEST_KEYS = ("version", "compatible_version")
+
+
+class ReleaseError(Exception):
+    pass
+
+
+def enabled(config: dict[str, Any]) -> bool:
+    return bool(config["APWORLD_RELEASE_ENABLED"] and config["APWORLD_RELEASE_REPO"])
+
+
+def _env(config: dict[str, Any]) -> dict[str, str]:
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    key = config["APWORLD_RELEASE_SSH_KEY"]
+    if key:
+        env["GIT_SSH_COMMAND"] = f"ssh -i {key} -o IdentitiesOnly=yes -o BatchMode=yes"
+    return env
+
+
+def _git(config: dict[str, Any], *args: str, cwd: str | None = None, check: bool = True) -> str:
+    try:
+        result = subprocess.run(["git", *args], cwd=cwd or config["APWORLD_RELEASE_CHECKOUT"], env=_env(config),
+                                capture_output=True, text=True, timeout=GIT_TIMEOUT)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise ReleaseError(f"git {args[0]} failed: {e}")
+    if check and result.returncode:
+        raise ReleaseError(f"git {args[0]} failed: {(result.stderr or result.stdout).strip()[-1500:]}")
+    return result.stdout.strip()
+
+
+def _prepare_checkout(config: dict[str, Any]) -> str:
+    """A clean copy of the release branch, as it is on GitHub right now."""
+    checkout = config["APWORLD_RELEASE_CHECKOUT"]
+    branch = config["APWORLD_RELEASE_BRANCH"]
+    if not os.path.isdir(os.path.join(checkout, ".git")):
+        os.makedirs(os.path.dirname(os.path.abspath(checkout)), exist_ok=True)
+        _git(config, "clone", "--quiet", "--depth", "50", "--branch", branch, config["APWORLD_RELEASE_REPO"],
+             checkout, cwd=os.path.dirname(os.path.abspath(checkout)))
+    _git(config, "fetch", "--quiet", "--depth", "50", "origin", branch)
+    _git(config, "checkout", "--quiet", "-B", branch, f"origin/{branch}")
+    _git(config, "reset", "--quiet", "--hard", f"origin/{branch}")
+    _git(config, "clean", "--quiet", "-fdx")
+    return checkout
+
+
+def _extract(data: bytes, worlds_dir: str, module: str) -> None:
+    """Unpack the apworld's single world folder, refusing anything that would land outside it."""
+    target_root = os.path.realpath(os.path.join(worlds_dir, module))
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        for info in archive.infolist():
+            name = posixpath.normpath(info.filename)
+            if name in (".", module) or info.is_dir():
+                continue
+            if name.startswith(("/", "../")) or not name.startswith(module + "/") or "\\" in info.filename:
+                raise ReleaseError(f"Refusing to unpack {info.filename!r}.")
+            if stat.S_ISLNK(info.external_attr >> 16):
+                raise ReleaseError(f"Refusing to unpack the link {info.filename!r}.")
+            parts = name.split("/")
+            if "__pycache__" in parts or name.endswith((".pyc", ".pyo")):
+                continue
+            destination = os.path.realpath(os.path.join(worlds_dir, *parts))
+            if not destination.startswith(target_root + os.sep):
+                raise ReleaseError(f"Refusing to unpack {info.filename!r}.")
+            os.makedirs(os.path.dirname(destination), exist_ok=True)
+            with archive.open(info) as source, open(destination, "wb") as target:
+                shutil.copyfileobj(source, target)
+    manifest_path = os.path.join(target_root, "archipelago.json")
+    if os.path.isfile(manifest_path):
+        with open(manifest_path, encoding="utf-8") as f:
+            manifest = json.load(f)
+        if any(key in manifest for key in BUILD_ONLY_MANIFEST_KEYS):
+            # The build writes these into each packaged apworld; a source folder must not have them.
+            for key in BUILD_ONLY_MANIFEST_KEYS:
+                manifest.pop(key, None)
+            with open(manifest_path, "w", encoding="utf-8", newline="\n") as f:
+                json.dump(manifest, f, indent=2, ensure_ascii=False)
+                f.write("\n")
+
+
+def _commit_and_push(config: dict[str, Any], message: str) -> str:
+    _git(config, "-c", f"user.name={config['APWORLD_RELEASE_GIT_NAME']}",
+         "-c", f"user.email={config['APWORLD_RELEASE_GIT_EMAIL']}", "commit", "--quiet", "-m", message)
+    branch = config["APWORLD_RELEASE_BRANCH"]
+    try:
+        _git(config, "push", "--quiet", "origin", f"HEAD:refs/heads/{branch}")
+    except ReleaseError:
+        # Someone pushed in the meantime: replay this commit on top and try once more.
+        _git(config, "pull", "--quiet", "--rebase", "--depth", "50", "origin", branch)
+        _git(config, "push", "--quiet", "origin", f"HEAD:refs/heads/{branch}")
+    return _git(config, "rev-parse", "HEAD")
+
+
+def include(config: dict[str, Any], data: bytes, module: str, game: str, world_version: str | None,
+            submission_id: str, admin_name: str) -> tuple[str, bool]:
+    """Commit the world to the release branch. Returns (commit, whether anything changed)."""
+    if not enabled(config):
+        raise ReleaseError("Pushing to the repository is not set up (APWORLD_RELEASE_ENABLED).")
+    with _lock:
+        checkout = _prepare_checkout(config)
+        worlds_dir = os.path.join(checkout, "worlds")
+        folder = os.path.join(worlds_dir, module)
+        existed = os.path.isdir(folder)
+        shutil.rmtree(folder, ignore_errors=True)
+        _extract(data, worlds_dir, module)
+        _git(config, "add", "--all", "--", f"worlds/{module}")
+        if not _git(config, "status", "--porcelain", "--", f"worlds/{module}"):
+            return _git(config, "rev-parse", "HEAD"), False
+        name = f"{game} {world_version}" if world_version else game
+        title = f"{'Update' if existed else 'Add'} {name} for the next release"
+        body = (f"Passed the apworld tests on the website (submission {submission_id}).\n"
+                f"Marked for the next release by {admin_name}.")
+        return _commit_and_push(config, f"{title}\n\n{body}"), True
+
+
+def remove(config: dict[str, Any], module: str, game: str, admin_name: str) -> str | None:
+    """Take the world out of the release branch again. Returns the commit, or None if it wasn't there."""
+    if not enabled(config):
+        raise ReleaseError("Pushing to the repository is not set up (APWORLD_RELEASE_ENABLED).")
+    with _lock:
+        checkout = _prepare_checkout(config)
+        if not os.path.isdir(os.path.join(checkout, "worlds", module)):
+            return None
+        _git(config, "rm", "-r", "--quiet", "--", f"worlds/{module}")
+        return _commit_and_push(config, f"Remove {game} from the next release\n\nRemoved by {admin_name}.")

@@ -138,3 +138,102 @@ class TestApworldSubmissions(TestBase):
     def test_login_without_discord_config(self) -> None:
         self.app.config["DISCORD_CLIENT_ID"] = ""
         self.assertEqual(self.client.get("/admin/login").status_code, 503)
+
+
+class TestReleaseInclusion(TestBase):
+    """"Include in next release" against a local repository standing in for GitHub."""
+
+    def setUp(self) -> None:
+        import os
+        import subprocess
+        import tempfile
+        super().setUp()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.remote = os.path.join(self.tmp.name, "remote.git")
+        seed = os.path.join(self.tmp.name, "seed")
+        git = lambda *args, cwd=seed: subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
+        os.makedirs(os.path.join(seed, "worlds", "generic"))
+        open(os.path.join(seed, "worlds", "generic", "__init__.py"), "w").close()
+        git("init", "--quiet", "-b", "main")
+        git("add", ".")
+        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "-m", "start")
+        git("clone", "--quiet", "--bare", seed, self.remote, cwd=self.tmp.name)
+        self.app.config.update(APWORLD_TESTS_ENABLED=True, ADMIN_DISCORD_IDS=["111"], APWORLD_RELEASE_ENABLED=True,
+                               APWORLD_RELEASE_REPO=self.remote, APWORLD_RELEASE_BRANCH="main", APWORLD_RELEASE_SSH_KEY="",
+                               APWORLD_RELEASE_CHECKOUT=os.path.join(self.tmp.name, "checkout"))
+        self.addCleanup(self.app.config.update, APWORLD_RELEASE_ENABLED=False)
+        TestApworldSubmissions.sign_in_as(self, "111")
+
+    def remote_files(self) -> set:
+        import subprocess
+        out = subprocess.run(["git", "ls-tree", "-r", "--name-only", "main"], cwd=self.remote, check=True,
+                             capture_output=True, text=True).stdout
+        return set(out.split())
+
+    def remote_file(self, path: str) -> str:
+        import subprocess
+        return subprocess.run(["git", "show", f"main:{path}"], cwd=self.remote, check=True,
+                              capture_output=True, text=True).stdout
+
+    def make_submission(self, state: int, data: bytes | None = None):
+        from pony.orm import db_session
+        from WebHostLib.models import ApworldSubmission
+        from WebHostLib import to_url
+        from uuid import uuid4
+        data = data or make_apworld()
+        with db_session:
+            submission = ApworldSubmission(owner=uuid4(), file_name="my_game.apworld", module="my_game", game="My Game",
+                                           world_version="1.2.3", apworld=data, sha256="x", file_size=len(data),
+                                           state=state)
+            return to_url(submission.id)
+
+    def admin_post(self, url: str):
+        page = self.client.get(url.rsplit("/", 1)[0].replace("/admin/apworlds/", "/apworlds/test/")).data.decode()
+        csrf = page.split('name="csrf" value="', 1)[1].split('"', 1)[0]
+        return self.client.post(url, data={"csrf": csrf})
+
+    def test_include_and_remove(self) -> None:
+        from pony.orm import db_session
+        from WebHostLib.models import ReleaseInclusion, SUBMISSION_PASSED
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr("my_game/__init__.py", "x = 1\n")
+            archive.writestr("my_game/__pycache__/junk.pyc", "junk")
+            archive.writestr("my_game/archipelago.json", json.dumps({"game": "My Game", "version": 7,
+                                                                     "compatible_version": 7, "authors": ["a"]}))
+        sid = self.make_submission(SUBMISSION_PASSED, buffer.getvalue())
+
+        self.assertEqual(self.admin_post(f"/admin/apworlds/{sid}/include").status_code, 302)
+        self.assertEqual(self.remote_files(), {"worlds/generic/__init__.py", "worlds/my_game/__init__.py",
+                                               "worlds/my_game/archipelago.json"})
+        self.assertEqual(json.loads(self.remote_file("worlds/my_game/archipelago.json")),
+                         {"game": "My Game", "authors": ["a"]}, "build-only manifest keys must be dropped")
+        with db_session:
+            self.assertEqual(ReleaseInclusion.get().state, "included")
+        listing = self.client.get("/admin/apworlds?show=release").data
+        self.assertIn(b"My Game", listing)
+
+        self.assertEqual(self.admin_post(f"/admin/apworlds/{sid}/include").status_code, 302)  # no change: no new commit
+
+        self.assertEqual(self.admin_post(f"/admin/apworlds/{sid}/exclude").status_code, 302)
+        self.assertEqual(self.remote_files(), {"worlds/generic/__init__.py"})
+        with db_session:
+            self.assertEqual(ReleaseInclusion.get().state, "removed")
+
+    def test_only_passed_worlds(self) -> None:
+        from WebHostLib.models import SUBMISSION_FAILED
+        sid = self.make_submission(SUBMISSION_FAILED)
+        self.admin_post(f"/admin/apworlds/{sid}/include")
+        self.assertEqual(self.remote_files(), {"worlds/generic/__init__.py"})
+
+    def test_refuses_paths_outside_the_world(self) -> None:
+        import os
+        from WebHostLib.release_inclusion import ReleaseError, _extract
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr("my_game/__init__.py", "")
+            archive.writestr("my_game/../evil.py", "")
+        with self.assertRaises(ReleaseError):
+            _extract(buffer.getvalue(), os.path.join(self.tmp.name, "worlds"), "my_game")
+        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "worlds", "evil.py")))

@@ -219,3 +219,16 @@ class AdminSession(db.Entity):
     discord_name = Required(str)
     created = Required(datetime, default=lambda: utcnow())
     expires = Required(datetime, index=True)
+
+
+class ReleaseInclusion(db.Entity):
+    """A passed apworld an admin committed to the repository for the next release."""
+    id = PrimaryKey(int, auto=True)
+    submission_id = Required(UUID, unique=True)
+    module = Required(str, index=True)
+    game = Required(str)
+    world_version = Optional(str, nullable=True)
+    state = Required(str, default="included")  # included, replaced (a newer submission of it), removed
+    commit = Optional(str, nullable=True)
+    marked_by = Required(str)
+    marked_at = Required(datetime, default=lambda: utcnow())

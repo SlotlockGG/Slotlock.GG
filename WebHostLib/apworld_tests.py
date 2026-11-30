@@ -18,8 +18,8 @@ from flask import abort, flash, redirect, render_template, request, send_file, s
 from pony.orm import commit, count, select
 
 from Utils import utcnow
-from . import app, limiter
-from .models import (AdminSession, ApworldSubmission, SUBMISSION_ERROR, SUBMISSION_FAILED, SUBMISSION_PASSED,
+from . import app, limiter, release_inclusion
+from .models import (AdminSession, ApworldSubmission, ReleaseInclusion, SUBMISSION_ERROR, SUBMISSION_FAILED, SUBMISSION_PASSED,
                      SUBMISSION_QUEUED, SUBMISSION_RUNNING)
 
 STATE_NAMES = {SUBMISSION_QUEUED: "Queued", SUBMISSION_RUNNING: "Testing", SUBMISSION_PASSED: "Passed",
@@ -140,7 +140,8 @@ def view_apworld_submission(submission: UUID):
                                and s.created < found.created) + 1
     return render_template("apworldSubmission.html", submission=found, result=parse_result(found),
                            admin=admin, queue_position=queue_position, csrf=_csrf_token(),
-                           settings=_test_settings())
+                           settings=_test_settings(), inclusion=ReleaseInclusion.get(submission_id=found.id),
+                           release_enabled=release_inclusion.enabled(app.config))
 
 
 def _test_settings() -> dict:
@@ -257,6 +258,7 @@ ADMIN_FILTERS = {
     "failed": ("Failed", (SUBMISSION_FAILED, SUBMISSION_ERROR)),
     "pending": ("Queued and testing", (SUBMISSION_QUEUED, SUBMISSION_RUNNING)),
     "all": ("All", (SUBMISSION_QUEUED, SUBMISSION_RUNNING, SUBMISSION_PASSED, SUBMISSION_FAILED, SUBMISSION_ERROR)),
+    "release": ("In the next release", ()),  # submissions committed with "Include in next release"
 }
 
 
@@ -266,12 +268,18 @@ def admin_apworlds():
     show = request.args.get("show", "passed")
     if show not in ADMIN_FILTERS:
         show = "passed"
-    states = ADMIN_FILTERS[show][1]
-    submissions = select(s for s in ApworldSubmission if s.state in states).order_by(lambda s: s.created)[:]
+    included = {i.submission_id: i for i in ReleaseInclusion.select(lambda i: i.state == "included")}
+    if show == "release":
+        submissions = sorted((s for s in (ApworldSubmission.get(id=sid) for sid in included) if s),
+                             key=lambda s: s.created)
+    else:
+        states = ADMIN_FILTERS[show][1]
+        submissions = select(s for s in ApworldSubmission if s.state in states).order_by(lambda s: s.created)[:]
     counts = {key: count(s for s in ApworldSubmission if s.state in value[1]) for key, value in ADMIN_FILTERS.items()}
+    counts["release"] = len(included)
     return render_template("adminApworlds.html", submissions=list(reversed(submissions)), show=show,
                            filters=ADMIN_FILTERS, counts=counts, admin=current_admin(), csrf=_csrf_token(),
-                           results={s.id: parse_result(s) for s in submissions})
+                           results={s.id: parse_result(s) for s in submissions}, included=included)
 
 
 def _get_submission(submission: UUID) -> ApworldSubmission:
@@ -319,3 +327,53 @@ def admin_delete_apworld(submission: UUID):
         return redirect(url_for("view_apworld_submission", submission=found.id))
     found.delete()
     return redirect(url_for("admin_apworlds"))
+
+
+# Next release
+
+@app.route("/admin/apworlds/<suuid:submission>/include", methods=["POST"])
+@admin_required
+def admin_include_apworld(submission: UUID):
+    found = _get_submission(submission)
+    if found.state != SUBMISSION_PASSED:
+        flash("Only worlds that passed their tests can be included in the next release.")
+        return redirect(url_for("view_apworld_submission", submission=found.id))
+    admin = current_admin()
+    game = found.game or found.module
+    try:
+        commit_id, changed = release_inclusion.include(app.config, found.apworld, found.module, game,
+                                                       found.world_version, str(found.id), admin.discord_name)
+    except (release_inclusion.ReleaseError, InvalidApworld, ValueError, OSError) as e:
+        app.logger.exception("Including %s in the next release failed", found.module)
+        flash(f"Could not add the world to the repository: {e}")
+        return redirect(url_for("view_apworld_submission", submission=found.id))
+    for other in ReleaseInclusion.select(lambda i: i.module == found.module and i.state == "included"):
+        if other.submission_id != found.id:
+            other.state = "replaced"
+    inclusion = ReleaseInclusion.get(submission_id=found.id)
+    if inclusion is None:
+        inclusion = ReleaseInclusion(submission_id=found.id, module=found.module, game=game, marked_by=admin.discord_name)
+    inclusion.set(state="included", commit=commit_id, world_version=found.world_version,
+                  marked_by=admin.discord_name, marked_at=utcnow())
+    flash(f"{game} is in the repository for the next release." if changed else
+          f"The repository already had exactly this version of {game}; it is marked for the next release.")
+    return redirect(url_for("view_apworld_submission", submission=found.id))
+
+
+@app.route("/admin/apworlds/<suuid:submission>/exclude", methods=["POST"])
+@admin_required
+def admin_exclude_apworld(submission: UUID):
+    found = _get_submission(submission)
+    inclusion = ReleaseInclusion.get(submission_id=found.id)
+    if inclusion is None or inclusion.state != "included":
+        return redirect(url_for("view_apworld_submission", submission=found.id))
+    try:
+        commit_id = release_inclusion.remove(app.config, found.module, inclusion.game, current_admin().discord_name)
+    except (release_inclusion.ReleaseError, OSError) as e:
+        app.logger.exception("Removing %s from the next release failed", found.module)
+        flash(f"Could not remove the world from the repository: {e}")
+        return redirect(url_for("view_apworld_submission", submission=found.id))
+    inclusion.set(state="removed", commit=commit_id or inclusion.commit)
+    flash(f"{inclusion.game} was removed from the repository." if commit_id else
+          f"{inclusion.game} was no longer in the repository; it is unmarked.")
+    return redirect(url_for("view_apworld_submission", submission=found.id))
