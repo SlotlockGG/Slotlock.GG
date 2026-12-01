@@ -1,0 +1,8 @@
+name: MoMBeginner
+game: Kingdom Hearts III
+description: Five random Melody of Memory field battles on Beginner.
+Kingdom Hearts III:
+  progression_balancing: 50
+  accessibility: full
+  melody_of_memory_checks: 5
+  melody_of_memory_difficulty: beginner

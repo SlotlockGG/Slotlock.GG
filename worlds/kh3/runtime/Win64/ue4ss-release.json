@@ -1,0 +1,7 @@
+{
+  "repository": "ashandarei/ue4ss-goa",
+  "channel": "latest",
+  "proxy_sha256": {
+    "dwmapi.dll": "027d188d2bbdd77820644d679079c876c990285cefcc59f1feb5e4d64b2e0ce8"
+  }
+}

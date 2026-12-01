@@ -1,0 +1,240 @@
+{
+  "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_01/Mesh/g_rg_symbol_01": [
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_01/mdl/MI_Generic_Emissive_Portal01",
+      "name": "MI_Generic_Emissive_Portal01",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_01/mdl/MI_rg_Arc_PortalMark01",
+      "name": "MI_rg_Arc_PortalMark01",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_01/Mesh/MI_rg_TeleportPortal01",
+      "name": "MI_rg_TeleportPortal01",
+      "className": "MaterialInstanceConstant"
+    }
+  ],
+  "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_02/Mesh/g_rg_symbol_02": [
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_02/mdl/MI_Generic_Emissive_Portal02",
+      "name": "MI_Generic_Emissive_Portal02",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_02/mdl/MI_rg_Arc_PortalMark02",
+      "name": "MI_rg_Arc_PortalMark02",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_02/Mesh/MI_rg_TeleportPortal02",
+      "name": "MI_rg_TeleportPortal02",
+      "className": "MaterialInstanceConstant"
+    }
+  ],
+  "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_03/Mesh/g_rg_symbol_03": [
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_03/mdl/MI_Generic_Emissive_Portal03",
+      "name": "MI_Generic_Emissive_Portal03",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_03/mdl/MI_rg_Arc_PortalMark03",
+      "name": "MI_rg_Arc_PortalMark03",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_03/Mesh/MI_rg_TeleportPortal03",
+      "name": "MI_rg_TeleportPortal03",
+      "className": "MaterialInstanceConstant"
+    }
+  ],
+  "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_04/Mesh/g_rg_symbol_04": [
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_04/mdl/MI_Generic_Emissive_Portal04",
+      "name": "MI_Generic_Emissive_Portal04",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_04/mdl/MI_rg_Arc_PortalMark04",
+      "name": "MI_rg_Arc_PortalMark04",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_04/Mesh/MI_rg_TeleportPortal04",
+      "name": "MI_rg_TeleportPortal04",
+      "className": "MaterialInstanceConstant"
+    }
+  ],
+  "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_05/Mesh/g_rg_symbol_05": [
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_05/mdl/MI_Generic_Emissive_Portal05",
+      "name": "MI_Generic_Emissive_Portal05",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_05/mdl/MI_rg_Arc_PortalMarkA05",
+      "name": "MI_rg_Arc_PortalMarkA05",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_05/Mesh/MI_rg_TeleportPortal05",
+      "name": "MI_rg_TeleportPortal05",
+      "className": "MaterialInstanceConstant"
+    }
+  ],
+  "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_06/Mesh/g_rg_symbol_06": [
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_06/mdl/MI_Generic_Emissive_Portal06",
+      "name": "MI_Generic_Emissive_Portal06",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_06/mdl/MI_rg_Arc_PortalMark06",
+      "name": "MI_rg_Arc_PortalMark06",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_06/Mesh/MI_rg_TeleportPortal06",
+      "name": "MI_rg_TeleportPortal06",
+      "className": "MaterialInstanceConstant"
+    }
+  ],
+  "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_07/Mesh/g_rg_symbol_07": [
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_07/mdl/MI_Generic_Emissive_Portal07",
+      "name": "MI_Generic_Emissive_Portal07",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_07/mdl/MI_rg_Arc_PortalMark07",
+      "name": "MI_rg_Arc_PortalMark07",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_07/Mesh/MI_rg_TeleportPortal07",
+      "name": "MI_rg_TeleportPortal07",
+      "className": "MaterialInstanceConstant"
+    }
+  ],
+  "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_08/Mesh/g_rg_symbol_08": [
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_08/mdl/MI_Generic_Emissive_Portal08",
+      "name": "MI_Generic_Emissive_Portal08",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_08/mdl/MI_rg_Arc_PortalMark08",
+      "name": "MI_rg_Arc_PortalMark08",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_08/Mesh/MI_rg_TeleportPortal08",
+      "name": "MI_rg_TeleportPortal08",
+      "className": "MaterialInstanceConstant"
+    }
+  ],
+  "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_09/Mesh/g_rg_symbol_09": [
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_09/mdl/MI_Generic_Emissive_Portal09",
+      "name": "MI_Generic_Emissive_Portal09",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_09/mdl/MI_rg_Arc_PortalMark09",
+      "name": "MI_rg_Arc_PortalMark09",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_09/Mesh/MI_rg_TeleportPortal09",
+      "name": "MI_rg_TeleportPortal09",
+      "className": "MaterialInstanceConstant"
+    }
+  ],
+  "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_10/Mesh/g_rg_symbol_10": [
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_10/mdl/MI_Generic_Emissive_Portal10",
+      "name": "MI_Generic_Emissive_Portal10",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_10/mdl/MI_rg_Arc_PortalMark10",
+      "name": "MI_rg_Arc_PortalMark10",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_10/Mesh/MI_rg_TeleportPortal10",
+      "name": "MI_rg_TeleportPortal10",
+      "className": "MaterialInstanceConstant"
+    }
+  ],
+  "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_11/Mesh/g_rg_symbol_11": [
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_11/mdl/MI_Generic_Emissive_Portal11",
+      "name": "MI_Generic_Emissive_Portal11",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_11/mdl/MI_rg_Arc_PortalMark11",
+      "name": "MI_rg_Arc_PortalMark11",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_11/Mesh/MI_rg_TeleportPortal11",
+      "name": "MI_rg_TeleportPortal11",
+      "className": "MaterialInstanceConstant"
+    }
+  ],
+  "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_12/Mesh/g_rg_symbol_12": [
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_12/mdl/MI_Generic_Emissive_Portal12",
+      "name": "MI_Generic_Emissive_Portal12",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_12/mdl/MI_rg_Arc_PortalMark12",
+      "name": "MI_rg_Arc_PortalMark12",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_12/Mesh/MI_rg_TeleportPortal12",
+      "name": "MI_rg_TeleportPortal12",
+      "className": "MaterialInstanceConstant"
+    }
+  ],
+  "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_13/Mesh/g_rg_symbol_13": [
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_13/mdl/MI_Generic_Emissive_Portal13",
+      "name": "MI_Generic_Emissive_Portal13",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_13/mdl/MI_rg_Arc_PortalMark13",
+      "name": "MI_rg_Arc_PortalMark13",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_13/Mesh/MI_rg_TeleportPortal13",
+      "name": "MI_rg_TeleportPortal13",
+      "className": "MaterialInstanceConstant"
+    }
+  ],
+  "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_14/Mesh/g_rg_symbol_14": [
+    {
+      "package": "/Game/Maps/rg_DLC/gimmick/g_rg_symbol_13/mdl/MI_Generic_Emissive_Portal13",
+      "name": "MI_Generic_Emissive_Portal13",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_14/Mesh/MI_rg_Arc_PortalMark14",
+      "name": "MI_rg_Arc_PortalMark14",
+      "className": "MaterialInstanceConstant"
+    },
+    {
+      "package": "/Game/Maps/GardenOfAssemblage/uasset/Actors/g_rg_symbol_14/Mesh/MI_rg_TeleportPortal14",
+      "name": "MI_rg_TeleportPortal14",
+      "className": "MaterialInstanceConstant"
+    }
+  ]
+}
