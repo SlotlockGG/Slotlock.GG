@@ -76,7 +76,9 @@ app.config["PONY"] = {
     'filename': os.path.abspath('ap.db3'),
     'create_db': True
 }
-app.config["MAX_ROLL"] = 20
+app.config["MAX_ROLL"] = 20  # players per game on the generate page (lobbies have no limit)
+# Lobbies with more YAMLs than this must be generated locally; 0 means no limit
+app.config["LOBBY_SERVER_GENERATION_YAML_LIMIT"] = 0
 app.config["CACHE_TYPE"] = "SimpleCache"
 app.config["CACHE_DEFAULT_TIMEOUT"] = 300  # 5 minutes default
 app.config["CACHE_KEY_PREFIX"] = "multiworld_"

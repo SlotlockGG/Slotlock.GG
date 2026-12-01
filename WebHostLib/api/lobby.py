@@ -27,7 +27,10 @@ from WebHostLib import app, limiter
 from WebHostLib.game_tags import blocked_games, lobby_allows, yaml_games
 
 APWORLD_MAX_SIZE = 60 * 1024 * 1024  # 60 MB - leaves headroom under 64 MB global limit
-LOBBY_LOCAL_GENERATION_YAML_LIMIT = 25
+def too_many_for_server_generation(yaml_count: int) -> bool:
+    """Whether a lobby this big has to be generated locally (LOBBY_SERVER_GENERATION_YAML_LIMIT, 0 = no limit)."""
+    limit = app.config["LOBBY_SERVER_GENERATION_YAML_LIMIT"]
+    return bool(limit) and yaml_count > limit
 AUXILIARY_APWORLD_LIMIT = 5
 META_YAML_MAX_SIZE = 1024 * 1024
 YAML_PLAYER_NAME_MAX_LENGTH = 16
@@ -1116,7 +1119,8 @@ def lobby_status(lobby: UUID):
             for a in auxiliaries
         ],
         "has_custom": has_custom,
-        "force_local_generation": has_custom or total_yamls > LOBBY_LOCAL_GENERATION_YAML_LIMIT,
+        "force_local_generation": has_custom or too_many_for_server_generation(total_yamls),
+        "server_generation_yaml_limit": app.config["LOBBY_SERVER_GENERATION_YAML_LIMIT"],
         "race": lobby.race,
         "server_opts": server_opts,
         "gen_opts": gen_opts,
@@ -1723,15 +1727,11 @@ def lobby_generate(lobby: UUID):
     if not all_yamls:
         return jsonify({"error": "No YAMLs uploaded yet"}), 400
 
-    if len(all_yamls) > LOBBY_LOCAL_GENERATION_YAML_LIMIT:
+    if too_many_for_server_generation(len(all_yamls)):
+        limit = app.config["LOBBY_SERVER_GENERATION_YAML_LIMIT"]
         return jsonify({
-            "error": f"Lobbies with more than {LOBBY_LOCAL_GENERATION_YAML_LIMIT} YAMLs must be generated locally. "
+            "error": f"Lobbies with more than {limit} YAMLs must be generated locally. "
                      "Use 'Download Package', generate locally, then upload the result."
-        }), 400
-
-    if len(all_yamls) > app.config["MAX_ROLL"]:
-        return jsonify({
-            "error": f"Too many YAMLs ({len(all_yamls)}). Maximum is {app.config['MAX_ROLL']}."
         }), 400
 
     options = {}
@@ -1863,7 +1863,7 @@ def lobby_update_settings(lobby: UUID):
 
     if "max_players" in data:
         try:
-            new_max = max(0, min(int(data["max_players"]), 100))
+            new_max = max(0, int(data["max_players"]))  # 0 = no limit
             if new_max > 0:
                 current_count = count(p for p in LobbyPlayer if p.lobby == lobby)
                 if new_max < current_count:

@@ -163,7 +163,7 @@ def lobby_create():
         race = bool(request.form.get('race'))
 
         try:
-            max_players = max(0, min(int(request.form.get('max_players', 0) or 0), 100))
+            max_players = max(0, int(request.form.get('max_players', 0) or 0))  # 0 = no limit
         except (ValueError, TypeError):
             max_players = 0
 
@@ -254,7 +254,9 @@ def lobby_view(lobby: UUID):
     player_count = count(p for p in LobbyPlayer if p.lobby == lobby)
     has_custom = bool(count(y for y in LobbyYaml if y.lobby == lobby and y.is_custom))
     has_upgrade_apworld = bool(count(a for a in LobbyApworld if a.lobby == lobby and not a.yaml.is_custom))
-    force_local_generation = has_custom or has_upgrade_apworld or bool(lobby.auxiliary_apworlds) or yaml_count > 25
+    from WebHostLib.api.lobby import too_many_for_server_generation
+    large_lobby = too_many_for_server_generation(yaml_count)
+    force_local_generation = has_custom or has_upgrade_apworld or bool(lobby.auxiliary_apworlds) or large_lobby
     is_full = lobby.max_players > 0 and player_count >= lobby.max_players
 
     meta = json.loads(lobby.meta)
@@ -279,6 +281,8 @@ def lobby_view(lobby: UUID):
         player_count=player_count,
         has_custom=has_custom,
         force_local_generation=force_local_generation,
+        large_lobby=large_lobby,
+        server_generation_yaml_limit=app.config["LOBBY_SERVER_GENERATION_YAML_LIMIT"],
         is_full=is_full,
         server_opts=server_opts,
         gen_opts=gen_opts,

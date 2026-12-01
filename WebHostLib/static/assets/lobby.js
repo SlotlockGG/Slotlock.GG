@@ -623,7 +623,10 @@
         if (localRequiredNotice) localRequiredNotice.style.display = forceLocalGeneration ? "" : "none";
         if (localRequiredText) localRequiredText.style.display = forceLocalGeneration ? "" : "none";
         if (localAlternativeText) localAlternativeText.style.display = forceLocalGeneration ? "none" : "";
-        if (largeLobbyNotice) largeLobbyNotice.style.display = data.total_yamls > 25 ? "" : "none";
+        if (largeLobbyNotice) {
+            const limit = data.server_generation_yaml_limit || 0;  // 0 = no limit
+            largeLobbyNotice.style.display = limit && data.total_yamls > limit ? "" : "none";
+        }
         if (hasCustomYamls) {
             const missingGames = new Set();
             const upgradeGames = new Map(); // game name → version_warning string
