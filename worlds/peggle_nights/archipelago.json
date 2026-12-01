@@ -1,0 +1,10 @@
+{
+  "authors": [
+    "SerpentAI"
+  ],
+  "flags": [],
+  "game": "Peggle Nights",
+  "idgb_id": 14813,
+  "minimum_ap_version": "0.6.7",
+  "world_version": "2.0.0"
+}
