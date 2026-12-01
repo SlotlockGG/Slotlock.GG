@@ -1034,40 +1034,49 @@ GEN_1_TYPES = [
     "Fairy", "Steel", "Dark"
 ]
 
-# Ordered list of all supported game regions (index used for item IDs)
-GAME_REGIONS = [
-    "Kanto", "Johto", "Hoenn", "Sinnoh", "Unova",
-    "Kalos", "Alola", "Galar", "Hisui", "Paldea"
+# ── Region data (single source of truth) ────────────────────────────────────
+# Each region defines its Pokedex ID range, starters, and generation number.
+# All other region-related structures are derived from this dict.
+REGION_DATA: dict[str, dict] = {
+    "Kanto":  {"range": (1, 151),     "starters": ["Bulbasaur", "Charmander", "Squirtle"], "gen": 1},
+    "Johto":  {"range": (152, 251),   "starters": ["Chikorita", "Cyndaquil", "Totodile"],  "gen": 2},
+    "Hoenn":  {"range": (252, 386),   "starters": ["Treecko", "Torchic", "Mudkip"],        "gen": 3},
+    "Sinnoh": {"range": (387, 493),   "starters": ["Turtwig", "Chimchar", "Piplup"],       "gen": 4},
+    "Unova":  {"range": (494, 649),   "starters": ["Snivy", "Tepig", "Oshawott"],          "gen": 5},
+    "Kalos":  {"range": (650, 721),   "starters": ["Chespin", "Fennekin", "Froakie"],       "gen": 6},
+    "Alola":  {"range": (722, 809),   "starters": ["Rowlet", "Litten", "Popplio"],          "gen": 7},
+    "Galar":  {"range": (810, 898),   "starters": ["Grookey", "Scorbunny", "Sobble"],       "gen": 8},
+    "Hisui":  {"range": (899, 905),   "starters": [],                                       "gen": 8},
+    "Paldea": {"range": (906, 1025),  "starters": ["Sprigatito", "Fuecoco", "Quaxly"],      "gen": 9},
+}
+
+# Derived structures — kept as module-level constants for backward compatibility and performance
+GAME_REGIONS: list[str] = list(REGION_DATA.keys())
+REGION_RANGES: dict[str, tuple[int, int]] = {r: d["range"] for r, d in REGION_DATA.items()}
+STARTERS_BY_REGION: dict[str, list[str]] = {r: d["starters"] for r, d in REGION_DATA.items()}
+
+# How many Pokemon each region actually contributes. Counted from POKEMON_DATA rather
+# than from (hi - lo + 1) so it stays honest if a dex range ever has gaps.
+REGION_MON_COUNTS: dict[str, int] = {
+    region: sum(1 for m in POKEMON_DATA if lo <= m["id"] <= hi)
+    for region, (lo, hi) in REGION_RANGES.items()
+}
+
+# A region with fewer than this many Pokemon is "degenerate": its location pool is too
+# small and too deeply self-gated to seed a heavy lock stack's progression chain, and
+# level-based badge gating stops differentiating anything. Today only Hisui (7 mons)
+# is under it; the next smallest region is Kalos at 72. Used by _select_active_regions
+# (keeps a micro-region from being rolled as the *only* region) and by
+# _prune_invalid_gates (drops badge_level_gating).
+MICRO_REGION_MON_THRESHOLD = 20
+
+# Generation-based grouping (Gen 8 = Galar + Hisui as a single unit).
+# Used by random_region_count when group_hisui_galar is enabled.
+_gen_numbers = sorted(set(d["gen"] for d in REGION_DATA.values()))
+GAME_GENERATIONS: list[list[str]] = [
+    [r for r, d in REGION_DATA.items() if d["gen"] == gen]
+    for gen in _gen_numbers
 ]
-
-# Inclusive Pokedex ID ranges for each region
-REGION_RANGES = {
-    "Kanto": (1, 151),
-    "Johto": (152, 251),
-    "Hoenn": (252, 386),
-    "Sinnoh": (387, 493),
-    "Unova": (494, 649),
-    "Kalos": (650, 721),
-    "Alola": (722, 809),
-    "Galar": (810, 898),
-    "Hisui": (899, 905),
-    "Paldea": (906, 1025),
-}
-
-# Canonical starters for each region (by name, must match POKEMON_DATA entries)
-# Hisui has no traditional starters (PLA starters come from other region IDs)
-STARTERS_BY_REGION = {
-    "Kanto": ["Bulbasaur", "Charmander", "Squirtle"],
-    "Johto": ["Chikorita", "Cyndaquil", "Totodile"],
-    "Hoenn": ["Treecko", "Torchic", "Mudkip"],
-    "Sinnoh": ["Turtwig", "Chimchar", "Piplup"],
-    "Unova": ["Snivy", "Tepig", "Oshawott"],
-    "Kalos": ["Chespin", "Fennekin", "Froakie"],
-    "Alola": ["Rowlet", "Litten", "Popplio"],
-    "Galar": ["Grookey", "Scorbunny", "Sobble"],
-    "Hisui": [],
-    "Paldea": ["Sprigatito", "Fuecoco", "Quaxly"],
-}
 
 def get_pokemon_region(mon_id: int) -> str:
     for region_name, (low, high) in REGION_RANGES.items():
@@ -1088,12 +1097,14 @@ LEGENDARY_SUB_IDS: frozenset = frozenset([
     144, 145, 146,                                          # Kanto bird trio
     243, 244, 245,                                          # Johto beast trio
     377, 378, 379, 380, 381,                                # Hoenn regis + eon duo
-    480, 481, 482, 485, 486, 488, 489,                     # Sinnoh lake guardians + others
+    480, 481, 482, 485, 486, 488,                     # Sinnoh lake guardians + others
     638, 639, 640, 641, 642, 645,                           # Unova swords of justice + forces of nature
+    772, 773,                                              # Type: Null, Silvally (Alola synthetic legendaries)
     785, 786, 787, 788,                                     # Alola tapus
     891, 892,                                               # Galar kubfu / urshifu
     894, 895, 896, 897,                                     # Galar regis + horses
     905,                                                    # Hisui enamorus
+    1014, 1015, 1016, 1017,                                # Paldea loyal three + Ogerpon (Teal Mask)
     1001, 1002, 1003, 1004,                                 # Paldea ruinous quartet
 ])
 
@@ -1104,6 +1115,7 @@ LEGENDARY_BOX_IDS: frozenset = frozenset([
     483, 484, 487,                                          # Dialga, Palkia, Giratina
     643, 644, 646,                                          # Reshiram, Zekrom, Kyurem
     716, 717, 718,                                          # Xerneas, Yveltal, Zygarde
+    789, 790,                                              # Cosmog, Cosmoem (evolve into Solgaleo/Lunala)
     791, 792, 800,                                          # Solgaleo, Lunala, Necrozma
     888, 889, 890, 898,                                     # Zacian, Zamazenta, Eternatus, Calyrex
     1007, 1008, 1024,                                       # Koraidon, Miraidon, Terapagos
@@ -1113,6 +1125,7 @@ LEGENDARY_MYTHIC_IDS: frozenset = frozenset([
     151,                                                    # Mew
     251,                                                    # Celebi
     385, 386,                                               # Jirachi, Deoxys
+    489,                                                    # Phione (PokeAPI is_mythical; was mis-tiered as sub-legendary)
     490, 491, 492, 493,                                     # Manaphy, Darkrai, Shaymin, Arceus
     494,                                                    # Victini
     647, 648, 649,                                          # Keldeo, Meloetta, Genesect
@@ -1129,6 +1142,7 @@ BABY_IDS: frozenset = frozenset([
     236, 238, 239, 240,                                     # Tyrogue, Smoochum, Elekid, Magby
     298, 360,                                               # Azurill, Wynaut
     406, 433, 438, 439, 440, 446, 447, 458,                 # Gen 4 babies
+    848,                                                    # Toxel (Gen 8 baby)                 # Gen 4 babies
 ])
 
 # Trade-evolved Pokémon — require Link Cable
@@ -1137,7 +1151,9 @@ TRADE_EVO_IDS: frozenset = frozenset([
     186, 199, 208, 212, 230, 233,                           # Gen 2: Politoed, Slowking, Steelix, Scizor, Kingdra, Porygon2
     367, 368,                                               # Gen 3: Huntail, Gorebyss
     464, 466, 467, 474, 477,                                # Gen 4: Rhyperior, Electivire, Magmortar, Porygon-Z, Dusknoir
-    526, 534, 589, 590,                                     # Gen 5: Gigalith, Conkeldurr, Escavalier, Accelgor
+    526, 534, 589, 617,                                     # Gen 5: Gigalith, Conkeldurr, Escavalier, Accelgor
+    683, 685,                                              # Gen 6: Aromatisse, Slurpuff (item trade evolutions)
+    709, 711,                                               # Gen 6: Trevenant, Gourgeist
 ])
 
 # Fossil Pokémon — require Fossil Restorer
@@ -1154,6 +1170,7 @@ FOSSIL_IDS: frozenset = frozenset([
 ULTRA_BEAST_IDS: frozenset = frozenset([
     793, 794, 795, 796, 797, 798, 799,                      # Nihilego → Guzzlord
     800,                                                    # Necrozma
+    803, 804,                                              # Poipole, Naganadel (USUM Ultra Beasts)
     805, 806,                                               # Stakataka, Blacephalon
 ])
 
