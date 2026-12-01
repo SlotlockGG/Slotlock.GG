@@ -78,6 +78,51 @@ class Sparrowsanity(Toggle):
     display_name = "Sparrowsanity"
 
 
+class BallPalette(Choice):
+    """Colours of the balls (cosmetic only).
+    vanilla: the game's own colours.
+    random_theme: one of the themes below, picked by the randomizer.
+    random_colors: completely random colours.
+    Or pick a theme by name."""
+    display_name = "Ball Palette"
+    option_vanilla = 0
+    option_random_theme = 1
+    option_random_colors = 2
+    option_pastel = 3
+    option_neon = 4
+    option_sunset = 5
+    option_ocean = 6
+    option_forest = 7
+    option_candy = 8
+    option_monochrome = 9
+    option_autumn = 10
+    option_galaxy = 11
+    option_retro = 12
+    option_rainbow = 13
+    option_ice = 14
+    option_fire = 15
+    option_halloween = 16
+    option_festive = 17
+    option_earth = 18
+    option_royal = 19
+    option_bubblegum = 20
+    option_toxic = 21
+    option_vaporwave = 22
+    default = 1
+
+
+class EarlyHandVacuum(Choice):
+    """Force the Hand Vacuum into the first sphere of the multiworld.
+    off: placed normally.
+    early: in sphere 1, in any player's world.
+    local_early: in sphere 1, in your own world."""
+    display_name = "Early Hand Vacuum"
+    option_off = 0
+    option_early = 1
+    option_local_early = 2
+    default = 0
+
+
 class StartWithHandUpgrades(Toggle):
     """Start with level 1 of each hand upgrade: Quick Hands, Big Pockets, Quick Grab,
     Vacuum Collect, Long Arms and Ball Magnet. Those levels are removed from the item pool;
@@ -96,7 +141,7 @@ class BallVacuumCount(Range):
 class RobotVacuumCount(Range):
     """How many Robot Vacuums are placed in the item pool (vanilla: 8)."""
     display_name = "Robot Vacuum Count"
-    range_start = 1
+    range_start = 0
     range_end = 8
     default = 8
 
@@ -184,6 +229,8 @@ class PlayroomsOptions(PerGameCommonOptions):
     logic_difficulty: LogicDifficulty
     flashlight: FlashlightMode
     start_with_hand_upgrades: StartWithHandUpgrades
+    early_hand_vacuum: EarlyHandVacuum
+    ball_palette: BallPalette
     sparrowsanity: Sparrowsanity
     ball_vacuum_count: BallVacuumCount
     robot_vacuum_count: RobotVacuumCount
@@ -201,8 +248,8 @@ class PlayroomsOptions(PerGameCommonOptions):
 option_groups = [
     OptionGroup("Goal", [Goal, PitsRequired, BallPercentage]),
     OptionGroup("Locations", [RoomPercentStep, Sparrowsanity]),
-    OptionGroup("Logic", [LogicDifficulty, FlashlightMode, StartWithHandUpgrades, PriceScale]),
+    OptionGroup("Logic", [LogicDifficulty, FlashlightMode, StartWithHandUpgrades, EarlyHandVacuum, PriceScale]),
     OptionGroup("Item Pool", [BallVacuumCount, RobotVacuumCount, ChargingStationCount,
                               TrapPercentage, CashWeight, BonusBallsWeight, BuffWeight, BallPickUpWeight]),
-    OptionGroup("Game", [GameMode, DeathLink]),
+    OptionGroup("Game", [GameMode, DeathLink, BallPalette]),
 ]

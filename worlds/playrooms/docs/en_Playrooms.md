@@ -8,7 +8,8 @@ Every purchase and milestone sends a check instead of giving its vanilla reward:
 - **Ball pits:** filling each of the 8 ball pits. The vanilla pit rewards (Sprint, Coffee Machine, Crouch, Fruit Basket) are items.
 - **shop.exe:** every tool purchase (Flashlight, Push Broom, 3 Ball Vacuums, Hand Vacuum, Scanner, 3 Charging Stations, 8 Robot Vacuums).
 - **skills.exe:** every level of every skill (214 levels). Skills come back as *Progressive* items.
-- **Key board:** each of the 6 door keys. The keys themselves are items, and every key board slot can be bought at any time (you only need the money).
+- **Rooms are items:** each door opens with its room's *Access* item (e.g. *Waiting Area Access*). The key board in
+  the Playroom sells nothing; access only comes from the multiworld.
 - **Ball vents and day clocks:** unlocking each of the 9 vents and 9 clocks. Each is its own item.
 - **Finds:** picking up each of the 14 furniture collectables (furniture becomes filler). Optional: the 20 sparrows.
 
@@ -22,10 +23,29 @@ count toward room % and pit checks like balls you deposited yourself.
 
 Configurable: fill the final pit, fill all pits, fill X pits, or collect X% of all balls.
 
+## Only the rooms the goal needs
+
+Each seed keeps the Playroom plus random rooms until they hold enough balls for the goal, and then one more room.
+The other rooms leave the seed completely: no Access item, no room % checks, and none of their vents, clocks,
+furniture or sparrows. Their doors stay shut. Pits the goal doesn't need (e.g. pits 6-8 for a 5-pit goal) are
+removed too, together with shop and skill slots that need those pits filled.
+
+skills.exe never waits for a room: every skill level only needs money, its tool and the levels before it.
+shop.exe slots that the game ties to a removed room's door are kept; the mod lifts that door requirement. If the kept rooms don't hold enough balls to pay for every purchase at your *Price Scale*, prices
+are lowered automatically until they do.
+
+*Early Hand Vacuum* can force the Hand Vacuum into sphere 1, either anywhere in the multiworld or in your own world.
+
+## Ball colours
+
+*Ball Palette* recolours every ball (cosmetic only): the game's own colours, a theme picked by the randomizer,
+completely random colours, or a named theme (pastel, neon, sunset, ocean, forest, candy, monochrome, autumn,
+galaxy, retro, rainbow, ice, fire, halloween, festive, earth, royal, bubblegum, toxic, vaporwave).
+
 ## Logic notes
 
 - Money is one per ball. Purchases are in logic once the rooms you can open hold enough balls to pay for that purchase and every cheaper one.
-- Shop and skill slots keep their vanilla unlock rules (door keys, tools, full pits).
+- Skill slots need money, their tool and earlier levels (no room requirements). Shop slots keep their vanilla unlock rules (room access, tools, full pits), except room requirements for removed rooms.
 - No ball pit is in logic until you have level 1 of each hand upgrade (Quick Hands, Big Pockets, Quick Grab,
   Vacuum Collect, Long Arms, Ball Magnet). The *Start With Hand Upgrades* option gives you those six levels
   at the start instead.

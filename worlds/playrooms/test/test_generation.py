@@ -4,11 +4,12 @@ from . import PlayroomsTestBase
 class TestDefault(PlayroomsTestBase):
     options = {}
 
-    def test_keys_gate_rooms(self) -> None:
+    def test_access_gates_rooms(self) -> None:
+        room = next(r for r in sorted(self.world.kept_rooms) if r != "Playroom")
         self.collect_by_name(["Flashlight"])
-        self.assertFalse(self.can_reach_region("Hotel"))
-        self.collect_by_name(["Key: 3rd Door on the Left"])
-        self.assertTrue(self.can_reach_region("Hotel"))
+        self.assertFalse(self.can_reach_region(room))
+        self.collect_by_name([f"{room} Access"])
+        self.assertTrue(self.can_reach_region(room))
 
     def test_skill_needs_tool(self) -> None:
         self.assertFalse(self.can_reach_location("Skills: Hand Vacuum Tank Size Level 1"))
@@ -42,3 +43,19 @@ class TestStartWithHandUpgrades(PlayroomsTestBase):
         start = {i.name for i in self.multiworld.precollected_items[self.player]}
         for name in self.world.starter_items:
             self.assertIn(name, start)
+
+
+class TestSmallSeedTrimsRooms(PlayroomsTestBase):
+    options = {"goal": "pit_count", "pits_required": 2}
+
+    def test_only_needed_rooms(self) -> None:
+        kept = self.world.kept_rooms
+        self.assertIn("Playroom", kept)
+        self.assertLess(len(kept), 7)
+        names = {loc.name for loc in self.multiworld.get_locations(self.player)}
+        self.assertNotIn("Ball Pit 3", " ".join(n for n in names if n.startswith("Ball Pit")))
+        self.assertFalse(any(n.startswith("Key Board") for n in names))
+        pool = {i.name for i in self.multiworld.itempool if i.player == self.player}
+        for _, disp, _, key in __import__("worlds.playrooms.data", fromlist=["ROOMS"]).ROOMS:
+            if key and disp not in kept:
+                self.assertNotIn(key, pool)
