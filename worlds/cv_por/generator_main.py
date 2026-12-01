@@ -35,7 +35,8 @@ def generate_early(world) -> None:
         world.options.add_boss_keys.value = passthrough["add_bosskeys"]
         world.options.removed_boss_keys.value = passthrough["disabled_bosskeys"]
         world.options.open_throne.value = passthrough["open_throne"]
-        world.options.early_open_castle = passthrough["early_castle"]
+        world.options.early_open_castle.value = passthrough["early_castle"]
+        world.options.exclude_locations.value = passthrough["excluded_locs"]
 
         world.connected_doors = passthrough["door_map"]
         world.portrait_connections["City of Haze"] = passthrough["hub_portrait"]
@@ -49,6 +50,8 @@ def generate_early(world) -> None:
         world.portrait_connections["Nest of Evil"] = passthrough["passage_portrait"]
     setup_game(world)
     world.auth_id = world.random.getrandbits(32)
+    world.important_quests = sorted(world.important_quests)
+    world.quest_requirements = sorted(world.quest_requirements)
 
 
 def create_regions(world) -> None:
@@ -256,6 +259,7 @@ def fill_slot_data(world) -> Dict[str, typing.Any]:
         "disabled_bosskeys": world.options.removed_boss_keys.value,
         "open_throne": world.options.open_throne.value,
         "early_castle": world.options.early_open_castle.value,
+        "excluded_locs": world.options.exclude_locations.value,
 
         "door_map": world.connected_doors,
         "hub_portrait": world.portrait_connections["City of Haze"],
