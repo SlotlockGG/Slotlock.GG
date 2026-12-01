@@ -46,6 +46,6 @@ galaxy, retro, rainbow, ice, fire, halloween, festive, earth, royal, bubblegum, 
 
 - Money is one per ball. Purchases are in logic once the rooms you can open hold enough balls to pay for that purchase and every cheaper one.
 - Skill slots need money, their tool and earlier levels (no room requirements). Shop slots keep their vanilla unlock rules (room access, tools, full pits), except room requirements for removed rooms.
-- No ball pit is in logic until you have level 1 of each hand upgrade (Quick Hands, Big Pockets, Quick Grab,
+- No ball pit is in logic until you have level 1 of any three hand upgrades (Quick Hands, Big Pockets, Quick Grab,
   Vacuum Collect, Long Arms, Ball Magnet). The *Start With Hand Upgrades* option gives you those six levels
   at the start instead.

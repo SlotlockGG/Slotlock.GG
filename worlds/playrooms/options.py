@@ -65,7 +65,7 @@ class LogicDifficulty(Choice):
 class FlashlightMode(Choice):
     """
     start_with: you start with the Flashlight and it is not in the item pool.
-    randomized: the Flashlight is in the item pool and is logically required for every room except the Playroom.
+    randomized: the Flashlight is in the item pool (it is only needed for the Flashlight upgrades in skills.exe).
     """
     display_name = "Flashlight"
     option_start_with = 0

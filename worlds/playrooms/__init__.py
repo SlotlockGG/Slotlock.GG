@@ -147,8 +147,7 @@ class PlayroomsWorld(World):
     # ------------------------------------------------------------------ helpers
     def _room_access(self, room: str) -> Callable[[CollectionState], bool]:
         key = next(r[3] for r in ROOMS if r[1] == room)
-        need_light = self.options.flashlight == self.options.flashlight.option_randomized and room != "Playroom"
-        reqs = [x for x in (key, "Flashlight" if need_light else None) if x]
+        reqs = [key] if key else []  # the Flashlight is not needed to enter rooms
         return lambda state: state.has_all(reqs, self.player)
 
     def reachable_balls(self, state: CollectionState) -> int:
@@ -185,7 +184,8 @@ class PlayroomsWorld(World):
         need = PIT_CUMULATIVE[i]
         tier = {4: 1, 5: 2, 6: 2, 7: 3}.get(i, 0)
         starters = self.starter_items
-        return lambda state: state.has_all(starters, self.player) and self.reachable_balls(state) >= need \
+        # Any 3 of the 6 starting hand upgrades.
+        return lambda state: state.has_from_list(starters, self.player, 3) and self.reachable_balls(state) >= need \
             and self._tier(state, tier)
 
     def _money_rule(self, name: str) -> Callable[[CollectionState], bool]:
