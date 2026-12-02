@@ -31,10 +31,10 @@ except ImportError:
 
 _LAUNCHER_CACHE_PATH = user_path("data", "world_launcher_cache.json.gz")
 _DEFAULT_ICON_PATH = local_path("data", "icon.png")
-_LAUNCHER_ICON_CACHE_DIR = os.path.join(tempfile.gettempdir(), "mwgg_launcher_icons")
+_LAUNCHER_ICON_CACHE_DIR = os.path.join(tempfile.gettempdir(), "slotlock_launcher_icons")
 _LAUNCHER_CACHE_SCHEMA = 3
 
-_COMPONENT_ORIGIN_ATTRIBUTE = "_mwgg_component_origin"
+_COMPONENT_ORIGIN_ATTRIBUTE = "_slotlock_component_origin"
 _COMPONENT_ORIGIN_BUILTIN = "builtin"
 _COMPONENT_ORIGIN_WORLD = "world"
 _COMPONENT_ORIGIN_OTHER = "other"
@@ -368,7 +368,7 @@ components: ComponentList = ComponentList([
     Component('Launcher', 'Launcher', component_type=Type.HIDDEN),
     # Core
     Component('Host', 'MultiServer', f'{apfilename}Server', cli=True,
-              file_identifier=SuffixIdentifier('.archipelago', '.mwgg', '.zip'),
+              file_identifier=SuffixIdentifier('.archipelago', '.zip'),
               description="Host a generated multiworld on your computer."),
     Component('Generate', 'Generate', cli=True,
               description="Generate a multiworld with the YAMLs in the players folder."),

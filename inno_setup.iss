@@ -90,7 +90,6 @@ Type: filesandordirs; Name: "{app}\SNI\lua*"
 
 [Registry]
 
-Root: HKCR; Subkey: ".mwgg";                                      ValueData: "{#MyAppName}multidata";        Flags: uninsdeletevalue; ValueType: string;  ValueName: "";
 Root: HKCR; Subkey: "{#MyAppName}multidata";                     ValueData: "{#MyAppName} Server Data";      Flags: uninsdeletekey;   ValueType: string;  ValueName: "";
 Root: HKCR; Subkey: "{#MyAppName}multidata\DefaultIcon";         ValueData: "{app}\{#MyAppFile}Server.exe,0";                         ValueType: string;  ValueName: "";
 Root: HKCR; Subkey: "{#MyAppName}multidata\shell\open\command";  ValueData: """{app}\{#MyAppFile}Server.exe"" ""%1""";                ValueType: string;  ValueName: "";

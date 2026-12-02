@@ -77,7 +77,7 @@
 #CACHE_REDIS_URL: "redis://localhost:6379/0"
 
 # Host Address.  This is the address encoded into the patch that will be used for client auto-connect.
-#HOST_ADDRESS: multiworld.gg
+#HOST_ADDRESS: slotlockgg.com
 
 # Asset redistribution rights.  If true, the host affirms they have been given explicit permission to redistribute
 # the proprietary assets in WebHostLib

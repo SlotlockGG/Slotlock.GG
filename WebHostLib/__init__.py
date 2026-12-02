@@ -68,9 +68,8 @@ app.config['SESSION_PERMANENT'] = True
 app.config['HIDDEN_WEBWORLDS'] = []
 
 # waitress uses one thread for I/O, these are for processing of views that then get sent
-# multiworld.gg uses gunicorn + nginx; ignoring this option
 app.config["WAITRESS_THREADS"] = 10
-# a default that just works. multiworld.gg runs on postgresql
+# a default that just works
 app.config["PONY"] = {
     'provider': 'sqlite',
     'filename': os.path.abspath('ap.db3'),

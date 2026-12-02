@@ -2771,7 +2771,7 @@ def lobby_upload_game(lobby: UUID):
 
     f = request.files['file']
     if not f.filename or not allowed_generation(f.filename):
-        return jsonify({"error": "Invalid file type. Expected .archipelago, .mwgg, or .zip"}), 400
+        return jsonify({"error": "Invalid file type. Expected .archipelago or .zip"}), 400
 
     meta = _lobby_meta_with_host_display_name(lobby)
 

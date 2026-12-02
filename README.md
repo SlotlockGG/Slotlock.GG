@@ -3,12 +3,12 @@
 Slotlock.GG is a cross-game modification system which randomizes different games, then uses the result to build a single unified multi-player game, or, simpler,
 a **Multi-Game Multiworld Randomizer**.
 
-Slotlock.GG is a fork of [MultiworldGG](https://github.com/MultiworldGG/MultiworldGG), which is itself a fork of [Archipelago](https://github.com/ArchipelagoMW/Archipelago).
+Slotlock.GG is a modified version of [Archipelago](https://github.com/ArchipelagoMW/Archipelago).
 
 ## Licensing
 
 * Archipelago, the original project, is licensed under MIT (see LICENSE-original.md).
-* MultiworldGG and this fork add GPLv3-licensed code.
+* Later changes, including Slotlock.GG's, are GPLv3-licensed.
 * The entire combined distribution is licensed under GPLv3 (see LICENSE), but original MIT-licensed modules in `/worlds` and `/lib` remain available individually under MIT terms, visible by a dedicated LICENSE file in the respective folder.
 * The Inter Tight font in `data/fonts` and `WebHostLib/static/static/fonts` is licensed under the SIL Open Font License 1.1 (see `InterTight-OFL.txt`).
 
@@ -32,7 +32,6 @@ the launcher.
 Slotlock.GG is built upon the initial work of the core team of the Archipelago project and the amazing contributions of dozens of world developers and skilled community members. 
 The repositories which Slotlock.GG is built upon, inspired by, or otherwise owes its gratitude to are:
 
-* [MultiworldGG](https://github.com/MultiworldGG/MultiworldGG)
 * [Archipelago](https://github.com/ArchipelagoMW/Archipelago)
 * [bonta0's MultiWorld](https://github.com/Bonta0/ALttPEntranceRandomizer/tree/multiworld_31)
 * [AmazingAmpharos' Entrance Randomizer](https://github.com/AmazingAmpharos/ALttPEntranceRandomizer)
@@ -46,13 +45,6 @@ We recognize that there is a strong community of incredibly smart people that ha
 path. Just because one person's name may be in a repository title does not mean that only one person made that project
 happen. We can't hope to perfectly cover every single contribution that lead up to Slotlock.GG, but we hope to honor
 them fairly.
-
-## Path to Slotlock.GG
-
-MultiworldGG was directly forked from Archipelago in 2024. It started as a quick and easy access solution for a small
-group of friends and grew into a public fork with its own changes to the core, the webhost and the local client.
-
-Slotlock.GG was forked from MultiworldGG in 2026.
 
 ## Running Slotlock.GG
 
@@ -80,4 +72,4 @@ To contribute to Slotlock.GG, including the WebHost, core program, or by adding 
 
 ## FAQ
 
-For Frequently asked questions, please see the website's [FAQ Page](https://multiworld.gg/faq/en/).
+For Frequently asked questions, please see the website's [FAQ Page](https://slotlockgg.com/faq/en/).

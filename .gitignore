@@ -32,7 +32,6 @@
 *multidata
 *multisave
 *.archipelago
-*.mwgg
 *.apsave
 *.BIN
 !worlds/ttyd/data/US.bin

@@ -77,4 +77,4 @@ There, you will find examples of games in the `worlds` folder:
 You may also find developer documentation in the `docs` folder:  
 [/docs Folder in Slotlock.GG Code](https://github.com/SlotlockGG/Slotlock.GG/tree/main/docs).
 
-If you have more questions, feel free to ask in the **#mwgg-discussion** channel on our Discord.
+If you have more questions, feel free to ask on our Discord.

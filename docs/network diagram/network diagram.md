@@ -145,7 +145,7 @@ flowchart LR
     AS <-- WebSockets --> NM
 
     %% Archipelago WebHost
-    subgraph "WebHost (multiworld.gg)"
+    subgraph "WebHost (slotlockgg.com)"
         WHNOTE(["Configurable (waitress, gunicorn, flask)"])
         AH[AutoHoster] 
         PDB[(PonyORM DB)]

@@ -44,5 +44,5 @@ If you want to add Slotlock.GG support for a new game, please take a look at
 the [adding games documentation](/docs/adding%20games.md)
 which details what is required to implement support for a game, and has tips on to get started.
 
-For other questions, feel free to explore the [main documentation folder](/docs), and ask us questions in the
-#mwgg-discussion channel of the [Discord](https://discord.gg/yUGyhP7YrD).
+For other questions, feel free to explore the [main documentation folder](/docs), and ask us questions on
+the [Discord](https://discord.gg/yUGyhP7YrD).

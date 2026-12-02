@@ -54,7 +54,7 @@ including the exclamation point.
 - `!getitem <item>` Cheats an item to the currently connected slot, if it is enabled in the server.
 
 
-## Host only (on multiworld.gg or in your server console)
+## Host only (on slotlockgg.com or in your server console)
 
 ### General
 - `/help` Returns a list of commands available in the console.

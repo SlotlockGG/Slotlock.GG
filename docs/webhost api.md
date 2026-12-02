@@ -135,7 +135,7 @@ If the options are valid, you'll be returned a successful generation response. (
 Example using the python requests library:
 ```python
 file = {'file': open('Games.zip', 'rb')}
-req = requests.post("https://multiworld.gg/api/generate", files=file)
+req = requests.post("https://slotlockgg.com/api/generate", files=file)
 ```
 
 #### With JSON:
@@ -147,7 +147,7 @@ Example using the python requests library:
 ```python
 data = {"Test":{"game": "Factorio","name": "Test","Factorio": {}},}
 weights={"weights": data, "progression_equalization": 20}
-req = requests.post("https://multiworld.gg/api/generate", json=weights)
+req = requests.post("https://slotlockgg.com/api/generate", json=weights)
 ```
 
 The optional `progression_equalization` field accepts an integer from 0 through 100. It controls how evenly
@@ -169,8 +169,8 @@ Example:
     "detail": "19878f16-5a58-4b76-aab7-d6bf38be9463",
     "encoded": "GYePFlpYS3aqt9a_OL6UYw",
     "text": "Generation of seed 19878f16-5a58-4b76-aab7-d6bf38be9463 started successfully.",
-    "url": "http://multiworld.gg/wait/GYePFlpYS3aqt9a_OL6UYw",
-    "wait_api_url": "http://multiworld.gg/api/status/GYePFlpYS3aqt9a_OL6UYw"
+    "url": "https://slotlockgg.com/wait/GYePFlpYS3aqt9a_OL6UYw",
+    "wait_api_url": "https://slotlockgg.com/api/status/GYePFlpYS3aqt9a_OL6UYw"
 }
 ```
 

@@ -1033,7 +1033,7 @@ def run_gui(launch_components: list["Component"], args: Any) -> None:
         def component_action(self, button):
             button.disabled = True
             component = button.component
-            is_cached_stub = getattr(component, "_mwgg_component_origin", None) == "cache_stub"
+            is_cached_stub = getattr(component, "_slotlock_component_origin", None) == "cache_stub"
             launch_toast = self._show_launch_toast(persist=True)
             launch_toast_seconds = 4.0
 

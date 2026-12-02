@@ -67,7 +67,7 @@ each player is planning on playing their own game then they will each need a YAM
 The easiest way to get started playing a Slotlock.GG generated game, after following the base setup from the game's
 setup guide, is to find the game on the [Slotlock.GG Games List](/games), click on `Options Page`, set the options for
 how you want to play, and click `Generate Game` at the bottom of the page. This will create a page for the seed, from
-which you can create a room, and then [connect](#connecting-to-an-multiworldgg-server).
+which you can create a room, and then [connect](#connecting-to-a-slotlockgg-server).
 
 If you have downloaded the options, or have created an options file manually, this file can be uploaded on the
 [Generation Page](/generate) where you can also set any specific hosting settings.
@@ -214,11 +214,11 @@ data files will usually contain the connection info within these files, when hos
 information needs to be entered manually, it is usually comprised of four different sections.
 
 * `Server`, `Server Name` or `Host Name` are all used interchangeably as the domain or IP address of the server. If the
-game is being hosted on the main Slotlock.GG website this will be `multiworld.gg`. If the game is being hosted on your
+game is being hosted on the main Slotlock.GG website this will be `slotlockgg.com`. If the game is being hosted on your
 own local machine `localhost` will work. If the game is being hosted on another person's computer then you enter that
 person's public IP address.
 * `Port` is which port on the domain or IP address the game is being hosted on. On the website room pages, this is
-displayed as `multiworld.gg:<port>`. Most clients will accept that information being entered directly as is. If the
+displayed as `slotlockgg.com:<port>`. Most clients will accept that information being entered directly as is. If the
 information needs to be entered separately, then the port is the sequence of numbers after the `:`, and the `:` does
 not need to be entered. If a game is being hosted from the `SlotlockServer.exe`, this will default to `38281` but may
 be changed in the `host.yaml`.
