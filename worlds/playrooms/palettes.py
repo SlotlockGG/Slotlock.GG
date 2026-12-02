@@ -35,16 +35,49 @@ def _hsv(h: float, s: float, v: float) -> str:
     return "#%02X%02X%02X" % (round(r * 255), round(g * 255), round(b * 255))
 
 
+# Hues of classic ball-pit colours (red, orange, yellow, green, blue), in degrees. The game's own balls are
+# already a bright rainbow, so random palettes steer away from these to look clearly different.
+_TOY_HUES = [0, 30, 55, 120, 215]
+
+# Shade styles: (saturation range, value range)
+_STYLES = {
+    "pastel": ((0.25, 0.45), (0.92, 1.00)),
+    "deep":   ((0.75, 1.00), (0.35, 0.55)),
+    "muted":  ((0.30, 0.55), (0.50, 0.70)),
+    "neon":   ((0.90, 1.00), (0.95, 1.00)),
+    "light":  ((0.45, 0.65), (0.85, 1.00)),
+}
+
+
+def _hue_dist(a: float, b: float) -> float:
+    d = abs(a - b) % 360
+    return min(d, 360 - d)
+
+
 def random_colors(random, count: int = 8) -> List[str]:
-    """Random colours spread evenly around the colour wheel (random rotation, small jitter, varied
-    brightness), so a palette never bunches up in one hue."""
-    start = random.random()
-    jitter = 0.35 / count
+    """Random colours that don't look like the vanilla balls: hues kept away from the classic toy colours
+    and from each other, and a mix of shade styles (pastel, deep, muted, neon, light). The first five are
+    the ones the game uses, so they get the most care."""
+    hues: List[float] = []
+    for _ in range(count):
+        # Any random hue that is clear of the toy colours and of the other main colours; if none turns up,
+        # the best one tried.
+        best, best_score = 0.0, -1.0
+        for _try in range(200):
+            h = random.uniform(0, 360)
+            toy = min(_hue_dist(h, t) for t in _TOY_HUES)
+            sep = min((_hue_dist(h, o) for o in hues[:5]), default=180.0)
+            if toy >= 12 and sep >= 50:
+                best = h
+                break
+            score = min(toy * 1.6, sep)
+            if score > best_score:
+                best, best_score = h, score
+        hues.append(best)
+    styles = list(_STYLES)
+    random.shuffle(styles)
     out = []
-    for k in range(count):
-        h = start + k / count + random.uniform(-jitter, jitter)
-        s = random.uniform(0.65, 1.0)
-        v = random.uniform(0.7, 1.0)
-        out.append(_hsv(h, s, v))
-    random.shuffle(out)
+    for i, h in enumerate(hues):
+        (s_lo, s_hi), (v_lo, v_hi) = _STYLES[styles[i % len(styles)]]
+        out.append(_hsv(h / 360, random.uniform(s_lo, s_hi), random.uniform(v_lo, v_hi)))
     return out

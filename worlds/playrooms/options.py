@@ -156,10 +156,9 @@ class ChargingStationCount(Range):
 
 class PriceScale(Range):
     """
-    Percentage of vanilla prices for everything bought in shop.exe, skills.exe, the key board,
-    ball vents and wall clocks. Logic expects you to have collected enough balls to afford purchases.
-    All purchases together cost 253,280 at 100%, with 272,000 balls in the game,
-    so values above 107% are rejected.
+    Percentage of vanilla prices for everything bought in shop.exe, skills.exe, ball vents and wall clocks.
+    Logic expects you to have collected enough balls to afford purchases. If the rooms in your seed don't
+    hold enough balls to pay for everything at this scale, prices are lowered automatically until they do.
     """
     display_name = "Price Scale"
     range_start = 25
