@@ -1,0 +1,318 @@
+[
+    {
+        "name": "Fish",
+        "sections": [
+            {"name": "SF Fish Puffer Beak"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandfalls",
+                "x": 1106,
+                "y": 110
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "SF Sifted Sands Snake Bomb Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandfalls",
+                "x": 177,
+                "y": 943
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "SF Guiding Grains Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandfalls Interiors",
+                "x": 880,
+                "y": 47
+            }
+        ]
+    },
+    {
+        "name": "Bonestone",
+        "sections": [
+            {"name": "SF Guiding Grains Bonestone Left"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandfalls Interiors",
+                "x": 784,
+                "y": 784
+            }
+        ]
+    },
+    {
+        "name": "Bonestone",
+        "sections": [
+            {"name": "SF Guiding Grains Bonestone Right"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandfalls Interiors",
+                "x": 976,
+                "y": 784
+            }
+        ]
+    },
+    {
+        "name": "Item",
+        "sections": [
+            {"name": "SF Hidden Cave Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandfalls Interiors",
+                "x": 160,
+                "y": 525
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "SF Ring Dive Parlor Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandfalls Interiors",
+                "x": 1296,
+                "y": 25
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "SF Shifty Seclusion Mimic Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandfalls Interiors",
+                "x": 560,
+                "y": 175
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "SF Payload Passage Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandfalls Interiors",
+                "x": 434,
+                "y": 690
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "SF Bone Junction Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandfalls Junction",
+                "x": 270,
+                "y": 146
+            }
+        ]
+    },
+    {
+        "name": "Shop",
+        "sections": [
+            {"name": "SF Train Vita's Shop Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandfalls",
+                "x": 1360,
+                "y": 1648
+            }
+        ]
+    },
+    {
+        "name": "Raft",
+        "sections": [
+            {"name": "BB Sandwater Junction Angler's Raft"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandwater Junction",
+                "x": 432,
+                "y": 333
+            }
+        ]
+    },
+    {
+        "name": "Kear",
+        "sections": [
+            {"name": "SF Mite Fight Reward"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandfalls",
+                "x": 1712,
+                "y": 840
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "SO Four Flowers Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandfalls",
+                "x": 562,
+                "y": 92
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "SO Mining Passage Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandfalls",
+                "x": 1107,
+                "y": 203
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "SF Shifty Seclusion Mimic Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandfalls",
+                "x": 241,
+                "y": 434
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "SF Guiding Grains Trinket"},
+            {"name": "SF Guiding Grains Bonestone Left"},
+            {"name": "SF Guiding Grains Bonestone Right"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandfalls",
+                "x": 1185,
+                "y": 463
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "SF Ring Dive Parlor Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandfalls",
+                "x": 1410,
+                "y": 512
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "SF Payload Passage Chest"},
+            {"name": "BB Sandwater Junction Angler's Raft"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandfalls",
+                "x": 33,
+                "y": 1135
+            }
+        ]
+    },
+    {
+        "name": "Item",
+        "sections": [
+            {"name": "SF Hidden Cave Vial Pouch"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandfalls",
+                "x": 1060,
+                "y": 1346
+            }
+        ]
+    }
+    ,
+    {
+        "name": "Item",
+        "sections": [
+            {"name": "SF Hidden Cave Vial Pouch"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandfalls",
+                "x": 1315,
+                "y": 1346
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "BB Sandwater Junction Angler's Raft"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandfalls Interiors",
+                "x": 35,
+                "y": 880
+            }
+        ]
+    },
+    {
+        "name": "Major Miner",
+        "sections": [
+            {"name": "SF Defeat Major Miner"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandfalls",
+                "x": 928,
+                "y": 812
+            }
+        ]
+    },
+    {
+        "name": "Major Miner",
+        "sections": [
+            {"name": "SF Defeat Major Miner"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandfalls Mine",
+                "x": 673,
+                "y": 747
+            }
+        ]
+    }
+]

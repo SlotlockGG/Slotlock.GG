@@ -1,0 +1,639 @@
+[
+    {
+        "name": "Astral Orrery",
+        "sections": [
+            {"name": "AO Mirror's End Red Switch Chest"},
+            {"name": "AO Mirror's End Dr. Naught Reward"},
+            {"name": "AO Mirror's End Locked Trinket Bag"},
+            {"name": "AO Mirror's End Fish Trunkstar Core"},
+            {"name": "AO Mirror's End Blue Switch Path Chest"},
+            {"name": "AO Stellarium East Chest"},
+            {"name": "AO Tubert Trinket"},
+            {"name": "AO Tubert Kear"},
+            {"name": "AO Gravity Zone Long Hallway Chest"},
+            {"name": "AO Gravity Zone After Purple Switch Kear"},
+            {"name": "AO Gravity Zone Below Green Switch Chest"},
+            {"name": "AO Cog Chamber West Secret Room Chest"},
+            {"name": "AO Cog Chamber East Secret Room Kear"},
+            {"name": "AO Mutant Lab East Secret Room Chest"},
+            {"name": "AO Mutant Lab West Secret Room Trinket"},
+            {"name": "AO Hall of Scholars Below Boss Chamber Bonestone"},
+            {"name": "AO Hall of Scholars Exit Chest"},
+            {"name": "AO The Congealed Fight Reward"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 158,
+                "y": 60
+            }
+        ]
+    },
+    {
+        "name": "Backwaters",
+        "sections": [
+            {"name": "BW Buffo The Frog Gift"},
+            {"name": "BW Side Room Chest"},
+            {"name": "BW Lantern Cave Bonestone"},
+            {"name": "BW Lantern Cave Vial Pouch"},
+            {"name": "BW Pinky's Parlor Trinket"},
+            {"name": "BW Pinky's Parlor Kear"},
+            {"name": "BW Pinky's Parlor Joule Box"},
+            {"name": "BW Fishing Hole Entrance Locked Chest"},
+            {"name": "BW Ladder Trinket"},
+            {"name": "BW Ladder Bonestone"},
+            {"name": "BW Rescue Cliff Band Reward"},
+            {"name": "BW Lucky's Lair Gift"},
+            {"name": "BW Fishing Hole Fishing Rod"},
+            {"name": "BW Fish Fleeper Head"},
+            {"name": "BW Fishing Hole Thalassian Pearl"},
+            {"name": "BW Fishing Hole Gilded Rod"},
+            {"name": "BW Buffo The Frog Fight Plasma Jug"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 108,
+                "y": 182
+            }
+        ]
+    },
+    {
+        "name": "Nox's Bayou",
+        "sections": [
+            {"name": "NB Fish Shrimpter Tail"},
+            {"name": "NB Guard Room Trinket"},
+            {"name": "NB First Flooder Chest"},
+            {"name": "NB Water Bugs Chest"},
+            {"name": "NB Lagoon Unflooded Dark Room Chest"},
+            {"name": "NB Lagoon Flooded Side Room Trinket"},
+            {"name": "NB Swamp Shack Pit Preserver"},
+            {"name": "NB Swamp Shack Kear"},
+            {"name": "NB Swamp Shack Weapon Chest"},
+            {"name": "NB Moonlit Path Chest"},
+            {"name": "NB Moonlit Hideaway Trinket"},
+            {"name": "NB Plant Pond Cave Chest"},
+            {"name": "NB Thick Thicket Chest"},
+            {"name": "NB Thicket Hidden Cave Chest"},
+            {"name": "NB Grate Lake Chest"},
+            {"name": "NB Nox's Beast Fight Reward"},
+            {"name": "NB Gutter Tunnel Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 40,
+                "y": 162
+            }
+        ]
+    },
+    {
+        "name": "Bone Beach",
+        "sections": [
+            {"name": "BB Fish Goremaw Fang"},
+            {"name": "BB Behind Furgus Tunnel Chest"},
+            {"name": "BB Entrance Pit Handle Bonestone"},
+            {"name": "BB Wide Conveyor Bounce Bonestone"},
+            {"name": "BB Above Tent Chest"},
+            {"name": "BB Message In a Bottle Chest"},
+            {"name": "BB Brac's Tent Trinket"},
+            {"name": "BB Brac's Tent Kear"},
+            {"name": "BB Secret Shoals Trinket"},
+            {"name": "BB Calcified Caves Kear"},
+            {"name": "BB Calcified Caves Jail Bonestone"},
+            {"name": "BB Submerged Handles Chest"},
+            {"name": "BB Pulsing Tract Hidden Bonestone"},
+            {"name": "BB Worm's Back Weapon Chest"},
+            {"name": "BB Worm's Back Bonestone"},
+            {"name": "BB Stomach Mine Kear"},
+            {"name": "BB Gut Depths Moving Stairs Bonestone"},
+            {"name": "BB Gut Depths Passage Chest"},
+            {"name": "SF Mite Fight Reward"},
+            {"name": "OS Couple's Quarter Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 396,
+                "y": 188
+            }
+        ]
+    },
+    {
+        "name": "Coltrane Peak",
+        "sections": [
+            {"name": "CTP Frigid Station Missed Train Chest"},
+            {"name": "CTP Frozen Pass Rope Chest"},
+            {"name": "CTP Dead Man's Gorge Trinket"},
+            {"name": "CTP Dead Man's Gorge Rail Kear"},
+            {"name": "CTP Mirren Fight Reward"},
+            {"name": "CTP Rail Yard Beside Pipe Chest"},
+            {"name": "CTP Rail Yard Cliff Chest"},
+            {"name": "CTP Rail Yard Weapon Chest"},
+            {"name": "CTP Fish Fishcicle Core"},
+            {"name": "CTP Rail Yard Kear Room Rupert Shop Trinket"},
+            {"name": "CTP Rail Yard Kear Room Rupert Shop Kear"},
+            {"name": "CTP Spiral Summit Kear"},
+            {"name": "CTP Agnes Express Mimic Bonestone"},
+            {"name": "CTP Locomotress Fight Reward"},
+            {"name": "CTP Frozen Pass Chest"},
+            {"name": "WW Balcony Snowball Escort Trinket"}
+
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 382,
+                "y": 30
+            }
+        ]
+    },
+    {
+        "name": "Eastern Heath",
+        "sections": [
+            {"name": "EH Maxi Fight Reward"},
+            {"name": "EH Fish Dork Eyes"},
+            {"name": "EH Ossex Entry Chest"},
+            {"name": "EH Bush Room Locked Bonestone"},
+            {"name": "EH Riverbed Chest"},
+            {"name": "EH Choppe Shoppe Trinket"},
+            {"name": "EH Hidden Slime Cave Chest"},
+            {"name": "EH Beside Kite Chest"},
+            {"name": "EH Kite Trinket"},
+            {"name": "EH Mimic Chest"},
+            {"name": "EH Buckler's Bluff Joule Box"},
+            {"name": "EH Poppit Cave Chest"},
+            {"name": "EH Poppit Cave Willow"},
+            {"name": "EH Poppit Cave Kear"},
+            {"name": "EH Frozen Pass Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 334,
+                "y": 120
+            }
+        ]
+    },
+    {
+        "name": "Kindlewood",
+        "sections": [
+            {"name": "KW Campfire Chest"},
+            {"name": "KW Residence Basement Chest"},
+            {"name": "KW Madd House Draining Beastium"},
+            {"name": "KW Madd House Oozing Organ"},
+            {"name": "KW Madd House Voltaic Guard"},
+            {"name": "KW Madd House Kear"},
+            {"name": "KW Torch Escort Bonestone"},
+            {"name": "KW Gourdan Oozing Organ Reward"},
+            {"name": "KW Fish Gazeworm Eye"},
+            {"name": "KW Train Station Ledge Chest"},
+            {"name": "KW Shack Chest"},
+            {"name": "KW Wallower's Room Trinket"},
+            {"name": "KW Wallower's Room Chest"},
+            {"name": "KW Rail Tunnel Vial Pouch"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 70,
+                "y": 94
+            }
+        ]
+    },
+    {
+        "name": "Loner's Landing",
+        "sections": [
+            {"name": "LL Blighted Docks Fence Chest"},
+            {"name": "LL Blighted Docks Side Room Chest"},
+            {"name": "LL Blighted Docks Bridge Chest"},
+            {"name": "LL Blighted Docks Guard Room Chest"},
+            {"name": "LL Blighted Docks Room Bubble"},
+            {"name": "LL Boardwalk Fire Bounce Chest"},
+            {"name": "LL Boardwalk Sandwater Ledge Chest"},
+            {"name": "LL Fish Trigger Antennae"},
+            {"name": "LL Belowdecks Left Unchosen Weapon"},
+            {"name": "LL Belowdecks Right Unchosen Weapon"},
+            {"name": "LL Belowdecks Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 184,
+                "y": 216
+            }
+        ]
+    },
+    {
+        "name": "Mourner's Mile",
+        "sections": [
+            {"name": "MM Knight's Rest Chest"},
+            {"name": "MM Statue Room Bonestone"},
+            {"name": "MM Shallow Tomb Kear"},
+            {"name": "MM Spike Tomb Trinket"},
+            {"name": "MM Spike Vault Vial Pouch"},
+            {"name": "MM Spike Vault Hidden Room Kear"},
+            {"name": "MM Tower Tunnel Chest #1"},
+            {"name": "MM Tower Tunnel Chest #2"},
+            {"name": "MM Mina's Grave Chest"},
+            {"name": "MM Mina's Grave Trinket"},
+            {"name": "MM Spike Hell Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 396,
+                "y": 112
+            }
+        ]
+    },
+    {
+
+        "name": "Ossex",
+        "sections": [
+            {"name": "OS Fountain Balcony Trinket"},
+            {"name": "OS Fish Triple Flagellum"},
+            {"name": "OS Blaise Second Race Reward"},
+            {"name": "OS Blaise Final Race Reward"},
+            {"name": "OS Elizabeth Trinket"},
+            {"name": "OS Courtyard Weapon Chest"},
+            {"name": "OS Manor's Garden Trinket"},
+            {"name": "OS Evra Fight Reward"},
+            {"name": "OS Couple's Quarter Chest"},
+            {"name": "OS Hollower's Guild Back Room Kear Chest"},
+            {"name": "OS Hollower's Guild Back Room Joule Alembic"},
+            {"name": "OS Hollower's Guild Back Room Isle Map"},
+            {"name": "OS Hollower's Guild Back Room Sidearm Recoverer"},
+            {"name": "OS Hollower's Guild Back Room Training Dummy"},
+            {"name": "OS Hollower's Guild Back Room Sidearm Duplicator"},
+            {"name": "OS Hollower's Guild Back Room Memory Goggles"},
+            {"name": "OS Hollower's Guild Back Room Phonograph"},
+            {"name": "OS Hollower's Guild Back Room Enhanced Map"},
+            {"name": "OS Hollower's Guild Back Room All-Seeing Skull"},
+            {"name": "OS Hollower's Guild Back Room Smack Muriel"},
+            {"name": "OS Kear Institute Kear #1"},
+            {"name": "OS Kear Institute Kear #2"},
+            {"name": "OS Kear Institute Kear #3"},
+            {"name": "OS Kear Institute Kear #4"},
+            {"name": "OS Kear Institute Kear #5"},
+            {"name": "OS Kear Institute Kear #6"},
+            {"name": "OS Kear Institute Kear #7"},
+            {"name": "OS Kear Institute Kear #8"},
+            {"name": "OS Kear Institute Kear #9"},
+            {"name": "OS Kear Institute Kear Completion"},
+            {"name": "OS Emporium Health Rose #1"},
+            {"name": "OS Emporium Health Rose #2"},
+            {"name": "OS Emporium Health Rose #3"},
+            {"name": "OS Emporium Joule Box #1"},
+            {"name": "OS Emporium Joule Box #2"},
+            {"name": "OS Emporium Joule Box #3"},
+            {"name": "OS Emporium Trinket Bag #1"},
+            {"name": "OS Emporium Trinket Bag #2"},
+            {"name": "OS Emporium Trinket Bag #3"},
+            {"name": "OS Emporium Vial Pouch #1"},
+            {"name": "OS Emporium Vial Pouch #2"},
+            {"name": "OS Emporium Vial Pouch #3"},
+            {"name": "OS Emporium Spark Container"},
+            {"name": "OS Legovich's Arms Whip"},
+            {"name": "OS Legovich's Arms Hammer"},
+            {"name": "OS Legovich's Arms Daggers"},
+            {"name": "OS Legovich's Arms Guardian Casket"},
+            {"name": "OS Legovich's Arms Battery Buster"},
+            {"name": "OS Gutterways Bonestone"},
+            {"name": "OS Furl Nose Trinket"},
+            {"name": "OS High Street Sewer Chest"},
+            {"name": "OS Strategy Center Chest"},
+            {"name": "OS Strategy Center Ophidio Bonestone"},
+            {"name": "OS Ossex Telescope Meteor"},
+            {"name": "OS Attic Chest"},
+            {"name": "OS Atelier Chest"},
+            {"name": "OS Atelier Vitality Vest"},
+            {"name": "OS Atelier Custom Fit"},
+            {"name": "OS Bowery Brandish Dual Sidearm Permit"},
+            {"name": "OS Bowery Upper Chest"},
+            {"name": "OS Lindy The Giraffe Bonestone"},
+            {"name": "OS Gift Homeless Reward"},
+            {"name": "OS Music Hall Chest"},
+            {"name": "OS Music Hall Wonder Willis Trinket"},
+            {"name": "OS Station Underside Frayd Trinket"},
+            {"name": "OS Trinket Bazaar Kear"},
+            {"name": "OS Trinket Bazaar Plasma Funnel"},
+            {"name": "OS Trinket Bazaar Seismic Belt"},
+            {"name": "OS Trinket Bazaar Brisk Brew"},
+            {"name": "OS Trinket Bazaar Intrevenous Vial"},
+            {"name": "OS Trinket Bazaar Shock Flint"},
+            {"name": "OS Trinket Bazaar Uranium Bracelet"},
+            {"name": "OS Trinket Bazaar Bubble Ring"},
+            {"name": "OS Trinket Bazaar Counter Vial"},
+            {"name": "OS Train Chest"},
+            {"name": "OS Train Safety Shroud"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 258,
+                "y": 132
+            }
+        ]
+    },
+    {
+        "name": "Queensbury Crypt",
+        "sections": [
+            {"name": "QC Old Graveyard Bonestone"},
+            {"name": "QC Mrs. Sodsby Reward"},
+            {"name": "QC Bonnet Tomb Trinket"},
+            {"name": "QC Broken Bridge Bonestone"},
+            {"name": "QC Pipe Room Bonestone"},
+            {"name": "QC Castle Entry Weapon Chest"},
+            {"name": "QC Midden 1 Kear"},
+            {"name": "QC Hidden Tunnel Bonestone"},
+            {"name": "QC Statue Head Hall Chest"},
+            {"name": "QC Mirror Room Chest"},
+            {"name": "QC Mirror Room Belvedere Trinket"},
+            {"name": "QC Mirror Room Belvedere Kear"},
+            {"name": "QC Midden 2 Bonestone"},
+            {"name": "QC Fish Tombstone"},
+            {"name": "QC Midden Fight Reward"},
+            {"name": "QC The Duchess Fight Reward"},
+            {"name": "QC The Duke Escort Reward"},
+            {"name": "EH Post Generator Head Escort Chest"},
+            {"name": "MM Knight's Rest Post Generator Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 460,
+                "y": 112
+            }
+        ]
+    },
+    {
+        "name": "Radiant Manor",
+        "sections": [
+            {"name": "RM Foyer Library Chest"},
+            {"name": "RM Mimic Chamber Trinket"},
+            {"name": "RM Meowstro's Chamber Bonestone"},
+            {"name": "RM Rafters Chest"},
+            {"name": "RM Servant's Quarters Trinket"},
+            {"name": "RM Ballroom Chest"},
+            {"name": "RM Ballroom Tile Chamber Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 258,
+                "y": 62
+            }
+        ]
+    },
+    {
+        "name": "Sandfalls",
+        "sections": [
+            {"name": "SF Fish Puffer Beak"},
+            {"name": "SF Sifted Sands Snake Bomb Chest"},
+            {"name": "SF Guiding Grains Trinket"},
+            {"name": "SF Guiding Grains Bonestone Left"},
+            {"name": "SF Guiding Grains Bonestone Right"},
+            {"name": "SF Hidden Cave Vial Pouch"},
+            {"name": "SF Ring Dive Parlor Trinket"},
+            {"name": "SF Shifty Seclusion Mimic Chest"},
+            {"name": "SF Payload Passage Chest"},
+            {"name": "SF Bone Junction Chest"},
+            {"name": "SF Train Vita's Shop"},
+            {"name": "BB Sandwater Junction Angler's Raft"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 300,
+                "y": 190
+            }
+        ]
+    },
+    {
+        "name": "Septemburg",
+        "sections": [
+            {"name": "SB Launch Pad Secret Room Chest"},
+            {"name": "SB Launch Pad Crow Fight Reward"},
+            {"name": "SB Withered Farms Kid Room Chest"},
+            {"name": "SB Hidden Mandrake Room Chest"},
+            {"name": "SB Hidden Crop Thresher Room Chest"},
+            {"name": "SB Rotten Barn Squealer Chest"},
+            {"name": "SB Tunnel Locked Chest"},
+            {"name": "SB Crow Town Shop Trinket"},
+            {"name": "SB Crow Town Shop Kear"},
+            {"name": "SB Crow Town Farmhouse Roof Weapon Chest"},
+            {"name": "SB Tangled Woods Hidden Grove Chest"},
+            {"name": "SB Tangled Woods Galloway Room Chest"},
+            {"name": "SB Stormwatch Way Chest"},
+            {"name": "SB Carving Man Fight Reward"},
+            {"name": "SB Dark Deluxy Fight Reward"},
+            {"name": "SB Fish Spincer Pincers"},
+            {"name": "SB Wastewater Canal Slime Room Chest"},
+            {"name": "SB Wastewater Canal Box Room Chest"},
+            {"name": "SB Wastewater Canal Well Entrance Chest"},
+            {"name": "SB Save Students Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 72,
+                "y": 38
+            }
+        ]
+    },
+    {
+        "name": "Southern Outskirts",
+        "sections": [
+            {"name": "SO Commons Ossex Entry Wall Left Chest"},
+            {"name": "SO Commons Ossex Entry Wall Right Chest"},
+            {"name": "SO Commons Bounce Chest"},
+            {"name": "SO Fish Crumblefin Head"},
+            {"name": "SO Cave Network Chest"},
+            {"name": "SO Cave Network Side Room Chest"},
+            {"name": "SO Poppit Keri"},
+            {"name": "SO Poppit Kear"},
+            {"name": "SO Pit Room Bonestone"},
+            {"name": "SO Western Wilds Entrance Chest"},
+            {"name": "SO Thorne Residence Basement Trinket"},
+            {"name": "SO Mining Passage Chest"},
+            {"name": "Dugin Fight 2 Trinket"},
+            {"name": "SO Four Flowers Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 228,
+                "y": 180
+            }
+        ]
+    },
+    {
+        "name": "Western Wilds",
+        "sections": [
+            {"name": "WW Secret Passage Chest"},
+            {"name": "WW Secret Passage Locked Chest"},
+            {"name": "WW Brute Chest"},
+            {"name": "WW Leaf Area Chest"},
+            {"name": "WW Leaf Area Trinket"},
+            {"name": "WW Fish Cuddlepus Shell"},
+            {"name": "WW Occupied Bridge Underneath Chest"},
+            {"name": "WW Molten Foundry Poppit Trinket"},
+            {"name": "WW Molten Foundry Poppit Kear"},
+            {"name": "WW Molten Foundry Dark Chest"},
+            {"name": "WW Molten Foundry Trinket"},
+            {"name": "WW Fish Glomper Stalk"},
+            {"name": "WW Balcony Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 144,
+                "y": 130
+            }
+        ]
+    },
+    {
+        "name": "Has Burrow",
+        "sections": [
+            {"name": "Burrow"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 112,
+                "y": 264
+            }
+        ]
+    },
+    {
+        "name": "Has Swim",
+        "sections": [
+            {"name": "Swim"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 153,
+                "y": 264
+            }
+        ]
+    },
+    {
+        "name": "Has Carry",
+        "sections": [
+            {"name": "Carry"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 189,
+                "y": 264
+            }
+        ]
+    },
+    {
+        "name": "Has Climb",
+        "sections": [
+            {"name": "Climb"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 224,
+                "y": 264
+            }
+        ]
+    },
+    {
+        "name": "Has Bounce",
+        "sections": [
+            {"name": "Bounce"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 265,
+                "y": 264
+            }
+        ]
+    },
+    {
+        "name": "Has Spring",
+        "sections": [
+            {"name": "Spring"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 306,
+                "y": 264
+            }
+        ]
+    },
+    {
+        "name": "Has Train Pass",
+        "sections": [
+            {"name": "Train Pass"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 83,
+                "y": 202
+            }
+        ]
+    },
+    {
+        "name": "Has Bayou Ticket",
+        "sections": [
+            {"name": "Bayou Ticket"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 83,
+                "y": 218
+            }
+        ]
+    },
+    {
+        "name": "Has Septemburg Ticket",
+        "sections": [
+            {"name": "Septemburg Ticket"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 83,
+                "y": 234
+            }
+        ]
+    },
+    {
+        "name": "Has Bone Beach",
+        "sections": [
+            {"name": "Bone Beach Ticket"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 83,
+                "y": 250
+            }
+        ]
+    },
+    {
+        "name": "Has Coltrane Peak Ticket",
+        "sections": [
+            {"name": "Coltrane Peak Ticket"}
+        ],
+        "map_locations": [
+            {
+                "map": "World Map",
+                "x": 83,
+                "y": 266
+            }
+        ]
+    }
+]

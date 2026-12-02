@@ -1,0 +1,297 @@
+[
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "KW Campfire Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Kindlewood Overgrowth",
+                "x": 401,
+                "y": 1042
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "KW Residence Basement Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Kindlewood Overgrowth Interiors",
+                "x": 465,
+                "y": 333
+            }
+        ]
+    },
+    {
+        "name": "Shop",
+        "sections": [
+            {"name": "KW Madd House Shop Draining Beastium"},
+            {"name": "KW Madd House Shop Oozing Organ"},
+            {"name": "KW Madd House Shop Voltaic Guard"},
+            {"name": "KW Madd House Shop Kear"}
+        ],
+        "map_locations": [
+            {
+                "map": "Kindlewood Interiors",
+                "x": 1469,
+                "y": 334
+            }
+        ]
+    },
+    {
+        "name": "Bonestone",
+        "sections": [
+            {"name": "KW Torch Escort Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Kindlewood Overgrowth",
+                "x": 432,
+                "y": 111
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "KW Gourdan Oozing Organ Reward"}
+        ],
+        "map_locations": [
+            {
+                "map": "Kindlewood Farm Crossing",
+                "x": 1038,
+                "y": 400
+            }
+        ]
+    },
+    {
+        "name": "Fish",
+        "sections": [
+            {"name": "KW Fish Gazeworm Eye"}
+        ],
+        "map_locations": [
+            {
+                "map": "Kindlewood Farm Crossing",
+                "x": 998,
+                "y": 336
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "KW Train Station Ledge Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Kindlewood Farm Crossing",
+                "x": 684,
+                "y": 656
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "KW Shack Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Kindlewood Interiors",
+                "x": 726,
+                "y": 79
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "KW Wallower's Room Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Kindlewood Wallowers",
+                "x": 817,
+                "y": 107
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "KW Wallower's Room Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Kindlewood Wallowers",
+                "x": 80,
+                "y": 661
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "KW Rail Tunnel Vial Pouch"}
+        ],
+        "map_locations": [
+            {
+                "map": "Kindlewood Interiors",
+                "x": 1616,
+                "y": 543
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "KW Rail Tunnel Vial Pouch"}
+        ],
+        "map_locations": [
+            {
+                "map": "Kindlewood Farm Crossing",
+                "x": 1071,
+                "y": 80
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "KW Shack Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Kindlewood Farm Crossing",
+                "x": 622,
+                "y": 288
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "WW Leaf Area Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Kindlewood Farm Crossing",
+                "x": 684,
+                "y": 756
+            }
+        ]
+    },
+    {
+        "name": "Well",
+        "sections": [
+            {"name": "SB Wastewater Canal Well Entrance Chest"},
+            {"name": "SB Fish Spincer Pincers"}
+        ],
+        "map_locations": [
+            {
+                "map": "Kindlewood Farm Crossing",
+                "x": 94,
+                "y": 455
+            }
+        ]
+    },
+    {
+        "name": "Wallower's Room",
+        "sections": [
+            {"name": "KW Wallower's Room Trinket"},
+            {"name": "KW Wallower's Room Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Kindlewood Farm Crossing",
+                "x": 1166,
+                "y": 855
+            }
+        ]
+    },
+    {
+        "name": "Madd House",
+        "sections": [
+            {"name": "KW Defeat Madd House"},
+            {"name": "KW Madd House Shop Draining Beastium"},
+            {"name": "KW Madd House Shop Oozing Organ"},
+            {"name": "KW Madd House Shop Voltaic Guard"},
+            {"name": "KW Madd House Shop Kear"}
+        ],
+        "map_locations": [
+            {
+                "map": "Kindlewood Overgrowth",
+                "x": 255,
+                "y": 653
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "KW Residence Basement Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Kindlewood Overgrowth",
+                "x": 973,
+                "y": 1327
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "KW Residence Basement Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Kindlewood Overgrowth Interiors",
+                "x": 80,
+                "y": 50
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "SB Save Students Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Kindlewood Farm Crossing",
+                "x": 430,
+                "y": 654
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "SB Save Students Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Kindlewood Farm Crossing",
+                "x": 334,
+                "y": 589
+            }
+        ]
+    },
+    {
+        "name": "Item",
+        "sections": [
+            {"name": "KW Rail Tunnel Vial Pouch"}
+        ],
+        "map_locations": [
+            {
+                "map": "Kindlewood Farm Crossing",
+                "x": 1225,
+                "y": 625
+            }
+        ]
+    }
+]

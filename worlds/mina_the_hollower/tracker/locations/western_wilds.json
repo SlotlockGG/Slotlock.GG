@@ -1,0 +1,248 @@
+[
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "WW Secret Passage Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Western Wilds",
+                "x": 462,
+                "y": 1200
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "WW Secret Passage Locked Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Western Wilds",
+                "x": 623,
+                "y": 1072
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "WW Brute Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Western Wilds",
+                "x": 528,
+                "y": 178
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "WW Leaf Area Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Western Wilds",
+                "x": 113,
+                "y": 207
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "WW Leaf Area Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Western Wilds",
+                "x": 113,
+                "y": 300
+            }
+        ]
+    },
+    {
+        "name": "Fish",
+        "sections": [
+            {"name": "WW Fish Cuddlepus Shell"}
+        ],
+        "map_locations": [
+            {
+                "map": "Western Wilds",
+                "x": 945,
+                "y": 622
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "WW Occupied Bridge Underneath Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Western Wilds",
+                "x": 881,
+                "y": 370
+            }
+        ]
+    },
+    {
+        "name": "Fish/Dugin",
+        "sections": [
+            {"name": "WW Fish Glomper Stalk"},
+            {"name": "Defeat Dugin 2"},
+            {"name": "Dugin Fight 2 Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Western Wilds",
+                "x": 100,
+                "y": 900
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "WW Balcony Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Western Outlook",
+                "x": 464,
+                "y": 143
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "WW Balcony Snowball Escort Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Western Outlook",
+                "x": 335,
+                "y": 190
+            }
+        ]
+    },
+    {
+        "name": "Poppit Shop",
+        "sections": [
+            {"name": "WW Molten Foundry Poppit Shop Trinket"},
+            {"name": "WW Molten Foundry Poppit Shop Kear"}
+        ],
+        "map_locations": [
+            {
+                "map": "Molten Foundry",
+                "x": 144,
+                "y": 80
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "WW Molten Foundry Dark Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Molten Foundry",
+                "x": 976,
+                "y": 108
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "WW Molten Foundry Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Molten Foundry",
+                "x": 1741,
+                "y": 164
+            }
+        ]
+    },
+    {
+        "name": "Secret Passage",
+        "sections": [
+            {"name": "WW Secret Passage Chest"},
+            {"name": "WW Secret Passage Locked Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Western Wilds",
+                "x": 1168,
+                "y": 878
+            }
+        ]
+    },
+    {
+        "name": "Secret Passage",
+        "sections": [
+            {"name": "WW Secret Passage Chest"},
+            {"name": "WW Secret Passage Locked Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Western Wilds",
+                "x": 431,
+                "y": 878
+            }
+        ]
+    },
+    {
+        "name": "Balcony",
+        "sections": [
+            {"name": "WW Balcony Chest"},
+            {"name": "WW Balcony Snowball Escort Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Western Wilds",
+                "x": 1378,
+                "y": 57
+            }
+        ]
+    },
+    {
+        "name": "Molten Foundry",
+        "sections": [
+            {"name": "WW Molten Foundry Poppit Shop Trinket"},
+            {"name": "WW Molten Foundry Poppit Shop Kear"},
+            {"name": "WW Molten Foundry Dark Chest"},
+            {"name": "WW Molten Foundry Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Western Wilds",
+                "x": 1265,
+                "y": 48
+            }
+        ]
+    },
+    {
+        "name": "Molten Foundry",
+        "sections": [
+            {"name": "WW Molten Foundry Poppit Shop Trinket"},
+            {"name": "WW Molten Foundry Poppit Shop Kear"},
+            {"name": "WW Molten Foundry Dark Chest"},
+            {"name": "WW Molten Foundry Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Western Wilds",
+                "x": 1489,
+                "y": 48
+            }
+        ]
+    }
+]

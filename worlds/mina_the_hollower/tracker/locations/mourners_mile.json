@@ -1,0 +1,265 @@
+[
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "MM Knight's Rest Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Mourner's Mile Entrance",
+                "x": 528,
+                "y": 44
+            }
+        ]
+    },
+    {
+        "name": "Burrow",
+        "sections": [
+            {"name": "MM Statue Room Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Mourner's Mile Entrance",
+                "x": 464,
+                "y": 301
+            }
+        ]
+    },
+    {
+        "name": "Kear",
+        "sections": [
+            {"name": "MM Shallow Tomb Kear"}
+        ],
+        "map_locations": [
+            {
+                "map": "Mourner's Mile Shallow Tomb",
+                "x": 688,
+                "y": 1134
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "MM Spike Tomb Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Mourner's Mile Shallow Tomb",
+                "x": 465,
+                "y": 1006
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "MM Spike Vault Vial Pouch"}
+        ],
+        "map_locations": [
+            {
+                "map": "Mourner's Mile Shallow Tomb",
+                "x": 665,
+                "y": 685
+            }
+        ]
+    },
+    {
+        "name": "Kear",
+        "sections": [
+            {"name": "MM Spike Vault Hidden Room Kear"}
+        ],
+        "map_locations": [
+            {
+                "map": "Mourner's Mile Shallow Tomb",
+                "x": 128,
+                "y": 768
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "MM Tower Tunnel Chest #1"}
+        ],
+        "map_locations": [
+            {
+                "map": "Mourner's Mile Shallow Tomb",
+                "x": 46,
+                "y": 495
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "MM Tower Tunnel Chest #2"}
+        ],
+        "map_locations": [
+            {
+                "map": "Mourner's Mile Shallow Tomb",
+                "x": 430,
+                "y": 45
+            }
+        ]
+    },
+    {
+        "name": "Burrow",
+        "sections": [
+            {"name": "MM Knight's Rest Post Generator Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Mourner's Mile Knights Rest",
+                "x": 123,
+                "y": 352
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "MM Mina's Grave Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Mourner's Mile Deprived Path",
+                "x": 880,
+                "y": 145
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "MM Mina's Grave Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Mourner's Mile Deprived Path",
+                "x": 976,
+                "y": 145
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "MM Spike Hell Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Mourner's Mile Stairs",
+                "x": 462,
+                "y": 462
+            }
+        ]
+    },
+    {
+        "name": "Kear",
+        "sections": [
+            {"name": "MM Shallow Tomb Kear"}
+        ],
+        "map_locations": [
+            {
+                "map": "Mourner's Mile Entrance",
+                "x": 592,
+                "y": 304
+            }
+        ]
+    },
+    {
+        "name": "Item",
+        "sections": [
+            {"name": "EH Post Generator Head Escort Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Mourner's Mile Entrance",
+                "x": 368,
+                "y": 304
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "MM Spike Tomb Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Mourner's Mile Knights Rest",
+                "x": 515,
+                "y": 875
+            }
+        ]
+    },
+    {
+        "name": "Burrow",
+        "sections": [
+            {"name": "MM Spike Vault Vial Pouch"},
+            {"name": "MM Spike Vault Hidden Room Kear"}
+        ],
+        "map_locations": [
+            {
+                "map": "Mourner's Mile Knights Rest",
+                "x": 756,
+                "y": 624
+            }
+        ]
+    },
+    {
+        "name": "Tower Tunnel",
+        "sections": [
+            {"name": "MM Tower Tunnel Chest #1"},
+            {"name": "MM Tower Tunnel Chest #2"}
+        ],
+        "map_locations": [
+            {
+                "map": "Mourner's Mile Knights Rest",
+                "x": 482,
+                "y": 493
+            }
+        ]
+    },
+    {
+        "name": "Mina's Grave",
+        "sections": [
+            {"name": "MM Mina's Grave Chest"},
+            {"name": "MM Mina's Grave Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Mourner's Mile Knights Rest",
+                "x": 81,
+                "y": 490
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "SF Bone Junction Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Mourner's Mile Stairs",
+                "x": 498,
+                "y": 638
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "EH Post Generator Head Escort Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Mourner's Mile Knights Rest",
+                "x": 79,
+                "y": 25
+            }
+        ]
+    }
+]

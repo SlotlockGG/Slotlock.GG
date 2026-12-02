@@ -1,0 +1,158 @@
+[
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "RM Foyer Library Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Radiant Manor Foyer",
+                "x": 1870,
+                "y": 620
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "RM Mimic Chamber Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Radiant Manor Ballroom",
+                "x": 1778,
+                "y": 142
+            }
+        ]
+    },
+    {
+        "name": "Bonestone",
+        "sections": [
+            {"name": "RM Meowstro's Chamber Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Radiant Manor Ballroom",
+                "x": 1474,
+                "y": 1040
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "RM Rafters Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Radiant Manor Rafters",
+                "x": 2000,
+                "y": 30
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "RM Servant's Quarters Shop Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Radiant Manor East Wing",
+                "x": 2179,
+                "y": 716
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "RM Ballroom Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Radiant Manor Ballroom",
+                "x": 1344,
+                "y": 620
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "RM Ballroom Tile Chamber Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Radiant Manor Ballroom",
+                "x": 1856,
+                "y": 500
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "RM Mimic Chamber Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Radiant Manor Ballroom",
+                "x": 1089,
+                "y": 722
+            }
+        ]
+    },
+    {
+        "name": "Bonestone",
+        "sections": [
+            {"name": "RM Meowstro's Chamber Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Radiant Manor Ballroom",
+                "x": 1265,
+                "y": 980
+            }
+        ]
+    },
+    {
+        "name": "Furgus",
+        "sections": [
+            {"name": "RM Defeat Furgus"}
+        ],
+        "map_locations": [
+            {
+                "map": "Radiant Manor East Wing",
+                "x": 2179,
+                "y": 191
+            }
+        ]
+    },
+    {
+        "name": "Lionel",
+        "sections": [
+            {"name": "RM Defeat Lionel"}
+        ],
+        "map_locations": [
+            {
+                "map": "Radiant Manor Generator",
+                "x": 1602,
+                "y": 1223
+            }
+        ]
+    },
+    {
+        "name": "Radiant Lionel",
+        "sections": [
+            {"name": "RM Defeat Radiant Lionel"}
+        ],
+        "map_locations": [
+            {
+                "map": "Radiant Manor Generator",
+                "x": 1602,
+                "y": 332
+            }
+        ]
+    }
+]

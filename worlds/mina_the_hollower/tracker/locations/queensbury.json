@@ -1,0 +1,252 @@
+[
+    {
+        "name": "Bonestone",
+        "sections": [
+            {"name": "QC Old Graveyard Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Queensbury Old Graveyard",
+                "x": 208,
+                "y": 785
+            }
+        ]
+    },
+    {
+        "name": "Grave Digging",
+        "sections": [
+            {"name": "QC Mrs. Sodsby Reward"}
+        ],
+        "map_locations": [
+            {
+                "map": "Queensbury Old Graveyard",
+                "x": 177,
+                "y": 397
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "QC Bonnet Tomb Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Queensbury Old Graveyard",
+                "x": 256,
+                "y": 124
+            }
+        ]
+    },
+    {
+        "name": "Bonestone",
+        "sections": [
+            {"name": "QC Broken Bridge Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Queensbury Bridge",
+                "x": 209,
+                "y": 1106
+            }
+        ]
+    },
+    {
+        "name": "Bonestone",
+        "sections": [
+            {"name": "QC Pipe Room Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Queensbury Outside Crypt",
+                "x": 811,
+                "y": 347
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "QC Castle Entry Weapon Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Queensbury Outside Crypt",
+                "x": 75,
+                "y": 332
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "QC Midden 1 Kear"}
+        ],
+        "map_locations": [
+            {
+                "map": "Queensbury Entryway End",
+                "x": 1676,
+                "y": 1006
+            }
+        ]
+    },
+    {
+        "name": "Bonestone",
+        "sections": [
+            {"name": "QC Hidden Tunnel Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Queensbury Entryway End",
+                "x": 1456,
+                "y": 398
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "QC Statue Head Hall Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Queensbury Head Hall",
+                "x": 560,
+                "y": 1168
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "QC Mirror Room Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Queensbury Head Hall",
+                "x": 975,
+                "y": 627
+            }
+        ]
+    },
+    {
+        "name": "Shop",
+        "sections": [
+            {"name": "QC Mirror Room Belvedere Shop Trinket"},
+            {"name": "QC Mirror Room Belvedere Shop Kear"}
+        ],
+        "map_locations": [
+            {
+                "map": "Queensbury Head Hall",
+                "x": 593,
+                "y": 593
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "QC Midden 2 Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Queensbury Head Hall",
+                "x": 1456,
+                "y": 1035
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "QC Putrid Place Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Queensbury Head Hall",
+                "x": 1456,
+                "y": 1035
+            }
+        ]
+    },
+    {
+        "name": "Midden Fight",
+        "sections": [
+            {"name": "QC Defeat Midden"},
+            {"name": "QC Midden Fight Reward"}
+        ],
+        "map_locations": [
+            {
+                "map": "Queensbury Ancestral Chamber",
+                "x": 775,
+                "y": 1289
+            }
+        ]
+    },
+    {
+        "name": "Duchess",
+        "sections": [
+            {"name": "QC Defeat The Duchess"},
+            {"name": "QC The Duchess Fight Reward"}
+        ],
+        "map_locations": [
+            {
+                "map": "Queensbury Ancestral Chamber End",
+                "x": 257,
+                "y": 626
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "QC The Duke Escort Reward"}
+        ],
+        "map_locations": [
+            {
+                "map": "Queensbury Ancestral Chamber End",
+                "x": 256,
+                "y": 174
+            }
+        ]
+    },
+    {
+        "name": "Fish",
+        "sections": [
+            {"name": "QC Fish Tombstone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Queensbury Entryway End",
+                "x": 1142,
+                "y": 1006
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "QC The Duke Escort Reward"}
+        ],
+        "map_locations": [
+            {
+                "map": "Queensbury Ancestral Chamber",
+                "x": 14,
+                "y": 207
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "QC Castle Entry Weapon Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Queensbury Foyer",
+                "x": 73,
+                "y": 525
+            }
+        ]
+    }
+]

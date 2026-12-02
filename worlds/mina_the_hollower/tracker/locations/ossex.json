@@ -1,0 +1,803 @@
+[
+    {
+        "name": "Pay Back Loan",
+        "sections": [
+            {"name": "OS Elizabeth Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex Courtyard",
+                "x": 1653,
+                "y": 222
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "OS Courtyard Weapon Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex Courtyard",
+                "x": 82,
+                "y": 78
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "OS Manor's Garden Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex Courtyard",
+                "x": 2256,
+                "y": 77
+            }
+        ]
+    },
+    {
+        "name": "Defeat Evra",
+        "sections": [
+            {"name": "OS Evra Fight Reward"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex Goddred's Tomb",
+                "x": 368,
+                "y": 112
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "OS Fountain Balcony Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex",
+                "x": 1490,
+                "y": 275
+            }
+        ]
+    },
+    {
+        "name": "Legovich's Arms",
+        "sections": [
+            {"name": "OS Legovich's Arms Whip"},
+            {"name": "OS Legovich's Arms Hammer"},
+            {"name": "OS Legovich's Arms Daggers"},
+            {"name": "OS Legovich's Arms Battery Buster"},
+            {"name": "OS Legovich's Arms Guardian Casket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex Main Interiors",
+                "x": 81,
+                "y": 346
+            }
+        ]
+    },
+    {
+        "name": "Legovich's Arms",
+        "sections": [
+            {"name": "OS Legovich's Arms Whip"},
+            {"name": "OS Legovich's Arms Hammer"},
+            {"name": "OS Legovich's Arms Daggers"},
+            {"name": "OS Legovich's Arms Battery Buster"},
+            {"name": "OS Legovich's Arms Guardian Casket"},
+            {"name": "OS Defeat Armand"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex",
+                "x": 721,
+                "y": 686
+            }
+        ]
+    },
+    {
+        "name": "Emporium",
+        "sections": [
+            {"name": "OS Emporium Health Rose #1"},
+            {"name": "OS Emporium Health Rose #2"},
+            {"name": "OS Emporium Health Rose #3"},
+            {"name": "OS Emporium Vial Pouch #1"},
+            {"name": "OS Emporium Vial Pouch #2"},
+            {"name": "OS Emporium Vial Pouch #3"},
+            {"name": "OS Emporium Spark Container"},
+            {"name": "OS Emporium Joule Box #1"},
+            {"name": "OS Emporium Joule Box #2"},
+            {"name": "OS Emporium Joule Box #3"},
+            {"name": "OS Emporium Trinket Bag #1"},
+            {"name": "OS Emporium Trinket Bag #2"},
+            {"name": "OS Emporium Trinket Bag #3"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex Main Interiors",
+                "x": 364,
+                "y": 52
+            }
+        ]
+    },
+    {
+        "name": "Emporium",
+        "sections": [
+            {"name": "OS Emporium Health Rose #1"},
+            {"name": "OS Emporium Health Rose #2"},
+            {"name": "OS Emporium Health Rose #3"},
+            {"name": "OS Emporium Vial Pouch #1"},
+            {"name": "OS Emporium Vial Pouch #2"},
+            {"name": "OS Emporium Vial Pouch #3"},
+            {"name": "OS Emporium Spark Container"},
+            {"name": "OS Emporium Joule Box #1"},
+            {"name": "OS Emporium Joule Box #2"},
+            {"name": "OS Emporium Joule Box #3"},
+            {"name": "OS Emporium Trinket Bag #1"},
+            {"name": "OS Emporium Trinket Bag #2"},
+            {"name": "OS Emporium Trinket Bag #3"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex",
+                "x": 1200,
+                "y": 688
+            }
+        ]
+    },
+    {
+        "name": "Kear Institute",
+        "sections": [
+            {"name": "OS Kear Institute Kear #1"},
+            {"name": "OS Kear Institute Kear #2"},
+            {"name": "OS Kear Institute Kear #3"},
+            {"name": "OS Kear Institute Kear #4"},
+            {"name": "OS Kear Institute Kear #5"},
+            {"name": "OS Kear Institute Kear #6"},
+            {"name": "OS Kear Institute Kear #7"},
+            {"name": "OS Kear Institute Kear #8"},
+            {"name": "OS Kear Institute Kear #9"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex Main Interiors",
+                "x": 588,
+                "y": 59
+            }
+        ]
+    },
+    {
+        "name": "Kear Institute",
+        "sections": [
+            {"name": "OS Kear Institute Kear #1"},
+            {"name": "OS Kear Institute Kear #2"},
+            {"name": "OS Kear Institute Kear #3"},
+            {"name": "OS Kear Institute Kear #4"},
+            {"name": "OS Kear Institute Kear #5"},
+            {"name": "OS Kear Institute Kear #6"},
+            {"name": "OS Kear Institute Kear #7"},
+            {"name": "OS Kear Institute Kear #8"},
+            {"name": "OS Kear Institute Kear #9"},
+            {"name": "OS Kear Institute Kear Completion"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex",
+                "x": 1394,
+                "y": 688
+            }
+        ]
+    },
+    {
+        "name": "Kear Collection",
+        "sections": [
+            {"name": "OS Kear Institute Kear Completion"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex Main Interiors",
+                "x": 537,
+                "y": 53
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "OS Couple's Quarter Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex Main Interiors",
+                "x": 233,
+                "y": 87
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "OS Couple's Quarter Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex Main Interiors",
+                "x": 102,
+                "y": 41
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "OS Defeat Wonder Willis"},
+            {"name": "OS Music Hall Wonder Willis Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex Bowery Interiors",
+                "x": 190,
+                "y": 532
+            }
+        ]
+    },
+    {
+        "name": "Generosity",
+        "sections": [
+            {"name": "OS Gift Homeless Reward"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex Bowery Interiors",
+                "x": 215,
+                "y": 400
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "OS Music Hall Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex Bowery Interiors",
+                "x": 118,
+                "y": 693
+            }
+        ]
+    },
+    {
+        "name": "Gift",
+        "sections": [
+            {"name": "OS Lindy The Giraffe Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex Bowery Interiors",
+                "x": 414,
+                "y": 574
+            }
+        ]
+    },
+    {
+        "name": "Trinket Shops",
+        "sections": [
+            {"name": "OS Trinket Bazaar Kear"},
+            {"name": "OS Trinket Bazaar Plasma Funnel"},
+            {"name": "OS Trinket Bazaar Seismic Belt"},
+            {"name": "OS Trinket Bazaar Brisk Brew"},
+            {"name": "OS Trinket Bazaar Intrevenous Vial"},
+            {"name": "OS Trinket Bazaar Shock Flint"},
+            {"name": "OS Trinket Bazaar Uranium Bracelet"},
+            {"name": "OS Trinket Bazaar Bubble Ring"},
+            {"name": "OS Trinket Bazaar Counter Vial"},
+            {"name": "SB Save Students Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex Main Interiors",
+                "x": 79,
+                "y": 200
+            }
+        ]
+    },
+    {
+        "name": "Trinket Shops",
+        "sections": [
+            {"name": "OS Trinket Bazaar Kear"},
+            {"name": "OS Trinket Bazaar Plasma Funnel"},
+            {"name": "OS Trinket Bazaar Seismic Belt"},
+            {"name": "OS Trinket Bazaar Brisk Brew"},
+            {"name": "OS Trinket Bazaar Intrevenous Vial"},
+            {"name": "OS Trinket Bazaar Shock Flint"},
+            {"name": "OS Trinket Bazaar Uranium Bracelet"},
+            {"name": "OS Trinket Bazaar Bubble Ring"},
+            {"name": "OS Trinket Bazaar Counter Vial"},
+            {"name": "SB Save Students Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex",
+                "x": 722,
+                "y": 526
+            }
+        ]
+    },
+    {
+        "name": "Telescope",
+        "sections": [
+            {"name": "OS Ossex Telescope Meteor"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex Courtyard",
+                "x": 1840,
+                "y": 400
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "OS Bowery Upper Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex",
+                "x": 82,
+                "y": 272
+            }
+        ]
+    },
+    {
+        "name": "Race Rewards",
+        "sections": [
+            {"name": "OS Blaise Second Race Reward"},
+            {"name": "OS Blaise Final Race Reward"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex",
+                "x": 1153,
+                "y": 373
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "OS High Street Sewer Chest"}
+
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex High Street Interiors",
+                "x": 334,
+                "y": 363
+            }
+        ]
+    },
+    {
+        "name": "Shop",
+        "sections": [
+            {"name": "OS Atelier Vitality Vest"},
+            {"name": "OS Atelier Custom Fit"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex High Street Interiors",
+                "x": 347,
+                "y": 214
+            }
+        ]
+    },
+    {
+        "name": "Shop",
+        "sections": [
+            {"name": "OS Atelier Chest"},
+            {"name": "OS Atelier Vitality Vest"},
+            {"name": "OS Atelier Custom Fit"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex",
+                "x": 1874,
+                "y": 688
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "OS Atelier Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex High Street Interiors",
+                "x": 491,
+                "y": 189
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "OS Attic Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex High Street Interiors",
+                "x": 25,
+                "y": 90
+            }
+        ]
+    },
+    {
+        "name": "Backstab",
+        "sections": [
+            {"name": "OS Strategy Center Ophidio Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex High Street Interiors",
+                "x": 412,
+                "y": 90
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "OS Strategy Center Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex High Street Interiors",
+                "x": 435,
+                "y": 47
+            }
+        ]
+    },
+    {
+        "name": "Dual Sidearm Permit",
+        "sections": [
+            {"name": "OS Bowery Brandish Dual Sidearm Permit"}
+
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex",
+                "x": 145,
+                "y": 786
+            }
+        ]
+    },
+    {
+        "name": "Fish",
+        "sections": [
+            {"name": "OS Fish Triple Flagellum"}
+
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex",
+                "x": 307,
+                "y": 379
+            }
+        ]
+    },
+    {
+        "name": "Nose",
+        "sections": [
+            {"name": "OS Furl Nose Trinket"},
+            {"name": "OS High Street Sewer Chest"},
+            {"name": "SO Commons Ossex Entry Wall Right Chest"}
+            ],
+        "map_locations": [
+            {
+                "map": "Ossex",
+                "x": 1900,
+                "y": 935
+            }
+        ]
+    },
+    {
+        "name": "Donate",
+        "sections": [
+            {"name": "OS Station Underside Frayd Trinket"}
+
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex Bowery Interiors",
+                "x": 412,
+                "y": 345
+            }
+        ]
+    },
+    {
+        "name": "Muriel",
+        "sections": [
+            {"name": "OS Hollower's Guild Back Room Smack Muriel"},
+            {"name": "OS Hollower's Guild Back Room Kear Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex Main Interiors",
+                "x": 613,
+                "y": 226
+            }
+        ]
+    },
+    {
+        "name": "Hollower's Shop",
+        "sections": [
+
+            {"name": "OS Hollower's Guild Back Room Joule Alembic"},
+            {"name": "OS Hollower's Guild Back Room Isle Map"},
+            {"name": "OS Hollower's Guild Back Room Sidearm Recoverer"},
+            {"name": "OS Hollower's Guild Back Room Training Dummy"},
+            {"name": "OS Hollower's Guild Back Room Sidearm Duplicator"},
+            {"name": "OS Hollower's Guild Back Room Memory Goggles"},
+            {"name": "OS Hollower's Guild Back Room Phonograph"},
+            {"name": "OS Hollower's Guild Back Room Enhanced Map"},
+            {"name": "OS Hollower's Guild Back Room All-Seeing Skull"}
+
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex Main Interiors",
+                "x": 519,
+                "y": 242
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "Train Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Train",
+                "x": 845,
+                "y": 348
+            }
+        ]
+    },
+    {
+        "name": "Shroud",
+        "sections": [
+            {"name": "Train Safety Shroud"}
+        ],
+        "map_locations": [
+            {
+                "map": "Train",
+                "x": 895,
+                "y": 285
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "OS Station Underside Frayd Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex",
+                "x": 307,
+                "y": 305
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "OS Couple's Quarter Chest"},
+            {"name": "OS Couple's Quarter Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex",
+                "x": 721,
+                "y": 305
+            }
+        ]
+    },
+    {
+        "name": "Kear",
+        "sections": [
+            {"name": "OS Gift Homeless Reward"},
+            {"name": "SO Commons Ossex Entry Wall Left Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex",
+                "x": 81,
+                "y": 402
+            }
+        ]
+    },
+    {
+        "name": "Bonestone",
+        "sections": [
+            {"name": "OS Gutterways Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex",
+                "x": 576,
+                "y": 768
+            }
+        ]
+    },
+    {
+        "name": "Music Hall",
+        "sections": [
+            {"name": "OS Music Hall Chest"},
+            {"name": "OS Defeat Wonder Willis"},
+            {"name": "OS Music Hall Wonder Willis Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex",
+                "x": 145,
+                "y": 946
+            }
+        ]
+    },
+    {
+        "name": "Hollower's Guild",
+        "sections": [
+            {"name": "OS Hollower's Guild Back Room Kear Chest"},
+            {"name": "OS Hollower's Guild Back Room Joule Alembic"},
+            {"name": "OS Hollower's Guild Back Room Isle Map"},
+            {"name": "OS Hollower's Guild Back Room Sidearm Recoverer"},
+            {"name": "OS Hollower's Guild Back Room Training Dummy"},
+            {"name": "OS Hollower's Guild Back Room Sidearm Duplicator"},
+            {"name": "OS Hollower's Guild Back Room Memory Goggles"},
+            {"name": "OS Hollower's Guild Back Room Phonograph"},
+            {"name": "OS Hollower's Guild Back Room Enhanced Map"},
+            {"name": "OS Hollower's Guild Back Room All-Seeing Skull"},
+            {"name": "OS Hollower's Guild Back Room Smack Muriel"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex",
+                "x": 1298,
+                "y": 1009
+            }
+        ]
+    },
+    {
+        "name": "Bowery Upper",
+        "sections": [
+            {"name": "OS Ossex Telescope Meteor"},
+            {"name": "OS Attic Chest"},
+            {"name": "OS Fountain Balcony Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex",
+                "x": 1715,
+                "y": 20
+            }
+        ]
+    },
+    {
+        "name": "Strategy Center",
+        "sections": [
+            {"name": "OS Strategy Center Chest"},
+            {"name": "OS Strategy Center Ophidio Bonestone"}    
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex",
+                "x": 1970,
+                "y": 435
+            }
+        ]
+    },
+    {
+        "name": "Vita's Shop",
+        "sections": [
+            {"name": "SF Train Vita's Shop Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Train",
+                "x": 923,
+                "y": 120
+            }
+        ]
+    },
+    {
+        "name": "Defeat Evra",
+        "sections": [
+            {"name": "OS Defeat Evra"},
+            {"name": "OS Evra Fight Reward"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex Courtyard",
+                "x": 2479,
+                "y": 65
+            }
+        ]
+    },
+    {
+        "name": "Bonestone",
+        "sections": [
+            {"name": "OS Lindy The Giraffe Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex",
+                "x": 307,
+                "y": 499
+            }
+        ]
+    },
+    {
+        "name": "Defeat Evra",
+        "sections": [
+            {"name": "OS Defeat Evra"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex Goddred's Tomb",
+                "x": 448,
+                "y": 415
+            }
+        ]
+    },
+    {
+        "name": "Defeat Armand",
+        "sections": [
+            {"name": "OS Defeat Armand"}
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex Main Interiors",
+                "x": 136,
+                "y": 345
+            }
+        ]
+    },
+    {
+        "name": "Thorne 1",
+        "sections": [
+            {
+                "name": "LL Defeat Thorne 1"
+            }
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex Courtyard",
+                "x": 1025,
+                "y": 350
+            }
+        ]
+    },
+    {
+        "name": "Bonestone",
+        "sections": [
+            {
+                "name": "OS Gutterways Bonestone"
+            }
+        ],
+        "map_locations": [
+            {
+                "map": "Ossex Bike Sewer",
+                "x": 2290,
+                "y": 206
+            }
+        ]
+    }
+]

@@ -1,0 +1,307 @@
+[
+    {
+        "name": "Fish",
+        "sections": [
+            {"name": "NB Fish Shrimpter Tail"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bayou Start",
+                "x": 1600,
+                "y": 700
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "NB Guard Room Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bayou Start",
+                "x": 1787,
+                "y": 45
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "NB First Flooder Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bayou Boat Bog",
+                "x": 256,
+                "y": 911
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "NB Water Bugs Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bayou Boat Bog",
+                "x": 912,
+                "y": 47
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "NB Lagoon Unflooded Dark Room Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bayou Interiors",
+                "x": 559,
+                "y": 330
+            }
+        ]
+    },
+    {
+        "name": "Shop",
+        "sections": [
+            {"name": "NB Swamp Shack Shop Trinket"},
+            {"name": "NB Swamp Shack Shop Kear"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bayou Interiors",
+                "x": 886,
+                "y": 396
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "NB Swamp Shack Weapon Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bayou Interiors",
+                "x": 775,
+                "y": 331
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "NB Lagoon Flooded Side Room Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bayou Big Lagoon",
+                "x": 1455,
+                "y": 900
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "NB Moonlit Path Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bayou Moonlit Path",
+                "x": 432,
+                "y": 1600
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "NB Moonlit Hideaway Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bayou Moonlit Path",
+                "x": 208,
+                "y": 94
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "NB Plant Pond Cave Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bayou Interiors",
+                "x": 379,
+                "y": 52
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "NB Thick Thicket Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bayou Thicket",
+                "x": 976,
+                "y": 320
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "NB Thicket Hidden Cave Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bayou Interiors",
+                "x": 1061,
+                "y": 46
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "NB Grate Lake Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bayou Tainted",
+                "x": 560,
+                "y": 1521
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "NB Gutter Tunnel Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bayou Tainted",
+                "x": 432,
+                "y": 78
+            }
+        ]
+    },
+    {
+        "name": "Defeat Nox's Beast",
+        "sections": [
+            {"name": "NB Defeat Nox's Beast"},
+            {"name": "NB Nox's Beast Fight Reward"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bayou Lair",
+                "x": 1632,
+                "y": 1054
+            }
+        ]
+    },
+    {
+        "name": "Shack Shop",
+        "sections": [
+            {"name": "NB Swamp Shack Shop Trinket"},
+            {"name": "NB Swamp Shack Shop Kear"},
+            {"name": "NB Swamp Shack Weapon Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bayou Big Lagoon",
+                "x": 848,
+                "y": 113
+            }
+        ]
+    },
+    {
+        "name": "Moonlit Path",
+        "sections": [
+            {"name": "NB Moonlit Path Chest"},
+            {"name": "NB Defeat Mock Moon"},
+            {"name": "NB Moonlit Hideaway Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bayou Big Lagoon",
+                "x": 40,
+                "y": 895
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "NB Lagoon Unflooded Dark Room Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bayou Big Lagoon",
+                "x": 80,
+                "y": 190
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "NB Moonlit Hideaway Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bayou Thicket",
+                "x": 720,
+                "y": 878
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "NB Plant Pond Cave Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bayou Thicket",
+                "x": 1375,
+                "y": 673
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "NB Thicket Hidden Cave Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bayou Thicket",
+                "x": 1789,
+                "y": 975
+            }
+        ]
+    },
+    {
+        "name": "Mock Moon",
+        "sections": [
+            {"name": "NB Defeat Mock Moon"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bayou Moonlit Path",
+                "x": 258,
+                "y": 400
+            }
+        ]
+    }
+]

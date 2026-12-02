@@ -1,0 +1,186 @@
+[
+    {
+        "name": "Weapon Chest",
+        "sections": [
+            {"name": "LL Belowdecks Left Unchosen Weapon"}
+        ],
+        "map_locations": [
+            {
+                "map": "Shipwreck",
+                "x": 80,
+                "y": 627
+            }
+        ]
+    },
+    {
+        "name": "Weapon Chest",
+        "sections": [
+            {"name": "LL Belowdecks Right Unchosen Weapon"}
+        ],
+        "map_locations": [
+            {
+                "map": "Shipwreck",
+                "x": 142,
+                "y": 627
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "LL Belowdecks Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Shipwreck",
+                "x": 206,
+                "y": 252
+            }
+        ]
+    },
+    {
+        "name": "Talk To Captain",
+        "sections": [
+            {"name": "LL Captain's Gift"}
+        ],
+        "map_locations": [
+            {
+                "map": "Shipwreck",
+                "x": 1035,
+                "y": 430
+            }
+        ]
+    },
+    {
+        "name": "Fish",
+        "sections": [
+            {"name": "LL Fish Trigger Antennae"}
+        ],
+        "map_locations": [
+            {
+                "map": "Shipwreck",
+                "x": 616,
+                "y": 320
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "LL Blighted Docks Fence Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Blighted Docks Fences",
+                "x": 912,
+                "y": 686
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "LL Blighted Docks Side Room Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Blighted Docks Fences",
+                "x": 50,
+                "y": 304
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "LL Blighted Docks Bridge Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Blighted Docks Bridge",
+                "x": 978,
+                "y": 404
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "LL Blighted Docks Guard Room Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Blighted Docks Bridge",
+                "x": 81,
+                "y": 129
+            }
+        ]
+    },
+    {
+        "name": "Bubble",
+        "sections": [
+            {"name": "LL Blighted Docks Room Bubble"}
+        ],
+        "map_locations": [
+            {
+                "map": "Blighted Docks Bridge",
+                "x": 1426,
+                "y": 390
+            }
+        ]
+    },
+    {
+        "name": "Geyser",
+        "sections": [
+            {"name": "LL Blighted Docks Room Bubble"}
+        ],
+        "map_locations": [
+            {
+                "map": "Blighted Docks Bridge",
+                "x": 1488,
+                "y": 721
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "LL Boardwalk Fire Bounce Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Boardwalk",
+                "x": 1563,
+                "y": 641
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "LL Boardwalk Sandwater Ledge Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Sandwater Junction",
+                "x": 82,
+                "y": 590
+            }
+        ]
+    },
+    {
+        "name": "Weapon Chest",
+        "sections": [
+            {"name": "LL Belowdecks Chest"},
+            {"name": "LL Belowdecks Left Unchosen Weapon"},
+            {"name": "LL Belowdecks Right Unchosen Weapon"}
+        ],
+        "map_locations": [
+            {
+                "map": "Shipwreck",
+                "x": 1238,
+                "y": 627
+            }
+        ]
+    }
+]

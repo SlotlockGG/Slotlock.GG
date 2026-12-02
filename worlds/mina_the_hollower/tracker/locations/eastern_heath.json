@@ -1,0 +1,268 @@
+[
+    {
+        "name": "Beat Maxi",
+        "sections": [
+            {"name": "EH Defeat Maxi"},
+            {"name": "EH Maxi Fight Reward"}
+        ],
+        "map_locations": [
+            {
+                "map": "Eastern Heath",
+                "x": 243,
+                "y": 383
+            }
+        ]
+    },
+    {
+        "name": "Bushroom Kear Chest",
+        "sections": [
+            {"name": "EH Ossex Entry Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Eastern Heath",
+                "x": 82,
+                "y": 589
+            }
+        ]
+    },
+    {
+        "name": "Locked Chest",
+        "sections": [
+            {"name": "EH Bush Room Locked Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Eastern Heath",
+                "x": 129,
+                "y": 1166
+            }
+        ]
+    },
+    {
+        "name": "Poppit Shop",
+        "sections": [
+            {"name": "EH Poppit Cave Shop Trinket"},
+            {"name": "EH Poppit Cave Shop Kear"}
+        ],
+        "map_locations": [
+            {
+                "map": "Eastern Heath",
+                "x": 1364,
+                "y": 1105
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "EH Poppit Cave Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Eastern Heath",
+                "x": 882,
+                "y": 1169
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "EH Riverbed Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Eastern Heath",
+                "x": 946,
+                "y": 654
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "EH Post Generator Head Escort Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Eastern Heath",
+                "x": 1457,
+                "y": 301
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "EH Beside Kite Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Eastern Heath Waterfall",
+                "x": 978,
+                "y": 1265
+            }
+        ]
+    },
+    {
+        "name": "Kite Trinket",
+        "sections": [
+            {"name": "EH Kite Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Eastern Heath Waterfall",
+                "x": 881,
+                "y": 1198
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "EH Buckler's Bluff Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Eastern Heath Buckler's Bluff",
+                "x": 259,
+                "y": 55
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "EH Choppe Shoppe Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Eastern Heath Interiors",
+                "x": 125,
+                "y": 780
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "EH Mimic Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Eastern Heath Interiors",
+                "x": 113,
+                "y": 1058
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "EH Hidden Slime Cave Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Eastern Heath Interiors",
+                "x": 526,
+                "y": 402
+            }
+        ]
+    },
+    {
+        "name": "Fish",
+        "sections": [
+            {"name": "EH Fish Dork Eyes"}
+        ],
+        "map_locations": [
+            {
+                "map": "Eastern Heath",
+                "x": 780,
+                "y": 530
+            }
+        ]
+    },
+    {
+        "name": "Poppit Cave",
+        "sections": [
+            {"name": "EH Poppit Cave Chest"},
+            {"name": "EH Poppit Cave Shop Trinket"},
+            {"name": "EH Poppit Cave Shop Kear"}
+        ],
+        "map_locations": [
+            {
+                "map": "Eastern Heath",
+                "x": 1458,
+                "y": 853
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "EH Buckler's Bluff Joule Box"}
+        ],
+        "map_locations": [
+            {
+                "map": "Eastern Heath",
+                "x": 1137,
+                "y": 125
+            }
+        ]
+    },
+    {
+        "name": "Choppe Shoppe",
+        "sections": [
+            {"name": "EH Choppe Shoppe Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Eastern Heath Waterfall",
+                "x": 242,
+                "y": 1095
+            }
+        ]
+    },
+    {
+        "name": "Hidden Slime Cave",
+        "sections": [
+            {"name": "EH Hidden Slime Cave Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Eastern Heath Waterfall",
+                "x": 65,
+                "y": 702
+            }
+        ]
+    },
+    {
+        "name": "Frozen Pass",
+        "sections": [
+            {"name": "CTP Frozen Pass Rope Chest"},
+            {"name": "CTP Frozen Pass Chest"},
+            {"name": "EH Frozen Pass Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Eastern Heath Waterfall",
+                "x": 771,
+                "y": 13
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "EH Mimic Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Eastern Heath",
+                "x": 774,
+                "y": 448
+            }
+        ]
+    }
+]

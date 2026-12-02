@@ -1,0 +1,275 @@
+[
+    {
+        "name": "Frog Fight",
+        "sections": [
+            {"name": "BW Buffo The Frog Fight Plasma Jug"},
+            {"name": "BW Buffo The Frog Gift"}
+        ],
+        "map_locations": [
+            {
+                "map": "Backwaters",
+                "x": 562,
+                "y": 207
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "BW Side Room Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Backwaters",
+                "x": 51,
+                "y": 425
+            }
+        ]
+    },
+    {
+        "name": "Bonestone",
+        "sections": [
+            {"name": "BW Lantern Cave Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Backwaters Interiors",
+                "x": 238,
+                "y": 110
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "BW Lantern Cave Vial Pouch"}
+        ],
+        "map_locations": [
+            {
+                "map": "Backwaters Interiors",
+                "x": 208,
+                "y": 591
+            }
+        ]
+    },
+    {
+        "name": "Pinky Shop",
+        "sections": [
+            {"name": "BW Pinky's Parlor Shop Trinket"},
+            {"name": "BW Pinky's Parlor Shop Kear"}
+        ],
+        "map_locations": [
+            {
+                "map": "Backwaters East",
+                "x": 698,
+                "y": 383
+            }
+        ]
+    },
+    {
+        "name": "Pinky Box",
+        "sections": [
+            {"name": "BW Pinky's Parlor Joule Box"}
+        ],
+        "map_locations": [
+            {
+                "map": "Backwaters East",
+                "x": 570,
+                "y": 60
+            }
+        ]
+    },
+    {
+        "name": "Locked Chest",
+        "sections": [
+            {"name": "BW Fishing Hole Entrance Locked Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Backwaters",
+                "x": 1420,
+                "y": 650
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "BW Ladder Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Backwaters",
+                "x": 1454,
+                "y": 1037
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "BW Ladder Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Backwaters",
+                "x": 1005,
+                "y": 1075
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "BW Rescue Cliff Band Reward"}
+        ],
+        "map_locations": [
+            {
+                "map": "Backwaters",
+                "x": 943,
+                "y": 622
+            }
+        ]
+    },
+    {
+        "name": "Gift",
+        "sections": [
+            {"name": "BW Lucky's Lair Gift"}
+        ],
+        "map_locations": [
+            {
+                "map": "Backwaters Interiors",
+                "x": 624,
+                "y": 317
+            }
+        ]
+    },
+    {
+        "name": "Fishing Rod",
+        "sections": [
+            {"name": "BW Fishing Hole Fishing Rod"},
+            {"name": "BW Fishing Hole Thalassian Pearl"},
+            {"name": "BW Fishing Hole Gilded Rod"}
+        ],
+        "map_locations": [
+            {
+                "map": "Backwaters East",
+                "x": 306,
+                "y": 640
+            }
+        ]
+    },
+    {
+        "name": "Fishing Rod",
+        "sections": [
+            {"name": "BW Fishing Hole Fishing Rod"},
+            {"name": "BW Fishing Hole Thalassian Pearl"},
+            {"name": "BW Fishing Hole Gilded Rod"}
+        ],
+        "map_locations": [
+            {
+                "map": "Backwaters",
+                "x": 1515,
+                "y": 605
+            }
+        ]
+    },
+    {
+        "name": "Pinky's Shop",
+        "sections": [
+            {"name": "BW Pinky's Parlor Shop Trinket"},
+            {"name": "BW Pinky's Parlor Shop Kear"},
+            {"name": "BW Pinky's Parlor Joule Box"}
+        ],
+        "map_locations": [
+            {
+                "map": "Backwaters",
+                "x": 1515,
+                "y": 462
+            }
+        ]
+    },
+    {
+        "name": "Lucky's Lair",
+        "sections": [
+            {"name": "BW Lucky's Lair Gift"}
+        ],
+        "map_locations": [
+            {
+                "map": "Backwaters",
+                "x": 830,
+                "y": 923
+            }
+        ]
+    },
+    {
+        "name": "Lantern Cave",
+        "sections": [
+            {"name": "BW Lantern Cave Bonestone"},
+            {"name": "BW Lantern Cave Vial Pouch"}
+        ],
+        "map_locations": [
+            {
+                "map": "Backwaters",
+                "x": 1117,
+                "y": 45
+            }
+        ]
+    },
+    {
+        "name": "Fish",
+        "sections": [
+            {"name": "BW Fish Fleeper Head"}
+        ],
+        "map_locations": [
+            {
+                "map": "Backwaters",
+                "x": 700,
+                "y": 352
+            }
+        ]
+    },
+    {
+        "name": "Fishing Rod",
+        "sections": [
+            {"name": "BW Fishing Hole Thalassian Pearl"}
+        ],
+        "map_locations": [
+            {
+                "map": "Backwaters East",
+                "x": 1543,
+                "y": 635
+            }
+        ]
+    },
+    {
+        "name": "Weapon Chest",
+        "sections": [
+            {"name": "LL Belowdecks Chest"},
+            {"name": "LL Belowdecks Left Unchosen Weapon"},
+            {"name": "LL Belowdecks Right Unchosen Weapon"}
+        ],
+        "map_locations": [
+            {
+                "map": "Backwaters",
+                "x": 1515,
+                "y": 1260
+            }
+        ]
+    },
+    {
+        "name": "Weapon Chest",
+        "sections": [
+            {"name": "LL Belowdecks Chest"},
+            {"name": "LL Belowdecks Left Unchosen Weapon"},
+            {"name": "LL Belowdecks Right Unchosen Weapon"}
+        ],
+        "map_locations": [
+            {
+                "map": "Backwaters Interiors",
+                "x": 800,
+                "y": 750
+            }
+        ]
+    }
+]

@@ -1,0 +1,319 @@
+[
+    {
+        "name": "Fish",
+        "sections": [
+            {"name": "BB Fish Goremaw Fang"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bone Beach",
+                "x": 630,
+                "y": 938
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "BB Behind Furgus Tunnel Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bone Beach Generator",
+                "x": 80,
+                "y": 140
+            }
+        ]
+    },
+    {
+        "name": "Bonestone",
+        "sections": [
+            {"name": "BB Entrance Pit Handle Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bone Beach Generator",
+                "x": 976,
+                "y": 204
+            }
+        ]
+    },
+    {
+        "name": "Bonestone",
+        "sections": [
+            {"name": "BB Above Tent Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bone Beach",
+                "x": 1170,
+                "y": 685
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "BB Wide Conveyor Bounce Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bone Beach",
+
+                "x": 880,
+                "y": 125
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "BB Message In a Bottle Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bone Beach",
+                "x": 466,
+                "y": 880
+            }
+        ]
+    },
+    {
+        "name": "Shop",
+        "sections": [
+            {"name": "BB Brac's Tent Shop Trinket"},
+            {"name": "BB Brac's Tent Shop Kear"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bone Beach Interiors",
+                "x": 254,
+                "y": 77
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "BB Secret Shoals Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bone Beach Ocean",
+                "x": 86,
+                "y": 944
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "BB Calcified Caves Kear"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bone Beach Interiors",
+                "x": 1470,
+                "y": 366
+            }
+        ]
+    },
+    {
+        "name": "Bonestone",
+        "sections": [
+            {"name": "BB Calcified Caves Jail Bonestone"},
+            {"name": "OS Couple's Quarter Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bone Beach Interiors",
+                "x": 558,
+                "y": 170
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "BB Submerged Handles Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bone Beach Stomach Mine",
+                "x": 450,
+                "y": 1008
+            }
+        ]
+    },
+    {
+        "name": "Bonestone",
+        "sections": [
+            {"name": "BB Pulsing Tract Hidden Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bone Beach Pulsing Tract",
+                "x": 1408,
+                "y": 48
+            }
+        ]
+    },
+    {
+        "name": "Bonestone",
+        "sections": [
+            {"name": "BB Worm's Back Weapon Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bone Beach",
+                "x": 944,
+                "y": 326
+            }
+        ]
+    },
+    {
+        "name": "Bonestone",
+        "sections": [
+            {"name": "BB Worm's Back Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bone Beach Cliffs",
+                "x": 1215,
+                "y": 561
+            }
+        ]
+    },
+    {
+        "name": "Kear",
+        "sections": [
+            {"name": "BB Stomach Mine Kear"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bone Beach Stomach Mine",
+                "x": 2032,
+                "y": 620
+            }
+        ]
+    },
+    {
+        "name": "Bonestone",
+        "sections": [
+            {"name": "BB Gut Depths Moving Stairs Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bone Beach Gut Depths",
+                "x": 1450,
+                "y": 231
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "BB Gut Depths Passage Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bone Beach Gut Darkness",
+                "x": 112,
+                "y": 128
+            }
+        ]
+    },
+    {
+        "name": "Mined Mind",
+        "sections": [
+            {"name": "BB Defeat Mined Mind"},
+            {"name": "BB Mined Mind Fight Reward"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bone Beach Pulsing Tract",
+                "x": 657,
+                "y": 922
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "BB Submerged Handles Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bone Beach Cliffs",
+                "x": 1265,
+                "y": 570
+            }
+        ]
+    },
+    {
+        "name": "Trinket",
+        "sections": [
+            {"name": "BB Secret Shoals Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bone Beach Cliffs",
+                "x": 607,
+                "y": 977
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "BB Calcified Caves Jail Bonestone"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bone Beach Cliffs",
+                "x": 113,
+                "y": 688
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "BB Calcified Caves Kear"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bone Beach Cliffs",
+                "x": 241,
+                "y": 595
+            }
+        ]
+    },
+    {
+        "name": "Bonestone",
+        "sections": [
+            {"name": "BB Gut Depths Passage Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bone Beach Gut Depths",
+                "x": 579,
+                "y": 2116
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "BB Brac's Tent Shop Trinket"},
+            {"name": "BB Brac's Tent Shop Kear"}
+        ],
+        "map_locations": [
+            {
+                "map": "Bone Beach",
+                "x": 1055,
+                "y": 815
+            }
+        ]
+    }
+]

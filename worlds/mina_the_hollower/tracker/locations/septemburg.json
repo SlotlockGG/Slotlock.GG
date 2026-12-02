@@ -1,0 +1,279 @@
+[
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "SB Launch Pad Secret Room Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Septemburg Farm",
+                "x": 48,
+                "y": 33
+            }
+        ]
+    },
+    {
+        "name": "Kear",
+        "sections": [
+            {"name": "SB Launch Pad Crow Fight Reward"}
+        ],
+        "map_locations": [
+            {
+                "map": "Septemburg Farm End",
+                "x": 94,
+                "y": 416
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "SB Withered Farms Kid Room Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Septemburg Farm Chase",
+                "x": 770,
+                "y": 62
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "SB Hidden Mandrake Room Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Septemburg Farm Wind",
+                "x": 48,
+                "y": 479
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "SB Hidden Crop Thresher Room Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Septemburg Farm Tractors",
+                "x": 110,
+                "y": 333
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "SB Rotten Barn Squealer Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Septemburg Barn",
+                "x": 720,
+                "y": 176
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "SB Tunnel Locked Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Septemburg Stormy Town",
+                "x": 48,
+                "y": 690
+            }
+        ]
+    },
+    {
+        "name": "Shop",
+        "sections": [
+            {"name": "SB Crow Town Shop Trinket"},
+            {"name": "SB Crow Town Shop Kear"}
+        ],
+        "map_locations": [
+            {
+                "map": "Septemburg Town",
+                "x": 895,
+                "y": 223
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "SB Crow Town Farmhouse Roof Weapon Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Septemburg Town",
+                "x": 303,
+                "y": 622
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "SB Tangled Woods Hidden Grove Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Septemburg Forest",
+                "x": 52,
+                "y": 302
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "SB Tangled Woods Galloway Room Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Septemburg Forest",
+                "x": 52,
+                "y": 974
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "SB Stormwatch Way Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Septemburg Stormwatch",
+                "x": 2224,
+                "y": 318
+            }
+        ]
+    },
+    {
+        "name": "Carving Man",
+        "sections": [
+            {"name": "SB Defeat The Carving Man"},
+            {"name": "SB The Carving Man Fight Reward"}
+        ],
+        "map_locations": [
+            {
+                "map": "Septemburg Generator",
+                "x": 384,
+                "y": 1336
+            }
+        ]
+    },
+    {
+        "name": "Fish",
+        "sections": [
+            {"name": "KW Fish Gazeworm Eye"}
+        ],
+        "map_locations": [
+            {
+                "map": "Septemburg Stormy Town",
+                "x": 260,
+                "y": 786
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "SB Wastewater Canal Box Room Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Septemburg Wastewater Well",
+                "x": 1136,
+                "y": 432
+            }
+        ]
+    },
+    {
+        "name": "Reward",
+        "sections": [
+            {"name": "SB Save Students Trinket"}
+        ],
+        "map_locations": [
+            {
+                "map": "Kindlewood Interiors",
+                "x": 711,
+                "y": 351
+            }
+        ]
+    },
+    {
+        "name": "Dark Deluxy",
+        "sections": [
+            {"name": "SB Defeat Dark Deluxy"},
+            {"name": "SB Dark Deluxy Fight Reward"}
+        ],
+        "map_locations": [
+            {
+                "map": "Septemburg Wastewater Canal",
+                "x": 1456,
+                "y": 818
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "SB Wastewater Canal Well Entrance Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Septemburg Wastewater Well",
+                "x": 306,
+                "y": 622
+            }
+        ]
+    },
+    {
+        "name": "Fish",
+        "sections": [
+            {"name": "SB Fish Spincer Pincers"}
+        ],
+        "map_locations": [
+            {
+                "map": "Septemburg Wastewater Well",
+                "x": 174,
+                "y": 691
+            }
+        ]
+    },
+    {
+        "name": "Chest",
+        "sections": [
+            {"name": "SB Wastewater Canal Slime Room Chest"}
+        ],
+        "map_locations": [
+            {
+                "map": "Septemburg Wastewater Canal",
+                "x": 52,
+                "y": 337
+            }
+        ]
+    },
+    {
+        "name": "Dark Deluxy",
+        "sections": [
+            {"name": "SB Defeat Dark Deluxy"},
+            {"name": "SB Dark Deluxy Fight Reward"}
+        ],
+        "map_locations": [
+            {
+                "map": "Septemburg Generator",
+                "x": 415,
+                "y": 433
+            }
+        ]
+    }
+]
