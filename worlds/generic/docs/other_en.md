@@ -7,9 +7,9 @@ You should only download and use files from sources you trust; sources listed he
 ## Discord
 
 Currently, Discord is the primary hub for Slotlock.GG; whether it be finding people to play with, developing new game implementations, or finding new playable games.
-The [unofficial AP Discord](https://discord.gg/yUGyhP7YrD) is used as the main communication platform for Slotlock.GG.
-The `#apworld-updates` channel in that server contains a list of playable games which should be easily downloadable and playable with a Slotlock.GG or AP installation.
-The [Archipelago Official Discord](https://discord.gg/8Z65BR2) also is a really important resource, note however that due to stricter server rules, the mention of Slotlock.GG in that server is currently blocked.
+The [Slotlock.GG Discord](https://discord.gg/yUGyhP7YrD) is the main communication platform for Slotlock.GG.
+The games Slotlock.GG supports are listed on the [games page](/games), and more can be submitted on the [APWorld submission page](/apworlds/submit).
+The [official Archipelago Discord](https://discord.gg/8Z65BR2) is also a really important resource for Archipelago and its games.
 
 ## Wiki
 
