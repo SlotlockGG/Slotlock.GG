@@ -1,8 +1,9 @@
 from typing import TYPE_CHECKING
+from dataclasses import dataclass
 from typing_extensions import override
 
 from rule_builder.options import OptionFilter
-from rule_builder.rules import Has, HasAll, Rule, True_, False_
+from rule_builder.rules import Has, HasAll, Rule, True_, WrapperRule, Rule
 from NetUtils import JSONMessagePart
 
 if TYPE_CHECKING:
@@ -15,12 +16,54 @@ import dataclasses
 
 GAME_NAME = "Donkey Kong Country 2"
 
+
+@dataclass()
+class Macro(WrapperRule["DKC2World"], game=GAME_NAME):
+    name: str
+    description: str = ""
+
+    @override
+    def _instantiate(self, world: "DKC2World") -> Rule.Resolved:
+        if rule := world.rule_macros.get(self.name):
+            return rule
+        rule = self.Resolved(
+            self.child.resolve(world),
+            self.name,
+            self.description,
+            player=world.player,
+            caching_enabled=getattr(world, "rule_caching_enabled", False),
+        )
+        world.rule_macros[self.name] = rule
+        return rule
+
+    @override
+    def __str__(self) -> str:
+        return f"{self.__class__.__name__}[{self.child}]"
+
+    class Resolved(WrapperRule.Resolved):
+        name: str
+        description: str = ""
+
+        @override
+        def explain_json(self, state: CollectionState | None = None) -> list[JSONMessagePart]:
+            if state is None:
+                return [{"type": "text", "text": str(self)}]
+            return [{"type": "color", "color": "green" if self(state) else "salmon", "text": str(self)}]
+
+        @override
+        def explain_str(self, state: CollectionState | None = None) -> str:
+            suffix = ""
+            if state is not None:
+                suffix = " ✓" if self(state) else " ✕"
+            return f"{self.name}{suffix}"
+
+        @override
+        def __str__(self) -> str:
+            return self.name
+
 HasDiddy: Rule = Has(ItemName.diddy)
 HasDixie: Rule = Has(ItemName.dixie)
-HasBothKongs: Rule = HasAll(ItemName.diddy, ItemName.dixie)
-CanTeamAttack: Rule = HasBothKongs & Has(ItemName.team_attack)
 CanClimb: Rule = Has(ItemName.climb)
-CanHover: Rule = HasAll(ItemName.dixie, ItemName.helicopter_spin)
 CanCarry: Rule = Has(ItemName.carry)
 CanCling: Rule = Has(ItemName.cling)
 CanCartwheel: Rule = Has(ItemName.cartwheel)
@@ -36,9 +79,38 @@ CanRideSkullKart: Rule = Has(ItemName.skull_kart)
 CanUseKannons: Rule = Has(ItemName.barrel_kannons)
 CanBeInvincible: Rule = Has(ItemName.barrel_exclamation)
 CanUseControllableBarrels: Rule = Has(ItemName.barrel_control)
-CanUseDiddyBarrels: Rule = HasAll(ItemName.diddy, ItemName.barrel_kong)
-CanUseDixieBarrels: Rule = HasAll(ItemName.dixie, ItemName.barrel_kong)
 CanUseWarpBarrels: Rule = Has(ItemName.barrel_warp)
+
+HasBothKongs = Macro(
+    HasAll(ItemName.diddy, ItemName.dixie),
+    "Has both kongs",
+    "Can use Diddy and Dixie",
+)
+
+CanTeamAttack = Macro(
+    HasBothKongs & Has(ItemName.team_attack),
+    "Can use team attack",
+    "Can perform a team attack with both kongs"
+)
+
+CanHover = Macro(
+    HasAll(ItemName.helicopter_spin, ItemName.dixie),
+    "Can hover",
+    "Can hover with Dixie",
+)
+
+CanUseDiddyBarrels = Macro(
+    HasAll(ItemName.diddy, ItemName.barrel_kong),
+    "Can use Diddy barrels",
+    "Can use barrels with a Diddy face on them",
+)
+
+CanUseDixieBarrels = Macro(
+    HasAll(ItemName.dixie, ItemName.barrel_kong),
+    "Can use Dixie barrels",
+    "Can use barrels with a Dixie face on them",
+)
+
 
 CanAccessGalleon: Rule = Has(ItemName.gangplank_galleon)
 CanAccessCauldron: Rule = Has(ItemName.crocodile_cauldron)
@@ -502,15 +574,15 @@ class DKC2StrictRules(DKC2Rules):
 
 
             LocationName.red_hot_ride_clear:
-                CanCarry & HasRambi,
+                True_(),
             LocationName.red_hot_ride_kong:
-                CanCarry & HasRambi,
+                CanCarry,
             LocationName.red_hot_ride_dk_coin:
-                CanCarry & HasRambi & CanTeamAttack,
+                CanCarry & CanTeamAttack,
             LocationName.red_hot_ride_bonus_1:
-                CanCarry & HasRambi,
+                (CanCarry | CanTeamAttack) & HasRambi,
             LocationName.red_hot_ride_bonus_2:
-                CanCarry & HasRambi,
+                True_(),
             LocationName.red_hot_ride_banana_bunch_1:
                 True_(),
             LocationName.red_hot_ride_banana_coin_1:
@@ -518,19 +590,19 @@ class DKC2StrictRules(DKC2Rules):
             LocationName.red_hot_ride_banana_coin_2:
                 CanTeamAttack,
             LocationName.red_hot_ride_banana_bunch_2:
-                CanCarry,
+                True_(),
             LocationName.red_hot_ride_banana_coin_3:
-                CanCarry & HasRambi,
+                CanCarry | (CanTeamAttack & HasRambi),
             LocationName.red_hot_ride_banana_bunch_3:
                 (CanCarry | CanTeamAttack) & HasRambi,
             LocationName.red_hot_ride_banana_coin_4:
                 (CanCarry | CanTeamAttack) & HasRambi,
             LocationName.red_hot_ride_banana_coin_5:
-                CanCarry & HasRambi,
+                (CanCarry | CanTeamAttack) & HasRambi,
             LocationName.red_hot_ride_banana_coin_6:
-                CanCarry & HasRambi,
+                CanCarry,
             LocationName.red_hot_ride_banana_bunch_4:
-                CanCarry & HasRambi,
+                True_(),
 
 
             LocationName.squawks_shaft_clear:
@@ -676,14 +748,13 @@ class DKC2StrictRules(DKC2Rules):
 
 
             LocationName.krockhead_klamber_clear:
-                CanClimb & CanUseKannons & CanCarry,
+                CanClimb & CanUseKannons,
             LocationName.krockhead_klamber_kong:
-                CanClimb & CanUseKannons & CanCarry,
+                CanClimb & CanUseKannons,
             LocationName.krockhead_klamber_dk_coin:
                 CanTeamAttack & CanCarry & CanCartwheel,
             LocationName.krockhead_klamber_bonus_1:
-                CanClimb & CanTeamAttack & CanUseKannons & 
-                    HasSquitter,
+                CanClimb & CanTeamAttack & CanUseKannons & HasSquitter,
             LocationName.krockhead_klamber_red_balloon_1:
                 CanTeamAttack & CanCarry,
             LocationName.krockhead_klamber_banana_coin_1:
@@ -691,8 +762,7 @@ class DKC2StrictRules(DKC2Rules):
             LocationName.krockhead_klamber_banana_coin_2:
                 CanClimb,
             LocationName.krockhead_klamber_red_balloon_2:
-                CanClimb & CanTeamAttack & CanUseKannons & 
-                    HasSquitter,
+                CanClimb & CanTeamAttack & CanUseKannons & HasSquitter,
             LocationName.krockhead_klamber_banana_coin_3:
                 CanClimb & CanUseKannons,
 
@@ -726,38 +796,29 @@ class DKC2StrictRules(DKC2Rules):
 
 
             LocationName.slime_climb_clear:
-                CanClimb & CanSwim & CanCarry & 
-                    CanUseKannons & CanHover,
+                CanClimb & CanSwim & CanUseKannons & CanHover,
             LocationName.slime_climb_kong:
-                CanClimb & CanSwim & CanCarry & 
-                    CanCartwheel & CanHover,
+                CanClimb & CanSwim & CanCartwheel & CanHover,
             LocationName.slime_climb_dk_coin:
-                CanClimb & CanSwim & CanCarry & 
-                    CanTeamAttack & CanBeInvincible & CanHover,
+                CanClimb & CanSwim & CanTeamAttack & CanBeInvincible & CanHover,
             LocationName.slime_climb_bonus_1:
-                CanClimb & CanSwim & CanCarry & 
-                    CanBeInvincible & CanCling & CanCartwheel & CanHover,
+                CanClimb & CanSwim & CanBeInvincible & CanCling & CanCartwheel & CanHover,
             LocationName.slime_climb_bonus_2:
                 CanClimb & CanSwim & CanCarry & CanHover,
             LocationName.slime_climb_banana_coin_1:
                 CanCartwheel,
             LocationName.slime_climb_banana_coin_2:
-                CanClimb & CanCarry & CanSwim & 
-                    CanCartwheel,
+                CanClimb & CanSwim & CanCartwheel,
             LocationName.slime_climb_banana_bunch_1:
-                CanClimb & CanCarry & CanSwim & 
-                    CanCartwheel,
+                CanClimb & CanSwim & CanCartwheel,
             LocationName.slime_climb_banana_bunch_2:
-                CanClimb & CanCarry & CanSwim,
+                CanClimb & CanSwim,
             LocationName.slime_climb_banana_coin_3:
-                CanClimb & CanCarry & CanSwim & 
-                    CanCartwheel,
+                CanClimb & CanSwim & CanCartwheel,
             LocationName.slime_climb_banana_bunch_3:
-                CanClimb & CanCarry & CanSwim & 
-                    CanCartwheel & CanHover,
+                CanClimb & CanCarry & CanSwim & CanCartwheel & CanHover,
             LocationName.slime_climb_banana_bunch_4:
-                CanClimb & CanCarry & CanSwim & 
-                    CanCartwheel & CanHover,
+                CanClimb & CanCarry & CanSwim & CanCartwheel & CanHover,
 
 
             LocationName.bramble_blast_clear:
@@ -797,9 +858,9 @@ class DKC2StrictRules(DKC2Rules):
 
 
             LocationName.kudgels_kontest_clear:
-                CanCarry & CanCartwheel & CanHover & HasDiddy,
+                CanCarry & CanHover & HasDiddy,
             LocationName.kudgel_defeated:
-                CanCarry & CanCartwheel & CanHover & HasDiddy,
+                CanCarry & CanHover & HasDiddy,
 
 
             LocationName.hornet_hole_clear:
@@ -928,35 +989,27 @@ class DKC2StrictRules(DKC2Rules):
 
 
             LocationName.mudhole_marsh_clear:
-                CanClimb & CanCling & CanBeInvincible,
+                CanClimb & CanCling,
             LocationName.mudhole_marsh_kong:
-                CanClimb & CanCling & CanBeInvincible & 
-                    CanCarry & CanTeamAttack,
+                CanClimb & CanCling & CanCarry & CanTeamAttack,
             LocationName.mudhole_marsh_dk_coin:
-                CanClimb & CanCling & CanBeInvincible & 
-                    CanHover,
+                CanClimb & CanCling & CanHover,
             LocationName.mudhole_marsh_bonus_1:
-                CanCling & CanBeInvincible & 
-                    CanCarry & CanTeamAttack,
+                CanCling & CanCarry & CanTeamAttack,
             LocationName.mudhole_marsh_bonus_2:
-                CanClimb & CanCling & CanBeInvincible & 
-                    CanCarry,
+                CanClimb & CanCling & CanCarry,
             LocationName.mudhole_marsh_banana_coin_1:
                 True_(),
             LocationName.mudhole_marsh_banana_bunch_1:
                 CanCling & CanCarry,
             LocationName.mudhole_marsh_banana_coin_2:
-                CanCling & CanCarry & CanTeamAttack & 
-                    CanBeInvincible,
+                CanCling & CanCarry,
             LocationName.mudhole_marsh_banana_coin_3:
-                CanCling & CanCarry & CanTeamAttack & 
-                    CanBeInvincible & CanClimb,
+                CanCling & CanTeamAttack & CanClimb,
             LocationName.mudhole_marsh_banana_coin_4:
-                CanCling & CanCarry & CanTeamAttack & 
-                    CanBeInvincible & CanClimb & CanCartwheel,
+                CanCling & CanClimb & CanCartwheel,
             LocationName.mudhole_marsh_banana_coin_5:
-                CanCling & CanCarry & CanTeamAttack & 
-                    CanBeInvincible & CanClimb,
+                CanCling & CanTeamAttack & CanClimb,
 
 
             LocationName.rambi_rumble_clear:
@@ -1479,15 +1532,15 @@ class DKC2StrictRules(DKC2Rules):
 
 
             LocationName.klobber_karnage_clear:
-                CanCarry & CanUseControllableBarrels & 
+                CanCartwheel & CanUseControllableBarrels & 
                     CanUseKannons & CanUseDiddyBarrels & 
                     CanUseDixieBarrels,
             LocationName.klobber_karnage_kong:
-                CanCarry & CanUseControllableBarrels & 
+                CanCartwheel & CanUseControllableBarrels & 
                     CanUseKannons & CanUseDiddyBarrels & 
                     CanUseDixieBarrels,
             LocationName.klobber_karnage_dk_coin:
-                CanCarry & CanUseKannons & CanBeInvincible & 
+                CanCartwheel & CanUseKannons & CanBeInvincible & 
                     CanUseDiddyBarrels & CanUseDixieBarrels & 
                     CanUseControllableBarrels,
             LocationName.klobber_karnage_banana_coin_1:
@@ -1639,17 +1692,13 @@ class DKC2LooseRules(DKC2Rules):
             LocationName.mainbrace_mayhem_dk_coin:
                 CanClimb & CanTeamAttack,
             LocationName.mainbrace_mayhem_bonus_1:
-                CanClimb & (
-                    CanHover | CanCartwheel
-                ),
+                CanClimb & (CanHover | CanCartwheel),
             LocationName.mainbrace_mayhem_bonus_2:
                 CanClimb & CanCarry,
             LocationName.mainbrace_mayhem_bonus_3:
                 CanClimb & CanTeamAttack,
             LocationName.mainbrace_mayhem_banana_bunch_1:
-                CanClimb & (
-                    CanHover | CanCartwheel
-                ),
+                CanClimb & (CanHover | CanCartwheel),
             LocationName.mainbrace_mayhem_banana_coin_1:
                 CanClimb,
             LocationName.mainbrace_mayhem_banana_coin_2:
@@ -1670,7 +1719,7 @@ class DKC2LooseRules(DKC2Rules):
                 CanCling & CanCarry & CanTeamAttack,
             LocationName.gangplank_galley_dk_coin:
                 CanCling & (
-                    CanHover | (CanCartwheel & CanCartwheel)
+                    CanHover | (HasDiddy & CanCartwheel)
                 ),
             LocationName.gangplank_galley_bonus_1:
                 CanCarry,
@@ -1678,7 +1727,7 @@ class DKC2LooseRules(DKC2Rules):
                 CanCling & CanBeInvincible,
             LocationName.gangplank_galley_banana_bunch_1:
                 CanCling & (
-                    CanHover | (CanCartwheel & CanCartwheel)
+                    CanHover | (HasDiddy & CanCartwheel)
                 ),
             LocationName.gangplank_galley_banana_bunch_2:
                 CanCarry,
@@ -1865,51 +1914,51 @@ class DKC2LooseRules(DKC2Rules):
 
 
             LocationName.lava_lagoon_clear:
-                CanSwim & HasGlimmer & CanUseKannons & 
+                CanSwim & HasClapper & CanUseKannons & 
                     HasEnguarde,
             LocationName.lava_lagoon_kong:
-                CanSwim & HasGlimmer & CanUseKannons & 
+                CanSwim & HasClapper & CanUseKannons & 
                     HasEnguarde,
             LocationName.lava_lagoon_dk_coin:
-                CanSwim & HasGlimmer & CanUseKannons & 
+                CanSwim & HasClapper & CanUseKannons & 
                     HasEnguarde,
             LocationName.lava_lagoon_bonus_1:
-                CanSwim & HasGlimmer & CanUseKannons & 
+                CanSwim & HasClapper & CanUseKannons & 
                     HasEnguarde & CanCarry,
             LocationName.lava_lagoon_banana_coin_1:
-                CanSwim & HasGlimmer,
+                CanSwim & HasClapper,
             LocationName.lava_lagoon_banana_coin_2:
-                CanSwim & HasGlimmer,
+                CanSwim & HasClapper,
             LocationName.lava_lagoon_banana_bunch_1:
-                CanSwim & HasGlimmer,
+                CanSwim & HasClapper,
             LocationName.lava_lagoon_banana_coin_3:
-                CanSwim & HasGlimmer,
+                CanSwim & HasClapper,
             LocationName.lava_lagoon_banana_bunch_2:
-                CanSwim & HasGlimmer,
+                CanSwim & HasClapper,
             LocationName.lava_lagoon_banana_coin_4:
-                CanSwim & HasGlimmer & CanUseKannons,
+                CanSwim & HasClapper & CanUseKannons,
             LocationName.lava_lagoon_banana_coin_5:
-                CanSwim & HasGlimmer & 
+                CanSwim & HasClapper & 
                     CanUseKannons & CanBeInvincible,
             LocationName.lava_lagoon_banana_bunch_3:
-                CanSwim & HasGlimmer & 
+                CanSwim & HasClapper & 
                     CanUseKannons,
             LocationName.lava_lagoon_banana_coin_6:
-                CanSwim & HasGlimmer & CanUseKannons,
+                CanSwim & HasClapper & CanUseKannons,
             LocationName.lava_lagoon_banana_coin_7:
-                CanSwim & HasGlimmer & CanUseKannons,
+                CanSwim & HasClapper & CanUseKannons,
             LocationName.lava_lagoon_red_balloon_1:
-                CanSwim & HasGlimmer & CanUseKannons & HasEnguarde,
+                CanSwim & HasClapper & CanUseKannons & HasEnguarde,
             LocationName.lava_lagoon_banana_bunch_4:
-                CanSwim & HasGlimmer & CanUseKannons & CanCarry & HasEnguarde,
+                CanSwim & HasClapper & CanUseKannons & CanCarry & HasEnguarde,
             LocationName.lava_lagoon_banana_bunch_5:
-                CanSwim & HasGlimmer & CanUseKannons,
+                CanSwim & HasClapper & CanUseKannons,
             LocationName.lava_lagoon_banana_coin_8:
-                CanSwim & HasGlimmer & CanUseKannons,
+                CanSwim & HasClapper & CanUseKannons,
             LocationName.lava_lagoon_banana_coin_9:
-                CanSwim & HasGlimmer & CanUseKannons,
+                CanSwim & HasClapper & CanUseKannons,
             LocationName.lava_lagoon_banana_coin_10:
-                CanSwim & HasGlimmer & CanUseKannons & 
+                CanSwim & HasClapper & CanUseKannons & 
                     CanTeamAttack,
 
 
@@ -1930,7 +1979,7 @@ class DKC2LooseRules(DKC2Rules):
             LocationName.red_hot_ride_banana_coin_2:
                 True_(),
             LocationName.red_hot_ride_banana_bunch_2:
-                CanCarry,
+                True_(),
             LocationName.red_hot_ride_banana_coin_3:
                 CanCarry | HasRambi,
             LocationName.red_hot_ride_banana_bunch_3:
@@ -2091,9 +2140,9 @@ class DKC2LooseRules(DKC2Rules):
 
 
             LocationName.krockhead_klamber_clear:
-                CanClimb & CanUseKannons,
+                CanClimb,
             LocationName.krockhead_klamber_kong:
-                CanClimb & CanUseKannons,
+                CanClimb,
             LocationName.krockhead_klamber_dk_coin:
                 CanTeamAttack & CanCarry & CanCartwheel,
             LocationName.krockhead_klamber_bonus_1:
@@ -2331,7 +2380,7 @@ class DKC2LooseRules(DKC2Rules):
             LocationName.rickety_race_bonus_1:
                 CanRideSkullKart & CanTeamAttack & (
                     CanHover | 
-                    (CanCartwheel & CanCartwheel)
+                    (HasDiddy & CanCartwheel)
                 ),
             LocationName.rickety_race_banana_coin:
                 CanRideSkullKart,
@@ -2340,13 +2389,11 @@ class DKC2LooseRules(DKC2Rules):
             LocationName.mudhole_marsh_clear:
                 CanClimb & CanCling,
             LocationName.mudhole_marsh_kong:
-                CanClimb & CanCling & CanCarry & 
-                    CanTeamAttack,
+                CanClimb & CanCling & CanCarry & CanTeamAttack,
             LocationName.mudhole_marsh_dk_coin:
                 CanClimb & CanCling & CanHover,
             LocationName.mudhole_marsh_bonus_1:
-                CanCling & CanCarry & 
-                    CanTeamAttack,
+                CanCling & CanCarry & CanTeamAttack,
             LocationName.mudhole_marsh_bonus_2:
                 CanClimb & CanCling & CanCarry,
             LocationName.mudhole_marsh_banana_coin_1:
@@ -2354,17 +2401,13 @@ class DKC2LooseRules(DKC2Rules):
             LocationName.mudhole_marsh_banana_bunch_1:
                 CanCling & CanCarry,
             LocationName.mudhole_marsh_banana_coin_2:
-                CanCling & CanCarry & CanTeamAttack & 
-                    CanBeInvincible,
+                CanCling & CanCarry,
             LocationName.mudhole_marsh_banana_coin_3:
-                CanCling & CanCarry & CanTeamAttack & 
-                    CanClimb,
+                CanCling & CanTeamAttack & CanClimb,
             LocationName.mudhole_marsh_banana_coin_4:
-                CanCling & CanCarry & CanTeamAttack & 
-                    CanClimb & CanCartwheel,
+                CanCling & CanClimb & CanCartwheel,
             LocationName.mudhole_marsh_banana_coin_5:
-                CanCling & CanCarry & CanTeamAttack & 
-                    CanClimb,
+                CanCling & CanTeamAttack & CanClimb,
 
 
             LocationName.rambi_rumble_clear:
@@ -2536,11 +2579,11 @@ class DKC2LooseRules(DKC2Rules):
             LocationName.web_woods_bonus_2:
                 HasSquitter,
             LocationName.web_woods_banana_coin_1:
-                CanTeamAttack,
+                CanTeamAttack | CanCartwheel,
             LocationName.web_woods_banana_coin_2:
-                CanTeamAttack & CanCarry,
+                (CanTeamAttack | CanCartwheel) & CanCarry,
             LocationName.web_woods_green_balloon_1:
-                CanTeamAttack & CanCarry & CanUseKannons,
+                CanCarry & (CanTeamAttack | CanUseKannons),
             LocationName.web_woods_banana_bunch_1:
                 CanTeamAttack | CanCartwheel,
             LocationName.web_woods_banana_bunch_2:
@@ -2584,13 +2627,13 @@ class DKC2LooseRules(DKC2Rules):
             LocationName.arctic_abyss_bonus_2:
                 CanSwim & HasEnguarde & CanCarry,
             LocationName.arctic_abyss_banana_coin_1:
-                CanHover | (CanCartwheel & CanCartwheel),
+                CanHover | (HasDiddy & CanCartwheel),
             LocationName.arctic_abyss_banana_bunch_1:
-                CanHover | (CanCartwheel & CanCartwheel),
+                CanHover | (HasDiddy & CanCartwheel),
             LocationName.arctic_abyss_banana_bunch_2:
-                CanHover | (CanCartwheel & CanCartwheel),
+                CanHover | (HasDiddy & CanCartwheel),
             LocationName.arctic_abyss_banana_bunch_3:
-                CanHover | (CanCartwheel & CanCartwheel),
+                CanHover | (HasDiddy & CanCartwheel),
             LocationName.arctic_abyss_banana_bunch_4:
                 CanSwim,
             LocationName.arctic_abyss_banana_coin_2:
@@ -2614,16 +2657,15 @@ class DKC2LooseRules(DKC2Rules):
 
 
             LocationName.windy_well_clear:
-                CanUseKannons & CanCling,
+                CanCling,
             LocationName.windy_well_kong:
                 CanUseKannons & CanCling,
             LocationName.windy_well_dk_coin:
-                CanUseKannons & CanCling,
+                CanCling,
             LocationName.windy_well_bonus_1:
                 CanCling,
             LocationName.windy_well_bonus_2:
-                CanUseKannons & CanCling & CanCarry & 
-                    HasSquawks,
+                CanCling & CanCarry & HasSquawks,
             LocationName.windy_well_banana_coin_1:
                 True_(),
             LocationName.windy_well_banana_coin_2:
@@ -2631,18 +2673,17 @@ class DKC2LooseRules(DKC2Rules):
             LocationName.windy_well_banana_coin_3:
                 CanCling,
             LocationName.windy_well_banana_bunch_1:
-                CanUseKannons & CanCling & CanCarry,
+                CanUseKannons & CanCling,
             LocationName.windy_well_banana_bunch_2:
-                CanUseKannons & CanCling & CanCarry,
+                CanUseKannons & CanCling,
             LocationName.windy_well_banana_coin_4:
-                CanCling & CanCarry,
+                CanCling,
             LocationName.windy_well_banana_bunch_3:
-                CanCling & CanCarry,
+                CanCling,
             LocationName.windy_well_red_balloon:
-                CanCling & CanCarry,
+                CanCling,
             LocationName.windy_well_banana_bunch_4:
-                CanCling & CanCarry & 
-                    HasSquawks,
+                CanCling & CanCarry & HasSquawks,
 
 
             LocationName.castle_crush_clear:
@@ -2679,39 +2720,39 @@ class DKC2LooseRules(DKC2Rules):
 
 
             LocationName.clappers_cavern_clear:
-                HasGlimmer & CanSwim & CanUseKannons & 
+                HasClapper & CanSwim & CanUseKannons & 
                     CanCling,
             LocationName.clappers_cavern_kong:
-                HasGlimmer & CanSwim & CanUseKannons & 
+                HasClapper & CanSwim & CanUseKannons & 
                     CanCling,
             LocationName.clappers_cavern_dk_coin:
                 CanTeamAttack & CanCling,
             LocationName.clappers_cavern_bonus_1:
                 CanTeamAttack & CanCling,
             LocationName.clappers_cavern_bonus_2:
-                HasGlimmer & CanSwim & CanUseKannons & 
+                HasClapper & CanSwim & CanUseKannons & 
                     HasEnguarde,
             LocationName.clappers_cavern_banana_coin_1:
-                HasGlimmer,
+                HasClapper,
             LocationName.clappers_cavern_banana_bunch_1:
-                HasGlimmer & CanSwim & CanUseKannons,
+                HasClapper & CanSwim & CanUseKannons,
             LocationName.clappers_cavern_banana_bunch_2:
-                HasGlimmer & CanSwim & CanUseKannons,
+                HasClapper & CanSwim & CanUseKannons,
             LocationName.clappers_cavern_banana_bunch_3:
-                HasGlimmer & CanSwim & CanUseKannons,
+                HasClapper & CanSwim & CanUseKannons,
             LocationName.clappers_cavern_banana_coin_2:
-                HasGlimmer & CanSwim & CanUseKannons,
+                HasClapper & CanSwim & CanUseKannons,
             LocationName.clappers_cavern_banana_bunch_4:
-                HasGlimmer & CanSwim & CanUseKannons & 
+                HasClapper & CanSwim & CanUseKannons & 
                     HasEnguarde,
             LocationName.clappers_cavern_banana_coin_3:
-                HasGlimmer & CanSwim & CanUseKannons & 
+                HasClapper & CanSwim & CanUseKannons & 
                     CanTeamAttack & CanBeInvincible,
             LocationName.clappers_cavern_banana_coin_4:
-                HasGlimmer & CanSwim & CanUseKannons & 
+                HasClapper & CanSwim & CanUseKannons & 
                     CanTeamAttack & CanBeInvincible,
             LocationName.clappers_cavern_banana_coin_5:
-                HasGlimmer & CanSwim & CanUseKannons & 
+                HasClapper & CanSwim & CanUseKannons & 
                     CanTeamAttack & CanBeInvincible,
 
 
@@ -2818,15 +2859,15 @@ class DKC2LooseRules(DKC2Rules):
 
             LocationName.screechs_sprint_clear:
                 CanClimb & HasSquawks & (
-                    (CanCartwheel & CanCartwheel) | CanHover
+                    (HasDiddy & CanCartwheel) | CanHover
                 ),
             LocationName.screechs_sprint_kong:
                 CanClimb & HasSquawks & (
-                    (CanCartwheel & CanCartwheel) | CanHover
+                    (HasDiddy & CanCartwheel) | CanHover
                 ),
             LocationName.screechs_sprint_dk_coin:
                 CanClimb & HasSquawks & (
-                    (CanCartwheel & CanCartwheel) | CanHover
+                    (HasDiddy & CanCartwheel) | CanHover
                 ),
             LocationName.screechs_sprint_bonus_1:
                 CanClimb & CanTeamAttack & CanCarry & 
@@ -2839,51 +2880,51 @@ class DKC2LooseRules(DKC2Rules):
                 CanClimb & CanCarry & CanCartwheel,
             LocationName.screechs_sprint_banana_coin_3:
                 CanClimb & HasSquawks & (
-                    (CanCartwheel & CanCartwheel) | CanHover
+                    (HasDiddy & CanCartwheel) | CanHover
                 ),
             LocationName.screechs_sprint_red_balloon:
                 CanClimb & HasSquawks & (
-                    (CanCartwheel & CanCartwheel) | CanHover
+                    (HasDiddy & CanCartwheel) | CanHover
                 ),
             LocationName.screechs_sprint_banana_bunch_2:
                 CanClimb & HasSquawks & (
-                    (CanCartwheel & CanCartwheel) | CanHover
+                    (HasDiddy & CanCartwheel) | CanHover
                 ),
             LocationName.screechs_sprint_banana_bunch_3:
                 CanClimb & HasSquawks & (
-                    (CanCartwheel & CanCartwheel) | CanHover
+                    (HasDiddy & CanCartwheel) | CanHover
                 ),
             LocationName.screechs_sprint_banana_coin_4:
                 CanClimb & HasSquawks & (
-                    (CanCartwheel & CanCartwheel) | CanHover
+                    (HasDiddy & CanCartwheel) | CanHover
                 ),
             LocationName.screechs_sprint_banana_coin_5:
                 CanClimb & HasSquawks & (
-                    (CanCartwheel & CanCartwheel) | CanHover
+                    (HasDiddy & CanCartwheel) | CanHover
                 ),
             LocationName.screechs_sprint_banana_coin_6:
                 CanClimb & HasSquawks & (
-                    (CanCartwheel & CanCartwheel) | CanHover
+                    (HasDiddy & CanCartwheel) | CanHover
                 ),
             LocationName.screechs_sprint_banana_coin_7:
                 CanClimb & HasSquawks & (
-                    (CanCartwheel & CanCartwheel) | CanHover
+                    (HasDiddy & CanCartwheel) | CanHover
                 ),
             LocationName.screechs_sprint_banana_coin_8:
                 CanClimb & HasSquawks & (
-                    (CanCartwheel & CanCartwheel) | CanHover
+                    (HasDiddy & CanCartwheel) | CanHover
                 ),
             LocationName.screechs_sprint_banana_bunch_4:
                 CanClimb & HasSquawks & (
-                    (CanCartwheel & CanCartwheel) | CanHover
+                    (HasDiddy & CanCartwheel) | CanHover
                 ),
             LocationName.screechs_sprint_banana_bunch_5:
                 CanClimb & HasSquawks & (
-                    (CanCartwheel & CanCartwheel) | CanHover
+                    (HasDiddy & CanCartwheel) | CanHover
                 ),
             LocationName.screechs_sprint_banana_bunch_6:
                 CanClimb & HasSquawks & (
-                    (CanCartwheel & CanCartwheel) | CanHover
+                    (HasDiddy & CanCartwheel) | CanHover
                 ),
 
 
@@ -2935,57 +2976,42 @@ class DKC2LooseRules(DKC2Rules):
 
 
             LocationName.klobber_karnage_clear:
-                CanCarry & CanUseControllableBarrels & 
-                    CanUseKannons & CanUseDiddyBarrels & 
-                    CanUseDixieBarrels,
+                CanUseControllableBarrels & CanUseKannons & (CanUseDiddyBarrels | CanUseDixieBarrels),
             LocationName.klobber_karnage_kong:
-                CanCarry & CanUseControllableBarrels & 
-                    CanUseKannons & CanUseDiddyBarrels & 
-                    CanUseDixieBarrels,
+                CanUseControllableBarrels & CanUseKannons & (CanUseDiddyBarrels | CanUseDixieBarrels),
             LocationName.klobber_karnage_dk_coin:
-                CanCarry & CanUseKannons & CanBeInvincible & 
-                    CanUseDiddyBarrels & CanUseDixieBarrels & 
-                    CanUseControllableBarrels,
+                CanUseControllableBarrels & CanUseKannons & CanBeInvincible &
+                    (CanUseDiddyBarrels | CanUseDixieBarrels),
             LocationName.klobber_karnage_banana_coin_1:
                 True_(),
             LocationName.klobber_karnage_banana_bunch_1:
                 CanCartwheel,
             LocationName.klobber_karnage_banana_bunch_2:
-                CanCartwheel,
+                True_(),
             LocationName.klobber_karnage_banana_coin_2:
                 CanCartwheel,
             LocationName.klobber_karnage_banana_bunch_3:
                 CanCartwheel,
             LocationName.klobber_karnage_banana_coin_3:
-                CanCartwheel & CanUseDiddyBarrels & 
-                    CanUseControllableBarrels,
+                CanUseControllableBarrels & CanUseDiddyBarrels,
             LocationName.klobber_karnage_banana_bunch_4:
-                (CanCartwheel & CanCartwheel | CanHover),
+                CanUseControllableBarrels & (CanUseDiddyBarrels | (HasDiddy & CanCartwheel)),
             LocationName.klobber_karnage_banana_bunch_5:
-                (CanCartwheel & CanCartwheel | CanHover & CanUseKannons),
+                CanUseControllableBarrels & CanUseDixieBarrels,
             LocationName.klobber_karnage_banana_bunch_6:
-                CanCartwheel & CanUseDiddyBarrels & 
-                    CanUseDixieBarrels & CanUseControllableBarrels & 
-                    CanUseKannons,
+                CanUseControllableBarrels & CanUseKannons & CanUseDiddyBarrels,
             LocationName.klobber_karnage_banana_bunch_7:
-                CanCartwheel & CanUseDiddyBarrels & 
-                    CanUseDixieBarrels & CanUseControllableBarrels & 
-                    CanUseKannons,
+                CanUseControllableBarrels & CanUseKannons & (CanUseDiddyBarrels | CanUseDixieBarrels),
             LocationName.klobber_karnage_banana_coin_4:
-                CanCartwheel & CanUseDiddyBarrels & 
-                    CanUseDixieBarrels & CanUseControllableBarrels & 
-                    CanUseKannons,
+                CanUseControllableBarrels & CanUseKannons & (CanUseDiddyBarrels | CanUseDixieBarrels),
             LocationName.klobber_karnage_red_balloon:
-                CanCartwheel & CanUseDiddyBarrels & 
-                    CanUseDixieBarrels & CanUseControllableBarrels & 
-                    CanUseKannons,
+                CanUseControllableBarrels & CanUseKannons & (CanUseDiddyBarrels | CanUseDixieBarrels),
 
 
             LocationName.fiery_furnace_clear:
                 CanUseControllableBarrels & CanCartwheel,
             LocationName.fiery_furnace_kong:
-                CanUseControllableBarrels & CanCartwheel
-                    & CanTeamAttack,
+                CanUseControllableBarrels & CanCartwheel,
             LocationName.fiery_furnace_dk_coin:
                 CanUseControllableBarrels & CanCartwheel
                     & CanTeamAttack,
@@ -3068,7 +3094,7 @@ class DKC2ExpertRules(DKC2Rules):
             LocationName.pirate_panic_bonus_2: 
                 CanCarry | HasRambi,
             LocationName.pirate_panic_banana_coin_1:
-                CanTeamAttack,
+                CanTeamAttack | CanCarry | HasRambi,
             LocationName.pirate_panic_banana_bunch_1:
                 True_(),
             LocationName.pirate_panic_red_balloon:
@@ -3101,7 +3127,7 @@ class DKC2ExpertRules(DKC2Rules):
             LocationName.mainbrace_mayhem_banana_coin_2:
                 CanClimb | CanTeamAttack,
             LocationName.mainbrace_mayhem_green_balloon:
-                CanClimb,
+                CanClimb | CanTeamAttack,
             LocationName.mainbrace_mayhem_banana_bunch_2:
                 CanClimb & CanTeamAttack,
             LocationName.mainbrace_mayhem_banana_coin_3:
@@ -3111,28 +3137,17 @@ class DKC2ExpertRules(DKC2Rules):
 
 
             LocationName.gangplank_galley_clear:
-                CanCling | (
-                    CanTeamAttack & CanHover
-                    ),
+                CanCling | (CanHover & (CanTeamAttack | CanCartwheel)),
             LocationName.gangplank_galley_kong:
-                CanCarry & CanTeamAttack & (
-                    CanCling | CanHover
-                ),
+                CanCarry & CanTeamAttack & (CanCling | CanHover),
             LocationName.gangplank_galley_dk_coin:
-                CanCartwheel & (
-                    CanCling | CanHover
-                    ) | (CanTeamAttack & CanCling
-                ),
+                CanHover | (CanCling & (CanCartwheel | CanTeamAttack)),
             LocationName.gangplank_galley_bonus_1:
                 CanCarry,
             LocationName.gangplank_galley_bonus_2:
                 CanCling,
             LocationName.gangplank_galley_banana_bunch_1:
-                CanHover | (
-                    CanCling & (
-                        (CanCartwheel & CanCartwheel) 
-                        | CanTeamAttack)
-                    ),
+                CanHover | ( CanCling & ((CanCartwheel & HasDiddy) | CanTeamAttack)),
             LocationName.gangplank_galley_banana_bunch_2:
                 CanCarry,
             LocationName.gangplank_galley_red_balloon_1:
@@ -3142,11 +3157,11 @@ class DKC2ExpertRules(DKC2Rules):
             LocationName.gangplank_galley_banana_coin_1:
                 CanCarry,
             LocationName.gangplank_galley_banana_bunch_4:
-                CanHover | CanUseKannons,
+                CanHover | CanUseKannons | CanCartwheel,
             LocationName.gangplank_galley_banana_coin_2:
                 CanUseKannons,
             LocationName.gangplank_galley_banana_bunch_5:
-                CanHover | CanUseKannons,
+                CanHover | CanUseKannons | CanCartwheel,
             LocationName.gangplank_galley_banana_bunch_6:
                 CanCarry & (CanHover | CanCartwheel | CanCling),
             LocationName.gangplank_galley_banana_bunch_7:
@@ -3162,8 +3177,7 @@ class DKC2ExpertRules(DKC2Rules):
             LocationName.lockjaws_locker_dk_coin:
                 CanSwim,
             LocationName.lockjaws_locker_bonus_1:
-                HasEnguarde & (CanSwim 
-                    | (CanTeamAttack & CanHover)),
+                HasEnguarde & (CanSwim | (CanTeamAttack & CanHover)),
             LocationName.lockjaws_locker_banana_coin_1:
                 True_(),
             LocationName.lockjaws_locker_banana_bunch_1:
@@ -3175,21 +3189,13 @@ class DKC2ExpertRules(DKC2Rules):
             LocationName.lockjaws_locker_banana_coin_3:
                 CanSwim | CanTeamAttack,
             LocationName.lockjaws_locker_banana_coin_4:
-                CanSwim | (
-                    HasEnguarde & CanTeamAttack & CanHover
-                ),
+                CanSwim | (HasEnguarde & CanTeamAttack & CanHover),
             LocationName.lockjaws_locker_banana_coin_5:
-                CanSwim | (
-                    HasEnguarde & CanTeamAttack & CanHover
-                ),
+                CanSwim | (HasEnguarde & CanTeamAttack & CanHover),
             LocationName.lockjaws_locker_banana_bunch_3:
-                CanSwim | (
-                    HasEnguarde & CanTeamAttack & CanHover
-                ),
+                CanSwim | (HasEnguarde & CanTeamAttack & CanHover),
             LocationName.lockjaws_locker_red_balloon:
-                HasEnguarde & (
-                    CanSwim | (CanTeamAttack & CanHover)
-                ),
+                HasEnguarde & (CanSwim | (CanTeamAttack & CanHover)),
             LocationName.lockjaws_locker_banana_coin_6:
                 CanSwim,
             LocationName.lockjaws_locker_banana_coin_7:
@@ -3259,9 +3265,7 @@ class DKC2ExpertRules(DKC2Rules):
                         CanCling & CanUseKannons)
                     ),
             LocationName.topsail_trouble_blue_balloon:
-                CanClimb & (CanTeamAttack | 
-                    (HasBothKongs & CanHover & 
-                        (HasRattly | (CanCling & CanUseKannons)))
+                CanClimb & (CanTeamAttack | (((HasDiddy & CanCarry) | (HasBothKongs & CanHover)) & (HasRattly | (CanCling & CanUseKannons)))
                     ),
 
 
@@ -3298,9 +3302,9 @@ class DKC2ExpertRules(DKC2Rules):
             LocationName.hot_head_hop_banana_coin_2:
                 HasSquitter | CanTeamAttack | CanCarry,
             LocationName.hot_head_hop_banana_bunch_2:
-                HasSquitter,
+                HasSquitter | CanTeamAttack,
             LocationName.hot_head_hop_banana_bunch_3:
-                HasSquitter,
+                HasSquitter | CanTeamAttack,
             LocationName.hot_head_hop_banana_coin_3:
                 HasSquitter | CanHover | HasBothKongs,
             LocationName.hot_head_hop_banana_coin_4:
@@ -3335,48 +3339,45 @@ class DKC2ExpertRules(DKC2Rules):
 
 
             LocationName.lava_lagoon_clear:
-                CanSwim & HasGlimmer,
+                CanSwim & HasClapper,
             LocationName.lava_lagoon_kong:
-                CanSwim & HasGlimmer,
+                CanSwim & HasClapper,
             LocationName.lava_lagoon_dk_coin:
-                CanSwim & HasGlimmer,
+                CanSwim & HasClapper,
             LocationName.lava_lagoon_bonus_1:
-                CanSwim & 
-                    HasGlimmer & 
-                    CanCarry  &
-                    HasEnguarde,
+                CanSwim &  HasClapper &  CanCarry  & HasEnguarde,
             LocationName.lava_lagoon_banana_coin_1:
-                HasGlimmer | HasBothKongs,
+                HasClapper | HasBothKongs,
             LocationName.lava_lagoon_banana_coin_2:
-                HasGlimmer | HasBothKongs,
+                HasClapper | HasBothKongs,
             LocationName.lava_lagoon_banana_bunch_1:
-                HasGlimmer | HasBothKongs,
+                HasClapper | HasBothKongs,
             LocationName.lava_lagoon_banana_coin_3:
-                HasGlimmer & (CanSwim | HasBothKongs),
+                HasClapper & (CanSwim | HasBothKongs),
             LocationName.lava_lagoon_banana_bunch_2:
-                HasGlimmer & CanSwim,
+                HasClapper & CanSwim,
             LocationName.lava_lagoon_banana_coin_4:
-                HasGlimmer & CanSwim,
+                HasClapper & CanSwim,
             LocationName.lava_lagoon_banana_coin_5:
-                HasGlimmer & CanSwim,
+                HasClapper & CanSwim,
             LocationName.lava_lagoon_banana_bunch_3:
-                HasGlimmer & CanSwim,
+                HasClapper & CanSwim,
             LocationName.lava_lagoon_banana_coin_6:
-                HasGlimmer & CanSwim,
+                HasClapper & CanSwim,
             LocationName.lava_lagoon_banana_coin_7:
-                HasGlimmer & CanSwim,
+                HasClapper & CanSwim,
             LocationName.lava_lagoon_red_balloon_1:
-                HasGlimmer & CanSwim & HasEnguarde,
+                HasClapper & CanSwim & HasEnguarde,
             LocationName.lava_lagoon_banana_bunch_4:
-                HasGlimmer & CanSwim & HasEnguarde & CanCarry,
+                HasClapper & CanSwim & HasEnguarde & CanCarry,
             LocationName.lava_lagoon_banana_bunch_5:
-                HasGlimmer & CanSwim,
+                HasClapper & CanSwim,
             LocationName.lava_lagoon_banana_coin_8:
-                HasGlimmer & CanSwim,
+                HasClapper & CanSwim,
             LocationName.lava_lagoon_banana_coin_9:
-                HasGlimmer & CanSwim,
+                HasClapper & CanSwim,
             LocationName.lava_lagoon_banana_coin_10:
-                HasGlimmer & CanSwim,
+                HasClapper & CanSwim,
 
 
             
@@ -3415,7 +3416,7 @@ class DKC2ExpertRules(DKC2Rules):
             LocationName.squawks_shaft_dk_coin:
                 CanUseKannons & HasSquawks,
             LocationName.squawks_shaft_bonus_1:
-                CanUseKannons & CanCarry,
+                CanCarry & (CanUseKannons | (CanTeamAttack & CanHover)),
             LocationName.squawks_shaft_bonus_2:
                 CanUseKannons & (
                     CanTeamAttack |  (
@@ -3429,7 +3430,7 @@ class DKC2ExpertRules(DKC2Rules):
             LocationName.squawks_shaft_banana_bunch_1:
                 CanTeamAttack | CanUseKannons,
             LocationName.squawks_shaft_banana_coin_2:
-                CanCarry & CanUseKannons,
+                CanCarry & (CanUseKannons | (CanTeamAttack & CanHover)),
             LocationName.squawks_shaft_banana_bunch_2:
                 CanUseKannons,
             LocationName.squawks_shaft_red_balloon_1:
@@ -3572,15 +3573,13 @@ class DKC2ExpertRules(DKC2Rules):
             LocationName.krockhead_klamber_dk_coin:
                 CanCarry & CanCartwheel & HasBothKongs,
             LocationName.krockhead_klamber_bonus_1:
-                CanClimb & 
-                CanTeamAttack & 
-                HasSquitter,
+                CanClimb & CanTeamAttack & HasSquitter,
             LocationName.krockhead_klamber_red_balloon_1:
                 HasBothKongs & CanCarry,
             LocationName.krockhead_klamber_banana_coin_1:
                 CanCarry & CanCartwheel & HasBothKongs,
             LocationName.krockhead_klamber_banana_coin_2:
-                (CanCartwheel & CanHover & HasBothKongs) | CanClimb,
+                (CanHover & HasBothKongs) | CanClimb,
             LocationName.krockhead_klamber_red_balloon_2:
                 CanClimb & CanTeamAttack & HasSquitter,
             LocationName.krockhead_klamber_banana_coin_3:
@@ -3684,9 +3683,9 @@ class DKC2ExpertRules(DKC2Rules):
 
 
             LocationName.hornet_hole_clear:
-                CanCling | (CanTeamAttack & HasSquitter),
+                CanCling | (CanTeamAttack & (HasSquitter | CanHover)),
             LocationName.hornet_hole_kong:
-                CanCling | (CanTeamAttack & HasSquitter),
+                CanCling | (CanTeamAttack & (HasSquitter | CanHover)),
             LocationName.hornet_hole_dk_coin:
                 HasSquitter & (
                     (HasBothKongs & CanCling) | CanTeamAttack
@@ -3754,7 +3753,7 @@ class DKC2ExpertRules(DKC2Rules):
             LocationName.target_terror_bonus_2:
                 CanUseKannons & CanRideSkullKart,
             LocationName.target_terror_banana_bunch_1:
-                CanUseKannons & CanRideSkullKart,
+                (CanUseKannons & CanRideSkullKart) | (CanTeamAttack & CanHover),
             LocationName.target_terror_banana_bunch_2:
                 CanUseKannons & CanRideSkullKart & HasSquawks,
             LocationName.target_terror_red_balloon:
@@ -3835,43 +3834,35 @@ class DKC2ExpertRules(DKC2Rules):
             LocationName.rickety_race_dk_coin:
                 CanRideSkullKart,
             LocationName.rickety_race_bonus_1:
-                CanRideSkullKart & 
-                    CanTeamAttack 
-                    & CanHover,
+                CanRideSkullKart & CanTeamAttack & (CanHover | CanCartwheel),
             LocationName.rickety_race_banana_coin:
                 CanRideSkullKart,
 
 
             LocationName.mudhole_marsh_clear:
-                (CanCling & 
-                    (CanClimb | CanHover))
-                    | (CanHover & CanTeamAttack
-                        & HasBothKongs & CanCartwheel
+                (CanCling & (CanClimb | CanHover)) | 
+                    (CanHover & CanTeamAttack & CanCartwheel
                 ),
             LocationName.mudhole_marsh_kong:
                 CanCarry & (
-                    (CanCling & 
-                    (CanClimb | CanHover))
-                    | (CanHover & CanTeamAttack
-                        & HasBothKongs & CanCartwheel)
+                    (CanCling & (CanClimb | CanHover))
+                    | (CanHover & CanTeamAttack & CanCartwheel)
                 ),
             LocationName.mudhole_marsh_dk_coin:
                 (CanCling & 
                     (CanClimb | CanHover))
-                    | (CanHover & CanTeamAttack
-                        & HasBothKongs & CanCartwheel
+                    | (CanHover & CanTeamAttack & CanCartwheel
                 ),
             LocationName.mudhole_marsh_bonus_1:
                 CanTeamAttack & ((CanCling & 
                     (CanClimb | CanHover))
-                    | (CanHover & HasBothKongs & CanCartwheel)
+                    | (CanHover  & CanCartwheel)
                 ),
             LocationName.mudhole_marsh_bonus_2:
                 CanCarry & (
                     (CanCling & 
                     (CanClimb | CanHover))
-                    | (CanHover & CanTeamAttack
-                        & HasBothKongs & CanCartwheel)
+                    | (CanHover & CanTeamAttack & CanCartwheel)
                 ),
             LocationName.mudhole_marsh_banana_coin_1:
                 True_(),
@@ -3885,52 +3876,45 @@ class DKC2ExpertRules(DKC2Rules):
                 CanCarry & (
                     (CanCling & 
                     (CanClimb | CanHover))
-                    | (CanHover & CanTeamAttack
-                        & HasBothKongs & CanCartwheel)
+                    | (CanHover & CanTeamAttack & CanCartwheel)
                 ),
             LocationName.mudhole_marsh_banana_coin_3:
                  (CanCling & 
                     (CanClimb | CanHover))
-                    | (CanHover & CanTeamAttack 
-                        & HasBothKongs & CanCartwheel
+                    | (CanHover & CanTeamAttack & CanCartwheel
                 ),
             LocationName.mudhole_marsh_banana_coin_4:
                 (CanCling & 
                     (CanClimb | CanHover))
-                    | (CanHover & CanTeamAttack 
-                        & HasBothKongs & CanCartwheel
+                    | (CanHover & CanTeamAttack & CanCartwheel
                 ),
             LocationName.mudhole_marsh_banana_coin_5:
                 (CanCling & 
                     (CanClimb | CanHover))
-                    | (CanHover & CanTeamAttack 
-                        & HasBothKongs & CanCartwheel
+                    | (CanHover & CanTeamAttack & CanCartwheel
                 ),
 
 
             LocationName.rambi_rumble_clear:
-                (CanCling | (CanCartwheel & CanCartwheel))  & CanUseKannons & HasRambi,
+                ((CanUseKannons & (CanCling | (CanCartwheel & HasDiddy))) | CanTeamAttack) & HasRambi,
             LocationName.rambi_rumble_kong:
-                (CanCling | (CanCartwheel & CanCartwheel)) & CanUseKannons & HasRambi & ( 
-                    CanCartwheel | CanTeamAttack),
+                ((CanUseKannons & (CanCling | (CanCartwheel & HasDiddy))) | CanTeamAttack) & HasRambi,
             LocationName.rambi_rumble_dk_coin:
-                CanUseKannons & (CanCling | CanTeamAttack),
+                CanTeamAttack | (CanUseKannons & CanCling),
             LocationName.rambi_rumble_bonus_1:
-                CanCling & CanUseKannons,
+                CanTeamAttack | (CanUseKannons & CanCling),
             LocationName.rambi_rumble_bonus_2:
-                (CanCling | (CanCartwheel & CanCartwheel)) & CanUseKannons & HasRambi,
+                ((CanUseKannons & (CanCling | (CanCartwheel & HasDiddy))) | CanTeamAttack) & HasRambi,
             LocationName.rambi_rumble_banana_coin_1:
                 True_(),
             LocationName.rambi_rumble_banana_bunch_1:
                 True_(),
             LocationName.rambi_rumble_banana_bunch_2:
-                (CanCartwheel & CanCartwheel) | (CanCling & CanUseKannons),
+                (CanCartwheel & HasDiddy) | (CanCling & CanUseKannons) | CanTeamAttack,
             LocationName.rambi_rumble_banana_coin_2:
-                CanUseKannons & (
-                        CanCling | (CanCartwheel & CanCartwheel & CanHover)
-                    ),
+                (CanUseKannons & (CanCling | (CanCartwheel & HasDiddy & CanHover))) | (CanTeamAttack & CanHover),
             LocationName.rambi_rumble_banana_bunch_3:
-                (CanCling | (CanCartwheel & CanCartwheel)) & CanUseKannons & HasRambi,
+                ((CanUseKannons & (CanCling | (CanCartwheel & HasDiddy))) | CanTeamAttack) & HasRambi,
 
 
             LocationName.king_zing_sting_clear:
@@ -3949,7 +3933,7 @@ class DKC2ExpertRules(DKC2Rules):
                 CanClimb & CanCarry,
             LocationName.ghostly_grove_dk_coin:
                  (CanClimb & (
-                    (CanCartwheel & CanCartwheel) | CanHover)
+                    (CanCartwheel & HasDiddy) | CanHover)
                     ) | ((CanTeamAttack | HasBothKongs) & CanHover
                 ),
             LocationName.ghostly_grove_bonus_1:
@@ -3980,32 +3964,32 @@ class DKC2ExpertRules(DKC2Rules):
 
             LocationName.haunted_hall_clear:
                 CanRideSkullKart & (
-                    CanCartwheel | (HasDixie 
+                    HasDiddy | (HasDixie 
                         & (CanHover | CanCartwheel)
                         )),
             LocationName.haunted_hall_kong:
                 CanRideSkullKart & (
-                    CanCartwheel | (HasDixie 
+                    HasDiddy | (HasDixie 
                         & (CanHover | CanCartwheel)
                         )),
             LocationName.haunted_hall_dk_coin:
                 CanRideSkullKart & (
-                    CanCartwheel | (HasDixie 
+                    HasDiddy | (HasDixie 
                         & (CanHover | CanCartwheel)
                         )),
             LocationName.haunted_hall_bonus_1:
                 CanRideSkullKart & (
-                    CanCartwheel | (HasDixie 
+                    HasDiddy | (HasDixie 
                         & (CanHover | CanCartwheel)
                         )),
             LocationName.haunted_hall_bonus_2:
                 CanRideSkullKart & (
-                    CanCartwheel | (HasDixie 
+                    HasDiddy | (HasDixie 
                         & (CanHover | CanCartwheel)
                         )),
             LocationName.haunted_hall_bonus_3:
                 CanRideSkullKart & (
-                    CanCartwheel | (HasDixie 
+                    HasDiddy | (HasDixie 
                         & (CanHover | CanCartwheel)
                         )),
             LocationName.haunted_hall_banana_bunch_1:
@@ -4016,12 +4000,12 @@ class DKC2ExpertRules(DKC2Rules):
                 True_(),
             LocationName.haunted_hall_banana_coin_2:
                 CanRideSkullKart & (
-                    CanCartwheel | (HasDixie 
+                    HasDiddy | (HasDixie 
                         & (CanHover | CanCartwheel)
                         )),
             LocationName.haunted_hall_banana_coin_3:
                 CanRideSkullKart & (
-                    CanCartwheel | (HasDixie 
+                    HasDiddy | (HasDixie 
                         & (CanHover | CanCartwheel)
                         )),
 
@@ -4029,8 +4013,7 @@ class DKC2ExpertRules(DKC2Rules):
             LocationName.gusty_glade_clear:
                 CanCling & CanUseKannons,
             LocationName.gusty_glade_kong:
-                CanCling & CanUseKannons & CanCarry  &
-                    CanCartwheel,
+                CanCling & CanUseKannons & CanCarry & CanCartwheel,
             LocationName.gusty_glade_dk_coin:
                 CanCling & CanUseKannons,
             LocationName.gusty_glade_bonus_1:
@@ -4083,10 +4066,7 @@ class DKC2ExpertRules(DKC2Rules):
             LocationName.web_woods_clear:
                 HasSquitter,
             LocationName.web_woods_kong:
-                HasSquitter & (
-                    CanTeamAttack | (CanHover | (
-                        CanCartwheel & CanCartwheel)
-                    )),
+                HasSquitter & (CanTeamAttack | CanCartwheel | CanHover),
             LocationName.web_woods_dk_coin:
                 HasSquitter,
             LocationName.web_woods_bonus_1:
@@ -4094,15 +4074,9 @@ class DKC2ExpertRules(DKC2Rules):
             LocationName.web_woods_bonus_2:
                 HasSquitter,
             LocationName.web_woods_banana_coin_1:
-                CanTeamAttack | 
-                    (CanCartwheel & CanCartwheel) |
-                    (HasDixie & CanHover),
+                CanTeamAttack | CanCartwheel | CanHover,
             LocationName.web_woods_banana_coin_2:
-                CanCarry & 
-                    (CanTeamAttack | 
-                    (CanCartwheel & CanCartwheel) |
-                    (HasDixie & CanHover)
-                ),
+                CanCarry & (CanTeamAttack | CanCartwheel | CanHover),
             LocationName.web_woods_green_balloon_1:
                 CanCarry & (CanTeamAttack | CanUseKannons),
             LocationName.web_woods_banana_bunch_1:
@@ -4122,11 +4096,9 @@ class DKC2ExpertRules(DKC2Rules):
 
 
             LocationName.kreepy_krow_clear:
-                CanUseKannons & CanClimb & CanCling & 
-                    CanCarry,
+                CanUseKannons & CanClimb & CanCling & CanCarry,
             LocationName.kreepy_krow_defeated:
-                CanUseKannons & CanClimb & CanCling & 
-                    CanCarry,
+                CanUseKannons & CanClimb & CanCling & CanCarry,
             LocationName.kreepy_krow_banana_coin_1:
                 CanCling & CanClimb & CanUseKannons & CanCarry,
             LocationName.kreepy_krow_banana_coin_2:
@@ -4134,116 +4106,48 @@ class DKC2ExpertRules(DKC2Rules):
 
 
             LocationName.arctic_abyss_clear:
-                CanSwim | (
-                    HasEnguarde & (
-                        (CanCartwheel & CanCartwheel) | CanHover
-                    )
-                ),
+                CanSwim | (HasEnguarde & ((CanCartwheel & HasDiddy) | CanHover)),
             LocationName.arctic_abyss_kong:
-                (
-                    (CanSwim | HasEnguarde)  &
-                    ( (CanCartwheel & CanCartwheel) | CanHover)
-                ),
+                ((CanSwim | HasEnguarde) & ((CanCartwheel & HasDiddy) | CanHover)),
             LocationName.arctic_abyss_dk_coin:
-                CanSwim | (
-                    HasEnguarde & (
-                         (CanCartwheel & CanCartwheel) | CanHover
-                    )
-                ),
+                CanSwim | (HasEnguarde & ((CanCartwheel & HasDiddy) | CanHover)),
             LocationName.arctic_abyss_bonus_1:
-                HasEnguarde & ( 
-                    CanSwim | (
-                         (CanCartwheel & CanCartwheel) | CanHover
-                    )
-                ),
+                HasEnguarde & (CanSwim | ((CanCartwheel & HasDiddy) | CanHover)),
             LocationName.arctic_abyss_bonus_2:
-                
-                CanCarry & (
-                    CanSwim | (
-                        HasEnguarde & (
-                             (CanCartwheel & CanCartwheel) | CanHover
-                        )
-                    )
-                ),
+                CanCarry & (CanSwim | (HasEnguarde & ((CanCartwheel & HasDiddy) | CanHover))),
             LocationName.arctic_abyss_banana_coin_1:
-                (CanCartwheel & CanCartwheel) | 
-                    (HasDixie & CanHover),
+                (CanCartwheel & HasDiddy) | CanHover,
             LocationName.arctic_abyss_banana_bunch_1:
-                (CanCartwheel & CanCartwheel) | 
-                    (HasDixie & CanHover),
+                (CanCartwheel & HasDiddy) | CanHover,
             LocationName.arctic_abyss_banana_bunch_2:
-                (CanCartwheel & CanCartwheel) | 
-                    (HasDixie & CanHover),
+                (CanCartwheel & HasDiddy) | CanHover,
             LocationName.arctic_abyss_banana_bunch_3:
-                (CanCartwheel & CanCartwheel) | 
-                    (HasDixie & CanHover),
+                (CanCartwheel & HasDiddy) | CanHover,
             LocationName.arctic_abyss_banana_bunch_4:
-                CanSwim | 
-                    (HasEnguarde & 
-                        ((CanCartwheel & CanCartwheel) | 
-                        (HasDixie & CanHover))
-                    ),
+                CanSwim | (HasEnguarde & ((CanCartwheel & HasDiddy) | CanHover)),
             LocationName.arctic_abyss_banana_coin_2:
-                CanSwim | 
-                    (HasEnguarde & 
-                        ((CanCartwheel & CanCartwheel) | 
-                        (HasDixie & CanHover))
-                    ),
+                CanSwim | (HasEnguarde & ((CanCartwheel & HasDiddy) | CanHover)),
             LocationName.arctic_abyss_banana_coin_3:
-                CanSwim | 
-                    (HasEnguarde & 
-                        ((CanCartwheel & CanCartwheel) | 
-                        (HasDixie & CanHover))
-                    ),
+                CanSwim | (HasEnguarde & ((CanCartwheel & HasDiddy) | CanHover)),
             LocationName.arctic_abyss_banana_coin_4:
-                CanSwim | 
-                    (HasEnguarde & 
-                        ((CanCartwheel & CanCartwheel) | 
-                        (HasDixie & CanHover))
-                    ),
+                CanSwim | (HasEnguarde & ((CanCartwheel & HasDiddy) | CanHover)),
             LocationName.arctic_abyss_banana_bunch_5:
-                CanSwim | 
-                    (HasEnguarde & 
-                        ((CanCartwheel & CanCartwheel) | 
-                        (HasDixie & CanHover))
-                    ),
+                CanSwim | (HasEnguarde & ((CanCartwheel & HasDiddy) | CanHover)),
             LocationName.arctic_abyss_banana_coin_5:
-                CanSwim | 
-                    (HasEnguarde & 
-                        ((CanCartwheel & CanCartwheel) | 
-                        (HasDixie & CanHover))
-                    ),
+                CanSwim | (HasEnguarde & ((CanCartwheel & HasDiddy) | CanHover)),
             LocationName.arctic_abyss_banana_bunch_6:
-                CanSwim | 
-                    (HasEnguarde & 
-                        ((CanCartwheel & CanCartwheel) | 
-                        (HasDixie & CanHover))
-                    ),
+                CanSwim | (HasEnguarde & ((CanCartwheel & HasDiddy) | CanHover)),
             LocationName.arctic_abyss_banana_bunch_7:
-                CanSwim | 
-                    (HasEnguarde & 
-                        ((CanCartwheel & CanCartwheel) | 
-                        (HasDixie & CanHover))
-                    ),
+                CanSwim | (HasEnguarde & ((CanCartwheel & HasDiddy) | CanHover)),
             LocationName.arctic_abyss_red_balloon_1:
-                HasEnguarde & 
-                    (CanSwim | (
-                        (CanCartwheel & CanCartwheel) | 
-                            (HasDixie & CanHover)
-                        )
-                    ),
+                HasEnguarde & (CanSwim | ((CanCartwheel & HasDiddy) | CanHover)),
             LocationName.arctic_abyss_red_balloon_2:
-                CanSwim | 
-                    (HasEnguarde & 
-                        ((CanCartwheel & CanCartwheel) | 
-                        (HasDixie & CanHover))
-                    ),
-
+                CanSwim | (HasEnguarde & ((CanCartwheel & HasDiddy) | CanHover)),
 
             LocationName.windy_well_clear:
                 CanCling,
             LocationName.windy_well_kong:
-                CanUseKannons & CanCling,
+                CanCling,
             LocationName.windy_well_dk_coin:
                 CanCling,
             LocationName.windy_well_bonus_1:
@@ -4257,11 +4161,9 @@ class DKC2ExpertRules(DKC2Rules):
             LocationName.windy_well_banana_coin_3:
                 CanCling,
             LocationName.windy_well_banana_bunch_1:
-                CanCling & 
-                    (CanUseKannons | CanTeamAttack),
+                CanCling & (CanUseKannons | CanTeamAttack),
             LocationName.windy_well_banana_bunch_2:
-                CanCling & 
-                    (CanUseKannons | CanTeamAttack),
+                CanCling & (CanUseKannons | CanTeamAttack),
             LocationName.windy_well_banana_coin_4:
                 CanCling,
             LocationName.windy_well_banana_bunch_3:
@@ -4313,56 +4215,33 @@ class DKC2ExpertRules(DKC2Rules):
 
 
             LocationName.clappers_cavern_clear:
-                CanUseKannons & (HasGlimmer | (CanHover & CanSwim & HasBothKongs)) & ((
-                    CanCling & 
-                        (HasEnguarde | CanSwim)
-                    ) | (
-                        CanSwim & CanBeInvincible
-                    )
-                ),
+                (CanUseKannons | HasBothKongs) & ((HasClapper & CanCling & (HasEnguarde | CanSwim)) | (CanHover & CanSwim)),
             LocationName.clappers_cavern_kong:
-                CanUseKannons & (HasGlimmer | (CanHover & CanSwim & HasBothKongs)) & ((
-                    CanCling & 
-                        (HasEnguarde | CanSwim)
-                    ) | (
-                        CanSwim & CanBeInvincible & CanTeamAttack
-                    )
-                ),
+                (CanUseKannons | HasBothKongs) & ((HasClapper & CanCling & (HasEnguarde | CanSwim)) | (CanHover & CanSwim)),
             LocationName.clappers_cavern_dk_coin:
-                CanTeamAttack & 
-                    (CanCling | HasGlimmer | (CanHover & CanSwim)),
+                (CanTeamAttack & (CanCling | HasClapper)) | (HasBothKongs & CanHover & CanSwim),
             LocationName.clappers_cavern_bonus_1:
-                CanCling & CanTeamAttack,
+                CanTeamAttack,
             LocationName.clappers_cavern_bonus_2:
-                CanUseKannons & (HasGlimmer | (CanHover & CanSwim)) & HasEnguarde,
+                HasEnguarde & (CanUseKannons | HasBothKongs) & (HasClapper | (CanHover & CanSwim)),
             LocationName.clappers_cavern_banana_coin_1:
-                HasGlimmer | (CanHover & CanSwim),
+                HasClapper | (CanHover & CanSwim),
             LocationName.clappers_cavern_banana_bunch_1:
-                CanUseKannons & (HasGlimmer | (CanHover & CanSwim)) & 
-                    (CanSwim | HasEnguarde),
+                (CanUseKannons | HasBothKongs) & ((HasClapper & (HasEnguarde | CanSwim)) | (CanHover & CanSwim)),
             LocationName.clappers_cavern_banana_bunch_2:
-                CanUseKannons & (HasGlimmer | (CanHover & CanSwim)) & 
-                    (CanSwim | HasEnguarde),
+                (CanUseKannons | HasBothKongs) & ((HasClapper & (HasEnguarde | CanSwim)) | (CanHover & CanSwim)),
             LocationName.clappers_cavern_banana_bunch_3:
-                CanUseKannons & (HasGlimmer | (CanHover & CanSwim)) & 
-                    (CanSwim | HasEnguarde),
+                (CanUseKannons | HasBothKongs) & ((HasClapper & (HasEnguarde | CanSwim)) | (CanHover & CanSwim)),
             LocationName.clappers_cavern_banana_coin_2:
-                CanUseKannons & (HasGlimmer | (CanHover & CanSwim)) & 
-                    (CanSwim | HasEnguarde),
+                (CanUseKannons | HasBothKongs) & ((HasClapper & (HasEnguarde | CanSwim)) | (CanHover & CanSwim)),
             LocationName.clappers_cavern_banana_bunch_4:
-                CanUseKannons & (HasGlimmer | (CanHover & CanSwim)) & HasEnguarde,
+                HasEnguarde & (CanUseKannons | HasBothKongs) & (HasClapper | (CanHover & CanSwim)),
             LocationName.clappers_cavern_banana_coin_3:
-                CanUseKannons & (HasGlimmer | (CanHover & CanSwim)) & 
-                    (CanSwim | HasEnguarde) & (
-                        (CanTeamAttack & CanBeInvincible) | HasBothKongs),
+                (CanUseKannons | HasBothKongs) & ((HasClapper & CanCling & (HasEnguarde | CanSwim)) | (CanHover & CanSwim)),
             LocationName.clappers_cavern_banana_coin_4:
-                CanUseKannons & HasGlimmer & 
-                    (CanSwim | HasEnguarde) & (
-                        (CanTeamAttack & CanBeInvincible) | HasBothKongs),
+                (CanUseKannons | HasBothKongs) & ((HasClapper & CanCling & (HasEnguarde | CanSwim)) | (CanHover & CanSwim)),
             LocationName.clappers_cavern_banana_coin_5:
-                CanUseKannons & HasGlimmer & 
-                    (CanSwim | HasEnguarde) & (
-                        (CanTeamAttack & CanBeInvincible) | HasBothKongs),
+                (CanUseKannons | HasBothKongs) & ((HasClapper & CanCling & (HasEnguarde | CanSwim)) | (CanHover & CanSwim)),
 
 
             LocationName.chain_link_chamber_clear:
@@ -4449,7 +4328,7 @@ class DKC2ExpertRules(DKC2Rules):
             LocationName.toxic_tower_banana_bunch_9:
                 HasRattly & HasSquawks,
             LocationName.toxic_tower_green_balloon:
-                HasRattly & HasSquawks & (CanCartwheel | CanClimb),
+                HasRattly & HasSquawks,
 
 
             LocationName.stronghold_showdown_banana_coin_1:
@@ -4569,9 +4448,9 @@ class DKC2ExpertRules(DKC2Rules):
             LocationName.black_ice_battle_kong:
                 CanCarry | HasBothKongs,
             LocationName.black_ice_battle_dk_coin:
-                CanCarry | HasBothKongs,
+                CanCarry,
             LocationName.black_ice_battle_banana_bunch_1:
-                CanHover | HasBothKongs | CanCarry | CanCartwheel,
+                True_(),
             LocationName.black_ice_battle_red_balloon_1:
                 True_(),
             LocationName.black_ice_battle_red_balloon_2:
@@ -4668,11 +4547,11 @@ class DKC2ExpertRules(DKC2Rules):
                     )
                 ),
             LocationName.fiery_furnace_banana_bunch_1:
-                CanTeamAttack | (CanCartwheel & CanHover),
+                HasBothKongs | CanHover,
             LocationName.fiery_furnace_banana_bunch_2:
-                CanTeamAttack | (CanCartwheel & CanHover),
+                HasBothKongs | CanHover,
             LocationName.fiery_furnace_banana_bunch_3:
-                CanTeamAttack | (CanCartwheel & CanHover),
+                HasBothKongs | CanHover,
             LocationName.fiery_furnace_banana_bunch_4:
                 CanCartwheel | CanHover | CanUseControllableBarrels,
             LocationName.fiery_furnace_banana_coin_1:
