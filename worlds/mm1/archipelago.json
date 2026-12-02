@@ -1,0 +1,8 @@
+{
+  "game": "Mega Man",
+  "world_version": "0.1.2",
+  "authors": [
+    "Silvris"
+  ],
+  "minimum_ap_version": "0.6.4"
+}
