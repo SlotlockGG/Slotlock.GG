@@ -1,0 +1,8 @@
+{
+  "game": "Kirby Super Star Ultra",
+  "world_version": "0.2.21",
+  "authors": [
+    "GhostCappy"
+  ],
+  "minimum_ap_version": "0.6.7"
+}
