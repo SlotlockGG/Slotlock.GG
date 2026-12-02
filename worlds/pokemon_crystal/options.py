@@ -1104,12 +1104,14 @@ class RandomizePokedex(Choice):
 
 class RandomizePokemonRequests(Choice):
     """
-    Shuffles the items given by Bill's Grandpa after showing him specific Pokemon into the pool, as well as the reward
-    for showing a Magikarp to the fisher in the house at Lake of Rage
+    - Items: Shuffles the items given by Bill's Grandpa after showing him specific Pokemon into the pool, as well as
+      the reward for showing a Magikarp to the fisher in the house at Lake of Rage
+    - Pokemon: Randomizes the Pokemon requested by Bill's Grandpa and by trainers who want to see a Pokemon before
+      giving you their phone number. The rewards are not shuffled
+    - Items and Pokemon: Both of the above
 
-    Optionally also randomizes the requested Pokemon, except the Magikarp
-
-    Trainers which need you to show them a Pokemon to get their phone number require both this option and Randomize Phone Call Items to be enabled.
+    Trainers which need you to show them a Pokemon to get their phone number require both this option (with items)
+    and Randomize Phone Call Items to be enabled.
     """
     display_name = "Randomize Pokemon Requests"
     default = 0
@@ -1117,6 +1119,10 @@ class RandomizePokemonRequests(Choice):
     option_items = 1
     option_pokemon = 2
     option_items_and_pokemon = 3
+
+    @property
+    def shuffles_items(self) -> bool:
+        return self.value in (self.option_items, self.option_items_and_pokemon)
 
 
 class PokemonSourceLogic(EnhancedOptionSet):
@@ -1416,13 +1422,13 @@ class ForceFullyEvolved(NamedRange):
     When an opponent uses a Pokemon of the specified level or higher, restricts the species to only fully evolved Pokemon.
 
     Evolution Level instead evolves each opponent Pokemon into the species it would naturally have become at its level,
-    so a species is never used at or above the level it would evolve at. Species that do not evolve by level are
-    unaffected.
+    so a species is never used at or above the level it would evolve at. Evolutions that do not happen by level are
+    treated as happening at the evolved species' base stat total divided by 15.
 
     Only applies when trainer parties are randomized.
     """
     display_name = "Force Fully Evolved"
-    range_start = 0
+    range_start = 1
     range_end = 100
     default = 0
     special_evolution_level = -1
@@ -1726,7 +1732,7 @@ class LearnsetTypeBias(NamedRange):
     """
     display_name = "Move Learnset Type Bias"
     default = -1
-    range_start = -1
+    range_start = 0
     range_end = 100
     special_range_names = {
         "none": -1,
@@ -1868,8 +1874,13 @@ class TMPlando(WeightedOptionDict):
         sorted(move.name.title() for id, move in data.moves.items() if id not in _ignored_tm_moves))
 
     def __init__(self, value):
-        normalized = {int(k): v for k, v in sorted(value.items())}
-        super().__init__(normalized)
+        normalized = {}
+        for key, move in value.items():
+            tm_number = int(key)
+            if tm_number in normalized:
+                raise OptionError(f"Duplicate TM slot {tm_number} in {self.display_name}.")
+            normalized[tm_number] = move
+        super().__init__(dict(sorted(normalized.items())))
 
 
 class TMSameTypeCompatibility(NamedRange):

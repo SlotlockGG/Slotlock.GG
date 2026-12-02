@@ -1,3 +1,4 @@
+import copy
 import hashlib
 import json
 import logging
@@ -193,7 +194,7 @@ class PokemonCrystalAPPatchExtension(APPatchExtension):
                                  world_data["battle_tower_trainer_permutation"],
                                  world_data["battle_tower_mon_seed"])
 
-        option_overrides = get_settings().pokemon_crystal_settings.option_overrides
+        option_overrides = copy.deepcopy(getattr(get_settings(), data.manifest.settings_key).option_overrides)
 
         if "skip_elite_four" in option_overrides:
             for trainer_name in ("WILL", "KOGA", "BRUNO", "KAREN"):
@@ -268,7 +269,7 @@ class PokemonCrystalAPPatchExtension(APPatchExtension):
 class PokemonCrystalProcedurePatch(APProcedurePatch, APTokenMixin):
     game = data.manifest.game
     hash = [CRYSTAL_1_0_HASH, CRYSTAL_1_1_HASH]
-    patch_file_ending = ".apcrystal"
+    patch_file_ending = data.manifest.patch_file_ending
     result_file_ending = ".gbc"
     world_version: Version | None = None
     minimum_world_version: Version | None = None
@@ -1500,13 +1501,9 @@ def generate_output(world: "PokemonCrystalWorld", output_directory: str, patch: 
                 return PAL_NPC_BLUE
             return PAL_NPC_RED
 
-        itemball_locations = {
-            loc_data.label: loc_data
-            for loc_data in data.locations.values()
-            if "Item Balls" in loc_data.tags
-        }
+        locations_by_label = {loc_data.label: loc_data for loc_data in data.locations.values()}
         for location in world.multiworld.get_filled_locations(world.player):
-            loc_data = itemball_locations.get(location.name)
+            loc_data = locations_by_label.get(location.name)
             if loc_data is None:
                 continue
             addr = data.rom_addresses.get(f"AP_ItemBall_{loc_data.scripts[0]}")
@@ -1836,7 +1833,7 @@ def generate_output(world: "PokemonCrystalWorld", output_directory: str, patch: 
         # This is a sprite event, so 0 shows the sprite
         write_bytes([0], data.rom_addresses["AP_Setting_MountMortarRocks"] + 2)
 
-    headbutt_seed = (world.multiworld.seed & 0xFFFF).to_bytes(2, "big")
+    headbutt_seed = world.headbutt_seed.to_bytes(2, "big")
     write_bytes(headbutt_seed[:1], data.rom_addresses["AP_Setting_TreeMonSeed_1"] + 1)
     write_bytes(headbutt_seed[1:], data.rom_addresses["AP_Setting_TreeMonSeed_2"] + 1)
 
@@ -2180,7 +2177,7 @@ def generate_output(world: "PokemonCrystalWorld", output_directory: str, patch: 
 
 
 def get_base_rom_as_bytes() -> bytes:
-    with open(get_settings().pokemon_crystal_settings.rom_file, "rb") as infile:
+    with open(getattr(get_settings(), data.manifest.settings_key).rom_file, "rb") as infile:
         base_rom_bytes = bytes(infile.read())
 
     return base_rom_bytes
