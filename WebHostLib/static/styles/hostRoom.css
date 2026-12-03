@@ -101,3 +101,19 @@
         margin-right: 45px !important;
     }
 }
+
+#host-room .reset-slot-password{
+    background-color: transparent;
+    color: #B9E4E8;
+    border: 1px solid #167D8D;
+    border-radius: 4px;
+    padding: 2px 8px;
+    font: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+#host-room .reset-slot-password:hover{
+    background-color: #167D8D;
+    color: #EEEEEE;
+}

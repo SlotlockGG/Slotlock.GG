@@ -102,6 +102,7 @@ class Lobby(db.Entity):
     generation_id = Optional(UUID)  # ID of the Generation/Seed (they share the same UUID)
     meta_yaml = Optional('LobbyMetaYaml', cascade_delete=True)
     auxiliary_apworlds = Set('LobbyAuxiliaryApworld')
+    library_apworlds = Set('LobbyLibraryApworld')
 
 
 class LobbyMetaYaml(db.Entity):
@@ -116,6 +117,19 @@ class LobbyAuxiliaryApworld(db.Entity):
     lobby = Required(Lobby, index=True)
     game_name = Required(str, index=True)
     uploader = Required(UUID)
+    original_filename = Required(str)
+    storage_path = Required(str)
+    file_size = Required(int)
+    uploaded_at = Required(datetime, default=lambda: utcnow())
+
+
+class LobbyLibraryApworld(db.Entity):
+    """An APWorld the lobby host uploaded for the whole lobby: YAMLs for its game use it unless their player uploads
+    their own, so players don't have to upload it themselves."""
+    id = PrimaryKey(int, auto=True)
+    lobby = Required(Lobby, index=True)
+    game_name = Required(str, index=True)
+    world_version = Optional(str, nullable=True)
     original_filename = Required(str)
     storage_path = Required(str)
     file_size = Required(int)
@@ -147,6 +161,24 @@ class LobbyYaml(db.Entity):
     uploaded_at = Required(datetime, default=lambda: utcnow())
     apworld = Optional('LobbyApworld')
     apworld_requests = Set('LobbyApworldRequest')
+    test = Optional('LobbyYamlTest', cascade_delete=True)
+
+
+# Test generation of a single lobby YAML (see WebHostLib/lobby_tests.py)
+YAML_TEST_QUEUED = 0
+YAML_TEST_RUNNING = 1
+YAML_TEST_PASSED = 2
+YAML_TEST_FAILED = 3
+YAML_TEST_WAITING = 4  # its game needs an APWorld nobody uploaded yet
+
+
+class LobbyYamlTest(db.Entity):
+    id = PrimaryKey(int, auto=True)
+    yaml = Required(LobbyYaml, unique=True)
+    state = Required(int, default=YAML_TEST_QUEUED)
+    fingerprint = Required(str)  # what was tested: the YAML and the APWorlds for its games
+    error = Optional(LongStr, nullable=True)
+    updated_at = Required(datetime, default=lambda: utcnow())
 
 
 class LobbyApworld(db.Entity):

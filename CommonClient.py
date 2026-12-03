@@ -902,8 +902,8 @@ async def server_loop(ctx: CommonContext, address: typing.Optional[str] = None) 
     server_url = urllib.parse.urlparse(address)
     if server_url.username:
         ctx.username = urllib.parse.unquote(server_url.username)
-    if server_url.password:
-        ctx.password = urllib.parse.unquote(server_url.password)
+    if url_password(server_url):
+        ctx.password = url_password(server_url)
 
     def reconnect_hint() -> str:
         return ", type /connect to reconnect" if ctx.server_address else ""
@@ -1207,6 +1207,15 @@ def get_base_parser(description: typing.Optional[str] = None):
     return parser
 
 
+def url_password(url: urllib.parse.ParseResult) -> str | None:
+    """The password in a connect link. Room pages write "None" when there is none (older Slotlock.GG pages and other
+    Archipelago websites), which must not become the password: with slot passwords it would claim the slot with it."""
+    if not url.password:
+        return None
+    password = urllib.parse.unquote(url.password)
+    return None if password == "None" else password
+
+
 def handle_url_arg(args: "argparse.Namespace",
                    parser: "typing.Optional[argparse.ArgumentParser]" = None) -> "argparse.Namespace":
     """
@@ -1227,8 +1236,8 @@ def handle_url_arg(args: "argparse.Namespace",
     args.connect = url.netloc
     if url.username:
         args.name = urllib.parse.unquote(url.username)
-    if url.password:
-        args.password = urllib.parse.unquote(url.password)
+    if url_password(url):
+        args.password = url_password(url)
 
     return args
 

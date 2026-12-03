@@ -113,6 +113,170 @@ def browse_files():
     open_folder(user_path())
 
 
+def open_launcher_settings():
+    import kvui_palette
+    if not Utils.is_kivy_running():
+        messagebox("Launcher Settings", "Open the launcher to change its settings.")
+        return
+    from kvui import ButtonsPrompt
+
+    current = kvui_palette.get_mode()
+    choices = {f"Color palette: {label}" + (" (current)" if mode == current else ""): mode
+               for mode, label in kvui_palette.MODE_LABELS.items()}
+    settings_prompt: ButtonsPrompt
+
+    def on_choice(response: str) -> None:
+        settings_prompt.dismiss()
+        mode = choices.get(response)
+        if mode == "custom":
+            open_custom_palette_editor()
+        elif mode is not None and mode != current:
+            kvui_palette.set_mode(mode)
+            ask_palette_restart()
+
+    settings_prompt = ButtonsPrompt(
+        "Launcher Settings",
+        "Color palette. Normal picks new colors on every start that stay readable and easy on the eyes in the dark. "
+        "Cursed has no limits at all. Custom uses colors you pick yourself.",
+        on_choice, *choices, "Close")
+    settings_prompt.open()
+
+
+def ask_palette_restart() -> None:
+    from kvui import ButtonsPrompt
+    restart_prompt: ButtonsPrompt
+
+    def on_restart_choice(response: str) -> None:
+        restart_prompt.dismiss()
+        if response == "Restart Launcher":
+            restart_launcher()
+
+    restart_prompt = ButtonsPrompt(
+        "Color palette changed",
+        "The new palette applies to the launcher and clients you open from now on. "
+        "Restart the launcher to see it here.",
+        on_restart_choice, "Restart Launcher", "Later")
+    restart_prompt.open()
+
+
+def open_custom_palette_editor() -> None:
+    """Pick your own colors: each one with a hex code or a color picker, and a warning when text gets hard to read
+    on the background."""
+    import kvui_palette
+    from kivy.graphics import Color, Rectangle
+    from kivy.metrics import dp
+    from kivy.uix.boxlayout import BoxLayout
+    from kivy.uix.button import Button
+    from kivy.uix.colorpicker import ColorPicker
+    from kivy.uix.gridlayout import GridLayout
+    from kivy.uix.label import Label
+    from kivy.uix.popup import Popup
+    from kivy.uix.scrollview import ScrollView
+    from kivy.uix.textinput import TextInput
+    from kivy.uix.widget import Widget
+
+    saved = kvui_palette.get_custom_colors()
+    rows: dict[str, dict[str, Any]] = {}
+
+    def current_color(key: str) -> str:
+        field = next(field for field in kvui_palette.CUSTOM_FIELDS if field.key == key)
+        return kvui_palette.normalize_hex(rows[key]["input"].text) or field.default
+
+    def refresh(*_args: Any) -> None:
+        background = kvui_palette.hex_to_rgb(current_color("background"))
+        for key, row in rows.items():
+            color = kvui_palette.normalize_hex(row["input"].text)
+            # dark text on the light input box; red while it isn't a color code yet
+            row["input"].foreground_color = (0.1, 0.1, 0.1, 1) if color or not row["input"].text else (0.8, 0, 0, 1)
+            row["swatch_color"].rgba = (*kvui_palette.hex_to_rgb(current_color(key)), 1)
+            warning = ""
+            if row["field"].names:
+                ratio = kvui_palette.contrast_ratio(kvui_palette.hex_to_rgb(current_color(key)), background)
+                if ratio < 3:
+                    warning = "hard to read"
+            row["warning"].text = warning
+
+    def make_swatch() -> tuple[Widget, Color]:
+        swatch = Widget(size_hint=(None, None), size=(dp(28), dp(28)))
+        with swatch.canvas:
+            swatch_color = Color(1, 1, 1, 1)
+            rectangle = Rectangle(pos=swatch.pos, size=swatch.size)
+        swatch.bind(pos=lambda widget, value: setattr(rectangle, "pos", value),
+                    size=lambda widget, value: setattr(rectangle, "size", value))
+        return swatch, swatch_color
+
+    def open_picker(key: str) -> None:
+        picker = ColorPicker(color=(*kvui_palette.hex_to_rgb(current_color(key)), 1))
+        content = BoxLayout(orientation="vertical", spacing=dp(6))
+        content.add_widget(picker)
+        buttons = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(6))
+        choose = Button(text="Use this color")
+        cancel = Button(text="Cancel")
+        buttons.add_widget(choose)
+        buttons.add_widget(cancel)
+        content.add_widget(buttons)
+        picker_popup = Popup(title=rows[key]["field"].label, content=content, size_hint=(0.8, 0.85))
+
+        def use_color(*_args: Any) -> None:
+            rows[key]["input"].text = "#" + kvui_palette.to_hex(tuple(picker.color[:3]))
+            picker_popup.dismiss()
+
+        choose.bind(on_release=use_color)
+        cancel.bind(on_release=lambda *_args: picker_popup.dismiss())
+        picker_popup.open()
+
+    grid = GridLayout(cols=5, spacing=(dp(8), dp(4)), padding=(dp(4), dp(4)), size_hint_y=None)
+    grid.bind(minimum_height=grid.setter("height"))
+    for field in kvui_palette.CUSTOM_FIELDS:
+        label = Label(text=field.label, halign="left", valign="middle", size_hint=(1, None), height=dp(32))
+        label.bind(size=lambda widget, value: setattr(widget, "text_size", value))
+        swatch, swatch_color = make_swatch()
+        text_input = TextInput(text="#" + saved[field.key] if field.key in saved else "", hint_text="#" + field.default,
+                               multiline=False, size_hint=(None, None), size=(dp(96), dp(32)),
+                               write_tab=False)
+        pick = Button(text="Pick", size_hint=(None, None), size=(dp(56), dp(32)))
+        pick.bind(on_release=lambda _button, key=field.key: open_picker(key))
+        warning = Label(text="", color=(1, 0.75, 0.3, 1), size_hint=(None, None), size=(dp(90), dp(32)))
+        rows[field.key] = {"field": field, "input": text_input, "swatch_color": swatch_color, "warning": warning}
+        text_input.bind(text=refresh)
+        for widget in (label, swatch, text_input, pick, warning):
+            grid.add_widget(widget)
+
+    scroll = ScrollView(do_scroll_x=False)
+    scroll.add_widget(grid)
+    content = BoxLayout(orientation="vertical", spacing=dp(8), padding=dp(4))
+    content.add_widget(Label(
+        text="Pick your own colors. Leave a color empty to keep the normal one. "
+             "Codes look like #167D8D.",
+        size_hint_y=None, height=dp(28)))
+    content.add_widget(scroll)
+    buttons = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(8))
+    save_button = Button(text="Save and use")
+    reset_button = Button(text="Clear all")
+    cancel_button = Button(text="Cancel")
+    for button in (save_button, reset_button, cancel_button):
+        buttons.add_widget(button)
+    content.add_widget(buttons)
+    popup = Popup(title="Custom color palette", content=content, size_hint=(0.9, 0.9))
+
+    def save(*_args: Any) -> None:
+        colors = {key: kvui_palette.normalize_hex(row["input"].text) for key, row in rows.items()}
+        kvui_palette.set_custom_colors({key: color for key, color in colors.items() if color})
+        kvui_palette.set_mode("custom")
+        popup.dismiss()
+        ask_palette_restart()
+
+    def clear_all(*_args: Any) -> None:
+        for row in rows.values():
+            row["input"].text = ""
+
+    save_button.bind(on_release=save)
+    reset_button.bind(on_release=clear_all)
+    cancel_button.bind(on_release=lambda *_args: popup.dismiss())
+    refresh()
+    popup.open()
+
+
 def update_settings(skip_cache: bool = False):
     from settings import get_settings
     get_settings().save(write_launcher_cache=not skip_cache)
@@ -136,6 +300,8 @@ def ensure_launcher_components_available() -> None:
 
 components.extend([
     # Functions
+    Component("Launcher Settings", func=open_launcher_settings,
+              description="Change how the launcher and clients look, like randomizing the color palette."),
     Component("Open host.yaml", func=open_host_yaml,
                 description="Open the host.yaml file to change settings for generation, games, and more."),
     Component("Open Patch", func=open_patch,

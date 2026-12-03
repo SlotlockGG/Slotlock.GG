@@ -181,6 +181,11 @@ kivycolors = {"basecolor": [0.027, 0.106, 0.169, 1], #darker, #071B2B
               "accentcolor": [0.725, 0.894, 0.910, 1] #B9E4E8
               }
 
+import kvui_palette
+
+if kvui_palette.active():
+    kivycolors.update(kvui_palette.active().kivycolors)
+
 def kv_unescape(text: str) -> str:
     return text.replace("&amp;", "&").replace("&bl;", "[").replace("&br;", "]")
 
@@ -248,6 +253,13 @@ class ThemedApp(MDApp):
         self.theme_cls.dynamic_scheme_name = text_colors.dynamic_scheme_name
         self.theme_cls.dynamic_scheme_contrast = text_colors.dynamic_scheme_contrast
         self.theme_cls.backgroundColor = [0.027, 0.106, 0.169, 1]  # Slotlock navy #071B2B
+        palette = kvui_palette.active()
+        if palette:
+            self.theme_cls.theme_style = palette.theme_style
+            self.theme_cls.primary_palette = palette.primary_palette
+            self.theme_cls.dynamic_scheme_name = palette.dynamic_scheme_name
+            self.theme_cls.dynamic_scheme_contrast = palette.dynamic_scheme_contrast
+            self.theme_cls.backgroundColor = list(palette.background)
 
 
 class ImageIcon(MDButtonIcon, AsyncImage):
@@ -1927,6 +1939,14 @@ class KivyJSONtoTextParser(JSONtoTextParser):
         primary_palette: str = StringProperty("#167D8D")
         dynamic_scheme_name: str = StringProperty("VIBRANT")
         dynamic_scheme_contrast: int = NumericProperty(0)
+
+        def __init__(self, **kwargs):
+            super().__init__(**kwargs)
+            palette = kvui_palette.active()
+            if palette:  # after the kv rules, which set the configured colors
+                for name, code in palette.text_colors.items():
+                    if hasattr(self, name):
+                        setattr(self, name, code)
 
     def __init__(self, *args, **kwargs):
         # we grab the color definitions from the .kv file, then overwrite the JSONtoTextParser default entries

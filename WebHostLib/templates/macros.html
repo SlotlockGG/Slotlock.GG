@@ -6,7 +6,7 @@
         {{ caller() }}
     </ul>
 {%- endmacro %}
-{% macro list_patches_room(room, world_versions) %}
+{% macro list_patches_room(room, world_versions, is_owner=False) %}
     {% if room.seed.slots %}
         <table id="slots-table">
             <thead>
@@ -17,13 +17,14 @@
                     <th>Version</th>
                     <th>Download Link</th>
                     <th>Tracker Page</th>
+                    {% if is_owner %}<th>Slot Password</th>{% endif %}
                 </tr>
             </thead>
             <tbody>
             {% for patch in room.seed.slots|list|sort(attribute="player_id") %}
                 <tr>
                     <td>{{ patch.player_id }}</td>
-                    <td data-tooltip="Connect via Game Client"><a href="sllk://{{ patch.player_name | e}}:None@{{ config['HOST_ADDRESS'] }}:{{ room.last_port }}?game={{ patch.game }}&room={{ room.id | suuid }}">{{ patch.player_name }}</a></td>
+                    <td data-tooltip="Connect via Game Client"><a href="sllk://{{ patch.player_name | urlencode }}@{{ config['HOST_ADDRESS'] }}:{{ room.last_port }}?game={{ patch.game | urlencode }}&room={{ room.id | suuid }}">{{ patch.player_name }}</a></td>
                     <td>{{ patch.game }}</td>
                     {% set version = world_versions.get(patch.game) %}
                     <td>
@@ -99,6 +100,14 @@
                         <a href="https://youraveragelink.github.io/SS-Randomizer-Tracker" target="_blank" rel="noopener noreferrer">Web Auto Tracker</a>
                         {% endif %}
                     </td>
+                    {% if is_owner %}
+                    <td>
+                        <button type="button" class="reset-slot-password" data-player="{{ patch.player_name }}"
+                                onclick="resetSlotPassword(this)"
+                                data-tooltip="Remove this slot's password, for example when the player forgot it or it got set by mistake. The next connection claims the slot again.">
+                            Reset Password</button>
+                    </td>
+                    {% endif %}
                 </tr>
             {% endfor %}
             </tbody>

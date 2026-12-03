@@ -2230,7 +2230,8 @@ async def process_client_cmd(ctx: Context, client: Client, args: dict):
                 reply.append({"cmd": 'ReceivedItems', "index": 0, "items": start_inventory + items})
                 client.send_index = len(start_inventory) + len(items)
             if ctx.slot_passwords and claimed_hash is None:
-                if supplied_password:
+                # "None" is what room links without a password used to send, not a password the player picked.
+                if supplied_password and supplied_password != "None":
                     ctx.slot_password_hashes[team, slot] = hash_slot_password(supplied_password)
                     ctx.save()
                     reply.append({"cmd": "PrintJSON", "type": "CommandResult", "data": [{"text":

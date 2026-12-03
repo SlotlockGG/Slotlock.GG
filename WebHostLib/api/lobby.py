@@ -19,11 +19,11 @@ from WebHostLib.api import api_endpoints
 from WebHostLib.check import get_yaml_data, parse_meta_yaml, roll_options
 from WebHostLib.models import (
     Lobby, LobbyPlayer, LobbyMessage, LobbyYaml, LobbyApworld, LobbyApworldRequest, LobbyAuxiliaryApworld,
-    LobbyMetaYaml, Room,
+    LobbyLibraryApworld, LobbyMetaYaml, LobbyYamlTest, Room,
     LOBBY_OPEN, LOBBY_GENERATING, LOBBY_DONE, LOBBY_CLOSED, LOBBY_LOCKED,
     Generation, Seed, uuid4,
 )
-from WebHostLib import app, limiter, lobby_sandbox
+from WebHostLib import app, limiter, lobby_sandbox, lobby_tests
 from WebHostLib.game_tags import blocked_games, lobby_allows, yaml_games
 
 APWORLD_MAX_SIZE = 60 * 1024 * 1024  # 60 MB - leaves headroom under 64 MB global limit
@@ -587,6 +587,57 @@ def _active_apworld_for_game(lobby: Lobby, game_name: str) -> LobbyApworld | Non
     ).order_by(lambda a: a.id).first()
 
 
+def _library_apworlds_by_game(lobby: Lobby) -> dict[str, LobbyLibraryApworld]:
+    """The host's library APWorlds, one per game."""
+    return {a.game_name: a for a in sorted(lobby.library_apworlds, key=lambda a: a.id)}
+
+
+def _used_library_games(lobby: Lobby) -> set[str]:
+    """Games whose YAMLs use the host's library APWorld (no player uploaded their own for the game)."""
+    library_games = {a.game_name for a in lobby.library_apworlds}
+    if not library_games:
+        return set()
+    yaml_game_names = set(select(y.yaml_game for y in LobbyYaml if y.lobby == lobby)[:])
+    uploaded_games = set(select(a.game_name for a in LobbyApworld if a.lobby == lobby)[:])
+    return (library_games & yaml_game_names) - uploaded_games
+
+
+def _lobby_version(lobby: Lobby) -> str:
+    """Changes whenever the lobby page needs to refresh: activity, chat messages or YAML test results."""
+    latest_msg_id = select(max(m.id) for m in LobbyMessage if m.lobby == lobby).first() or 0
+    version = f"{int(lobby.last_activity.timestamp() * 1000)}-{latest_msg_id}"
+    latest_test = select(max(t.updated_at) for t in LobbyYamlTest if t.yaml.lobby == lobby).first()
+    if latest_test:
+        version += f"-{int(latest_test.timestamp() * 1000)}"
+    return version
+
+
+def lobby_needs_custom_apworlds(lobby: Lobby) -> bool:
+    """Whether generating the lobby needs its own APWorlds: custom games, upgrade, auxiliary or library APWorlds."""
+    return bool(
+        select(y for y in LobbyYaml if y.lobby == lobby and y.is_custom).exists()
+        or select(a for a in LobbyApworld if a.lobby == lobby and not a.yaml.is_custom).exists()
+        or lobby.auxiliary_apworlds
+        or _used_library_games(lobby)
+    )
+
+
+# Changes that can't affect what a YAML test covers
+_NO_TEST_ENDPOINTS = frozenset(f"api.{name}" for name in (
+    "lobby_chat", "lobby_toggle_ready", "lobby_delete_message", "lobby_leave", "lobby_kick",
+    "lobby_close", "lobby_lock", "lobby_generate"))
+
+
+@api_endpoints.after_request
+def _schedule_lobby_tests(response):
+    """Test generate a lobby's YAMLs again after any successful change to it (uploads, APWorlds, removals)."""
+    if request.method != "GET" and response.status_code < 400 and request.view_args \
+            and request.endpoint not in _NO_TEST_ENDPOINTS \
+            and isinstance(request.view_args.get("lobby"), UUID):
+        lobby_tests.schedule(app.config, request.view_args["lobby"])
+    return response
+
+
 def _apworld_lobby_dir(lobby: Lobby) -> str:
     return os.path.abspath(os.path.join(app.config["LOBBY_APWORLD_PATH"], str(lobby.id)))
 
@@ -964,8 +1015,7 @@ def lobby_ping(lobby: UUID):
     if lobby.state != old_state:
         commit()
 
-    latest_msg_id = select(max(m.id) for m in LobbyMessage if m.lobby == lobby).first() or 0
-    version = f"{int(lobby.last_activity.timestamp() * 1000)}-{latest_msg_id}"
+    version = _lobby_version(lobby)
 
     return jsonify({"state": lobby.state, "version": version})
 
@@ -1006,6 +1056,14 @@ def lobby_status(lobby: UUID):
                  "file_size": a.file_size, "world_version": a.world_version}
         apworld_by_yaml_id[a.yaml.id] = entry
         apworld_by_game.setdefault(a.game_name, entry)
+    library_by_game = _library_apworlds_by_game(lobby)
+    library_entry_by_game = {
+        game: {"game_name": game, "filename": a.original_filename, "file_size": a.file_size,
+               "world_version": a.world_version, "from_library": True}
+        for game, a in library_by_game.items()
+    }
+    library_use_counts: dict[str, int] = {}
+    tests_by_yaml_id = {t.yaml.id: t for t in select(t for t in LobbyYamlTest if t.yaml.lobby == lobby)}         if lobby_tests.enabled(app.config) else {}
 
     auxiliaries = sorted(lobby.auxiliary_apworlds, key=lambda a: a.id)
     has_custom = bool(auxiliaries)
@@ -1015,18 +1073,26 @@ def lobby_status(lobby: UUID):
         elif y_id in apworld_by_yaml_id:
             # Standard YAML with an upgrade apworld uploaded - also requires local generation
             has_custom = True
+        if y_game in library_entry_by_game and y_game not in apworld_by_game:
+            has_custom = True  # uses the host's library APWorld
+            library_use_counts[y_game] = library_use_counts.get(y_game, 0) + 1
         yaml_info = {"id": y_id, "filename": y_filename, "is_custom": y_is_custom}
+        test = lobby_tests.test_info(tests_by_yaml_id.get(y_id))
+        if test:
+            yaml_info["test"] = test
         if y_pname:
             yaml_info["player_name"] = y_pname
         if y_game:
             yaml_info["game"] = y_game
         # Mark apworld as present if directly linked OR if any apworld for this game exists
-        game_has_shared_apworld = y_game and y_game in apworld_by_game and y_id not in apworld_by_yaml_id
+        game_has_shared_apworld = y_game and (y_game in apworld_by_game or y_game in library_entry_by_game)             and y_id not in apworld_by_yaml_id
         if y_id in apworld_by_yaml_id:
             yaml_info["apworld"] = apworld_by_yaml_id[y_id]
             yaml_info["apworld_is_own"] = True
         elif y_game and y_game in apworld_by_game:
             yaml_info["apworld"] = apworld_by_game[y_game]
+        elif y_game and y_game in library_entry_by_game:
+            yaml_info["apworld"] = library_entry_by_game[y_game]
         active_apworld_info = yaml_info.get("apworld")
         if active_apworld_info and y_requires_version and active_apworld_info.get("world_version"):
             try:
@@ -1085,8 +1151,7 @@ def lobby_status(lobby: UUID):
 
     total_yamls = len(yaml_player_map)
 
-    latest_msg_id = select(max(m.id) for m in LobbyMessage if m.lobby == lobby).first() or 0
-    version = f"{int(lobby.last_activity.timestamp() * 1000)}-{latest_msg_id}"
+    version = _lobby_version(lobby)
 
     meta = _lobby_meta_with_host_display_name(lobby)
     server_opts = meta.get("server_options", {})
@@ -1118,6 +1183,13 @@ def lobby_status(lobby: UUID):
              "file_size": a.file_size, "can_delete": session["_id"] in (lobby.owner, a.uploader)}
             for a in auxiliaries
         ],
+        "library_apworlds": [
+            {"id": a.id, "game_name": a.game_name, "filename": a.original_filename, "file_size": a.file_size,
+             "world_version": a.world_version, "used_by": library_use_counts.get(a.game_name, 0),
+             "replaced": a.game_name in apworld_by_game}
+            for a in library_by_game.values()
+        ],
+        "yaml_tests_enabled": lobby_tests.enabled(app.config),
         "has_custom": has_custom,
         "force_local_generation": (has_custom and not lobby_sandbox.enabled(app.config))
                                   or too_many_for_server_generation(total_yamls),
@@ -1274,6 +1346,7 @@ def lobby_upload_yaml(lobby: UUID):
         return jsonify({"error": " ".join(content_problems)}), 400
 
     force_custom_filenames = set(request.form.getlist("force_custom_file"))
+    library_by_game = _library_apworlds_by_game(lobby) if lobby.allow_custom_apworlds else {}
 
     from worlds.AutoWorld import AutoWorldRegister
     standard_options: dict[str, bytes] = {}
@@ -1298,6 +1371,13 @@ def lobby_upload_yaml(lobby: UUID):
             if not player_name:
                 return jsonify({"error": f"Could not find player name in '{filename}'"}), 400
             custom_info[filename] = (player_name, game)
+
+        elif game and game in library_by_game:
+            # The host's library has an APWorld for this game, which replaces the server's: it is checked against
+            # that APWorld by the test generation instead of against the server's world.
+            if not player_name:
+                return jsonify({"error": f"Could not find player name in '{filename}'"}), 400
+            upgrade_info[filename] = (player_name, game)
 
         elif game and requires_version:
             # Known game but YAML declares a version requirement - check it
@@ -1413,6 +1493,12 @@ def lobby_upload_yaml(lobby: UUID):
         server_label = f"v{server_ver.as_simple_string()}" if server_ver else None
         apworld_label = f"v{a.world_version}" if a.world_version else "custom"
         active_apworld_games[a.game_name] = (apworld_label, server_label)
+    for game_name, library in library_by_game.items():
+        if game_name not in active_apworld_games:
+            server_ver = _server_world_version_for_game(game_name)
+            server_label = f"v{server_ver.as_simple_string()}" if server_ver else None
+            library_label = f"v{library.world_version}" if library.world_version else "custom"
+            active_apworld_games[game_name] = (f"{library_label} from the host", server_label)
 
     confirmation_filenames = {item["filename"] for item in needs_confirmation}
 
@@ -1431,7 +1517,9 @@ def lobby_upload_yaml(lobby: UUID):
         requires_json = new_requires.get(filename)
 
         # Check requires.game constraint against server's world version.
-        if filename in upgrade_info:
+        if filename in upgrade_info and game in library_by_game:
+            pass  # uses the host's library APWorld, reported with the active APWorlds below
+        elif filename in upgrade_info:
             upgrades_needed.append({
                 "game": game,
                 "required_version": _required_version_label(requires_json) if requires_json else "?",
@@ -1718,8 +1806,7 @@ def lobby_generate(lobby: UUID):
     # Custom YAMLs, upgrade apworlds and auxiliary apworlds need the lobby's own APWorlds: they are generated in a
     # container (see lobby_sandbox) when that is set up, and otherwise locally from the package.
     custom_yamls = select(y for y in LobbyYaml if y.lobby == lobby and y.is_custom)[:]
-    upgrade_apworlds = select(a for a in LobbyApworld if a.lobby == lobby and not a.yaml.is_custom)[:]
-    needs_custom_apworlds = bool(custom_yamls or upgrade_apworlds or lobby.auxiliary_apworlds)
+    needs_custom_apworlds = lobby_needs_custom_apworlds(lobby)
     if needs_custom_apworlds and not lobby_sandbox.enabled(app.config):
         return jsonify({
             "error": "Cannot generate: lobby contains custom APWorld YAMLs. "
@@ -1748,7 +1835,7 @@ def lobby_generate(lobby: UUID):
 
     if needs_custom_apworlds:
         uploaded = select(a for a in LobbyApworld if a.lobby == lobby)[:]
-        uploaded_games = {a.game_name for a in uploaded}
+        uploaded_games = {a.game_name for a in uploaded} | {a.game_name for a in lobby.library_apworlds}
         uploaded_yamls = {a.yaml.id for a in uploaded}
         missing = sorted({y.yaml_game or y.filename for y in custom_yamls
                           if y.id not in uploaded_yamls and y.yaml_game not in uploaded_games})
@@ -2668,6 +2755,100 @@ def lobby_auxiliary_apworld(lobby: UUID, auxiliary_id: int):
     return jsonify({"status": "removed"})
 
 
+@api_endpoints.route('/lobby/<suuid:lobby>/library-apworld', methods=['POST'])
+@limiter.limit("30 per hour")
+def lobby_upload_library_apworld(lobby: UUID):
+    """The host adds an APWorld for the whole lobby: YAMLs for its game use it, so their players don't have to
+    upload it. A newer upload for the same game replaces the old one."""
+    lobby = Lobby.get_for_update(id=lobby)
+    if not lobby:
+        return jsonify({"error": "Lobby not found"}), 404
+    if lobby.owner != session["_id"]:
+        return jsonify({"error": "Only the lobby host can add APWorlds for the lobby"}), 403
+    if not lobby.allow_custom_apworlds:
+        return jsonify({"error": "This lobby does not allow custom APWorlds"}), 400
+    if lobby.state not in (LOBBY_OPEN, LOBBY_LOCKED):
+        return jsonify({"error": "Lobby is not accepting uploads"}), 400
+    upload = request.files.get('file')
+    if not upload or not upload.filename.lower().endswith('.apworld'):
+        return jsonify({"error": "File must be a .apworld file"}), 400
+    filename = upload.filename.replace('\\', '/').rsplit('/', 1)[-1]
+    if filename != _safe_zip_name(filename) or len(filename) > 255:
+        return jsonify({"error": "Invalid APWorld filename"}), 400
+    content = upload.read(APWORLD_MAX_SIZE + 1)
+    if len(content) > APWORLD_MAX_SIZE:
+        return jsonify({"error": f"APWorld file too large (max {APWORLD_MAX_SIZE // (1024 * 1024)} MB)"}), 413
+    try:
+        game_name, world_version = _parse_apworld_upload(content, filename)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    if world_version is not None:
+        try:
+            tuplize_version(world_version)
+        except (ValueError, TypeError):
+            return jsonify({"error": f"Invalid world_version '{world_version}' in archipelago.json. "
+                                     "It needs three numbers, like 1.4.0."}), 400
+    elif _server_world_version_for_game(game_name) is not None and not _is_manual_apworld(filename, content):
+        return jsonify({"error": "APWorlds that replace a game the site already has must define world_version "
+                                 "in archipelago.json"}), 400
+    content_problems = blocked_games(lobby, {game_name})
+    if content_problems:
+        return jsonify({"error": " ".join(content_problems)}), 400
+
+    directory = os.path.join(_apworld_lobby_dir(lobby), 'library')
+    os.makedirs(directory, exist_ok=True)
+    path = _safe_storage_path(directory, f"{uuid4().hex}.apworld")
+    replaced = [a for a in lobby.library_apworlds if a.game_name == game_name]
+    try:
+        with open(path, 'wb') as target:
+            target.write(content)
+        library = LobbyLibraryApworld(lobby=lobby, game_name=game_name, world_version=world_version,
+                                      original_filename=filename, storage_path=path, file_size=len(content))
+        for old in replaced:
+            _delete_apworld_file(old)
+            old.delete()
+        _reset_lobby_readiness(lobby, game_name)
+        version_label = f" v{world_version}" if world_version else ""
+        _lobby_system_message(
+            lobby, f"The host {'updated' if replaced else 'added'} the lobby's APWorld for {game_name}{version_label}. "
+                   f"YAMLs for {game_name} use it, so players don't need to upload it.")
+        lobby.last_activity = utcnow()
+        commit()
+    except Exception:
+        _delete_pending_apworld_file(path)
+        raise
+    return jsonify({"id": library.id, "game_name": game_name, "world_version": world_version}), 201
+
+
+@api_endpoints.route('/lobby/<suuid:lobby>/library-apworld/<int:library_id>', methods=['GET', 'DELETE'])
+def lobby_library_apworld(lobby: UUID, library_id: int):
+    lobby = Lobby.get(id=lobby) if request.method == 'GET' else Lobby.get_for_update(id=lobby)
+    if not lobby:
+        return jsonify({"error": "Lobby not found"}), 404
+    if not _get_player_in_lobby(lobby):
+        return jsonify({"error": "You must be in this lobby to access its APWorlds"}), 403
+    library = LobbyLibraryApworld.get(id=library_id, lobby=lobby)
+    if not library:
+        return jsonify({"error": "APWorld not found"}), 404
+    if request.method == 'GET':
+        if not os.path.isfile(library.storage_path):
+            return jsonify({"error": "APWorld file is missing"}), 404
+        return send_file(library.storage_path, download_name=library.original_filename,
+                         as_attachment=True, mimetype="application/zip")
+    if lobby.owner != session["_id"]:
+        return jsonify({"error": "Only the lobby host can remove the lobby's APWorlds"}), 403
+    if lobby.state not in (LOBBY_OPEN, LOBBY_LOCKED):
+        return jsonify({"error": "Cannot remove APWorlds after generation has started"}), 400
+    game_name = library.game_name
+    _reset_lobby_readiness(lobby, game_name)
+    _lobby_system_message(lobby, f"The host removed the lobby's APWorld for {game_name}.")
+    _delete_apworld_file(library)
+    library.delete()
+    lobby.last_activity = utcnow()
+    commit()
+    return jsonify({"status": "removed"})
+
+
 @api_endpoints.route('/lobby/<suuid:lobby>/download-package', methods=['GET'])
 @limiter.limit("20 per hour")
 @limiter.limit("2 per minute")
@@ -2774,6 +2955,25 @@ def build_lobby_package(lobby: Lobby) -> tuple[bytes, str]:
             if safe_filename in seen_apworld_filenames:
                 root, ext = os.path.splitext(safe_filename)
                 safe_filename = f"{root}_{a.id}{ext or '.apworld'}"
+            seen_apworld_filenames.add(safe_filename)
+            zf.writestr(f"custom_worlds/{safe_filename}", apworld_data)
+
+        # The host's library APWorlds, for the games YAMLs play that no player uploaded an APWorld for
+        played_games = {game for row in yaml_rows for game in yaml_games(row[4])} | {row[2] for row in yaml_rows}
+        for library in sorted(lobby.library_apworlds, key=lambda a: a.id):
+            if library.game_name in seen_apworld_games or library.game_name not in played_games:
+                continue
+            seen_apworld_games.add(library.game_name)
+            try:
+                with open(library.storage_path, 'rb') as source:
+                    apworld_data = source.read()
+            except OSError:
+                raise LobbyPackageError(f"The host's APWorld for {library.game_name} is missing. "
+                                        "The host needs to upload it again.")
+            safe_filename = _apworld_package_filename(library, apworld_data)
+            if safe_filename in seen_apworld_filenames:
+                root, ext = os.path.splitext(safe_filename)
+                safe_filename = f"{root}_library{library.id}{ext or '.apworld'}"
             seen_apworld_filenames.add(safe_filename)
             zf.writestr(f"custom_worlds/{safe_filename}", apworld_data)
 

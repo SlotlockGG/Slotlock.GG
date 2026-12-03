@@ -252,6 +252,49 @@
             .some(file => file.game_name === yaml.game);
     }
 
+    // Test generation of each YAML on its own (see WebHostLib/lobby_tests.py)
+    const openTestErrors = new Set();
+
+    function yamlTestBadge(test) {
+        if (!test) return "";
+        switch (test.state) {
+            case "queued":
+                return '<span class="yaml-test yaml-test-pending" title="Waiting for its test generation">&#8987; Test queued</span>';
+            case "running":
+                return '<span class="yaml-test yaml-test-pending" title="Test generating this YAML on its own">&#8987; Testing&hellip;</span>';
+            case "passed":
+                return '<span class="yaml-test yaml-test-passed" title="This YAML generated successfully on its own, with its APWorlds">&#10003; Test passed</span>';
+            case "failed":
+                return '<span class="yaml-test yaml-test-failed" title="This YAML could not generate on its own. See the error below.">&#10007; Test failed</span>';
+            case "waiting":
+                return `<span class="yaml-test yaml-test-waiting" title="${escapeHtml(test.error || "")}">Test waits for APWorld</span>`;
+            default:
+                return "";
+        }
+    }
+
+    function yamlTestError(y) {
+        if (!y.test || y.test.state !== "failed" || !y.test.error) return "";
+        const lines = y.test.error.split("\n").filter(line => line.trim());
+        const headline = lines.length ? lines[lines.length - 1] : "Test generation failed";
+        const open = openTestErrors.has(y.id) ? " open" : "";
+        return `<details class="yaml-test-details" data-yaml-id="${y.id}"${open}>
+            <summary><span class="yaml-test-headline">${escapeHtml(headline)}</span></summary>
+            <pre class="yaml-test-log">${escapeHtml(y.test.error)}</pre>
+        </details>`;
+    }
+
+    const lobbyPlayersList = document.getElementById("lobby-players");
+    if (lobbyPlayersList) {
+        // "toggle" doesn't bubble, so listen while capturing; keeps errors open across refreshes
+        lobbyPlayersList.addEventListener("toggle", event => {
+            const details = event.target;
+            if (!details.classList || !details.classList.contains("yaml-test-details")) return;
+            const yamlId = parseInt(details.dataset.yamlId, 10);
+            if (details.open) openTestErrors.add(yamlId); else openTestErrors.delete(yamlId);
+        }, true);
+    }
+
     function updatePlayers(players, lobbyData) {
         const playerList = document.getElementById("lobby-players");
         if (!playerList) return;
@@ -339,6 +382,7 @@
                 html += gameDisplay;
                 html += serverVer;
                 html += versionWarn;
+                html += yamlTestBadge(y.test);
 
                 const hasOwnApworld = !!y.apworld_is_own;
                 const hasPendingRequest = !!y.apworld_request_pending;
@@ -350,6 +394,7 @@
                     if (apw) {
                         const verLabel = apw.world_version ? `v${escapeHtml(apw.world_version)}` : (apw.game_name && apw.game_name.startsWith("Manual_") ? "Manual APWorld" : "APWorld");
                         let apwTip = escapeHtml(apw.filename);
+                        if (apw.from_library) apwTip += " (the host's APWorld for the lobby)";
                         if (apw.world_version && y.required_version) {
                             apwTip += ` - v${escapeHtml(apw.world_version)} satisfies requirement v${escapeHtml(y.required_version)}`;
                         } else if (apw.world_version) {
@@ -379,6 +424,7 @@
                         const apw = y.apworld;
                         const verLabel = apw.world_version ? `v${escapeHtml(apw.world_version)}` : (apw.game_name && apw.game_name.startsWith("Manual_") ? "Manual APWorld" : "APWorld");
                         let apwTip = escapeHtml(apw.filename);
+                        if (apw.from_library) apwTip += " (the host's APWorld for the lobby)";
                         if (apw.world_version && y.required_version) {
                             apwTip += ` - v${escapeHtml(apw.world_version)} satisfies requirement v${escapeHtml(y.required_version)}`;
                             if (y.server_world_version) {
@@ -442,6 +488,7 @@
                     html += `<span class="yaml-actions-menu">${yamlMenuItems.join("")}</span>`;
                     html += `</span>`;
                 }
+                html += yamlTestError(y);
                 html += '</li>';
             });
             html += '</ul>';
@@ -482,11 +529,78 @@
         }
         metaPanel.innerHTML = metaHtml;
         metaPanel.hidden = !metaHtml;
+        updateLibraryApworlds(data, editable, disabled);
     }
+
+    function updateLibraryApworlds(data, editable, disabled) {
+        const panel = document.getElementById("lobby-library-apworlds");
+        if (!panel) return;
+        const files = data.library_apworlds || [];
+        const canManage = IS_OWNER && editable && data.allow_custom_apworlds;
+        if (!files.length && !canManage) {
+            panel.innerHTML = "";
+            panel.hidden = true;
+            return;
+        }
+        let html = `<span class="lobby-meta-file-label"
+            title="APWorlds the host uploaded for everyone: YAMLs for these games use them, so players don't need to upload them.">Host APWorlds:</span>`;
+        if (!files.length) {
+            html += `<span class="lobby-library-empty">none yet. Upload APWorlds here so players with those games don't have to.</span>`;
+        }
+        files.forEach((file, index) => {
+            if (index) html += `<span class="lobby-meta-file-separator">|</span>`;
+            const version = file.world_version ? ` v${escapeHtml(file.world_version)}` : "";
+            let usage;
+            if (file.replaced) {
+                usage = "a player uploaded their own APWorld for this game, which is used instead";
+            } else {
+                usage = file.used_by === 1 ? "used by 1 YAML" : `used by ${file.used_by} YAMLs`;
+            }
+            html += `<span class="lobby-library-file" title="${escapeHtml(file.filename)}: ${escapeHtml(usage)}">
+                <span class="lobby-library-game">${escapeHtml(file.game_name)}${version}</span>
+                <span class="lobby-library-usage${file.replaced ? " lobby-library-replaced" : ""}">(${file.replaced ? "replaced by a player's" : escapeHtml(usage)})</span>
+                <a class="lobby-meta-file-action" href="${API_BASE}/library-apworld/${file.id}" download>Download</a>`;
+            if (canManage) {
+                html += `<button type="button" class="lobby-meta-file-action lobby-meta-file-remove"
+                    data-library-action="delete" data-file-id="${file.id}"
+                    data-game="${escapeHtml(file.game_name)}"${disabled}>Remove</button>`;
+            }
+            html += `</span>`;
+        });
+        if (canManage) {
+            html += `<span class="lobby-meta-file-separator">&middot;</span>
+                <button type="button" class="lobby-meta-file-action" data-library-action="upload"${disabled}
+                    title="Upload an APWorld for the lobby. A new one for the same game replaces the old one.">Upload APWorld</button>`;
+        }
+        panel.innerHTML = html;
+        panel.hidden = false;
+    }
+
+    function handleLibraryAction(event) {
+        const button = event.target.closest("button[data-library-action]");
+        if (!button || lobbyFileUploadInProgress) return;
+        if (button.dataset.libraryAction === "delete") {
+            if (!confirm(`Remove the lobby's APWorld for ${button.dataset.game}? `
+                + "Players with that game will need to upload it themselves.")) return;
+            changeLobbyFile(`${API_BASE}/library-apworld/${button.dataset.fileId}`, "DELETE");
+            return;
+        }
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = ".apworld";
+        input.addEventListener("change", () => {
+            if (!input.files.length) return;
+            changeLobbyFile(`${API_BASE}/library-apworld`, "POST", input.files[0]);
+        }, { once: true });
+        input.click();
+    }
+
+    const lobbyLibraryPanel = document.getElementById("lobby-library-apworlds");
+    if (lobbyLibraryPanel) lobbyLibraryPanel.addEventListener("click", handleLibraryAction);
 
     async function changeLobbyFile(url, method, file) {
         lobbyFileUploadInProgress = true;
-        document.querySelectorAll("#lobby-meta-yaml button")
+        document.querySelectorAll("#lobby-meta-yaml button, #lobby-library-apworlds button")
             .forEach(button => { button.disabled = true; });
         try {
             const options = { method };

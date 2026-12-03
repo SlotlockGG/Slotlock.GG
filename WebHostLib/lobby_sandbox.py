@@ -42,6 +42,35 @@ _executor_lock = threading.Lock()
 _running: set[UUID] = set()
 _previous_state: dict[UUID, int] = {}
 
+# One container at a time (the server has little memory to spare), and lobby generations go before test generations.
+_container_condition = threading.Condition()
+_container_busy = False
+_generations_waiting = 0
+
+
+class _ContainerSlot:
+    def __init__(self, priority: bool) -> None:
+        self.priority = priority
+
+    def __enter__(self) -> None:
+        global _container_busy, _generations_waiting
+        with _container_condition:
+            if self.priority:
+                _generations_waiting += 1
+            try:
+                while _container_busy or (not self.priority and _generations_waiting):
+                    _container_condition.wait()
+            finally:
+                if self.priority:
+                    _generations_waiting -= 1
+            _container_busy = True
+
+    def __exit__(self, *exc_info: object) -> None:
+        global _container_busy
+        with _container_condition:
+            _container_busy = False
+            _container_condition.notify_all()
+
 
 def enabled(config: dict[str, Any]) -> bool:
     return bool(config["LOBBY_SANDBOX_ENABLED"])
@@ -145,21 +174,22 @@ def build_tree(source_root: str, destination: str, left_out_worlds: set[str]) ->
             _link(entry.path, target)
 
 
-def container_name(lobby_id: UUID) -> str:
-    return f"slotlock-lobby-generation-{lobby_id.hex[:16]}"
+def container_name(lobby_id: UUID, kind: str = "generation") -> str:
+    return f"slotlock-lobby-{kind}-{lobby_id.hex[:16]}"
 
 
-def build_command(config: dict[str, Any], lobby_id: UUID, tree: str, work: str) -> list[str]:
+def build_command(config: dict[str, Any], lobby_id: UUID, tree: str, work: str, name: str | None = None,
+                  cpus: object = None, memory: object = None) -> list[str]:
     script = os.path.join("deploy", "lobby-generator", "generate.py")
     if config["LOBBY_SANDBOX_RUNNER"] == "local":  # development only: runs the uploaded code unsandboxed
         return [sys.executable, os.path.join(tree, script), "--ap-root", tree, "--work", work]
     venv = config["LOBBY_SANDBOX_VENV"] or os.path.dirname(os.path.dirname(sys.executable))
     python = f"{venv}/bin/python"
-    memory = str(config["LOBBY_SANDBOX_MEMORY"])
+    memory = str(memory or config["LOBBY_SANDBOX_MEMORY"])
     return [config["LOBBY_SANDBOX_DOCKER"], "run", "--rm", "-i",
-            "--name", container_name(lobby_id),
+            "--name", name or container_name(lobby_id),
             "--network", "none",
-            "--cpus", str(config["LOBBY_SANDBOX_CPUS"]),
+            "--cpus", str(cpus or config["LOBBY_SANDBOX_CPUS"]),
             "--memory", memory, "--memory-swap", memory,
             "--pids-limit", "1024",
             "--cap-drop", "ALL",
@@ -173,8 +203,12 @@ def build_command(config: dict[str, Any], lobby_id: UUID, tree: str, work: str) 
             python, f"/ap/{script}", "--ap-root", "/ap", "--work", "/work", "--python", python]
 
 
-def run(config: dict[str, Any], lobby_id: UUID, package: bytes) -> tuple[bytes | None, str]:
-    """Generate a lobby package. Returns the game file (or None) and the end of the generation log."""
+def run(config: dict[str, Any], lobby_id: UUID, package: bytes, *, kind: str = "generation",
+        timeout: int | None = None, cpus: object = None, memory: object = None) -> tuple[bytes | None, str]:
+    """Generate a lobby package. Returns the game file (or None) and the end of the generation log.
+    kind "generation" is a lobby's real generation, which goes before any waiting "test" generation."""
+    timeout = int(timeout or config["LOBBY_SANDBOX_TIMEOUT"])
+    name = container_name(lobby_id, kind) if kind == "generation" else         f"slotlock-lobby-{kind}-{lobby_id.hex[:12]}-{os.urandom(3).hex()}"
     root = config["LOBBY_SANDBOX_WORKDIR"] or local_path("lobby_generation")
     os.makedirs(root, exist_ok=True)
     job = tempfile.mkdtemp(prefix="lobby-", dir=root)
@@ -182,16 +216,17 @@ def run(config: dict[str, Any], lobby_id: UUID, package: bytes) -> tuple[bytes |
         tree, work = os.path.join(job, "ap"), os.path.join(job, "work")
         os.makedirs(work)
         build_tree(local_path(), tree, replaced_world_folders(apworld_games(package)))
-        command = build_command(config, lobby_id, tree, work)
-        try:
-            result = subprocess.run(command, input=package, capture_output=True,
-                                    timeout=int(config["LOBBY_SANDBOX_TIMEOUT"]))
-        except subprocess.TimeoutExpired:
-            if config["LOBBY_SANDBOX_RUNNER"] != "local":
-                subprocess.run([config["LOBBY_SANDBOX_DOCKER"], "kill", container_name(lobby_id)],
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
-            minutes = int(config["LOBBY_SANDBOX_TIMEOUT"]) // 60
-            return None, f"Generation took longer than {minutes} minutes and was stopped."
+        command = build_command(config, lobby_id, tree, work, name, cpus, memory)
+        with _ContainerSlot(priority=kind == "generation"):
+            try:
+                result = subprocess.run(command, input=package, capture_output=True, timeout=timeout)
+            except subprocess.TimeoutExpired:
+                if config["LOBBY_SANDBOX_RUNNER"] != "local":
+                    subprocess.run([config["LOBBY_SANDBOX_DOCKER"], "kill", name],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+                if timeout >= 120:
+                    return None, f"Generation took longer than {timeout // 60} minutes and was stopped."
+                return None, f"Generation took longer than {timeout} seconds and was stopped."
         log = result.stderr.decode("utf-8", "replace")
         if result.returncode == 0 and result.stdout:
             return result.stdout, log

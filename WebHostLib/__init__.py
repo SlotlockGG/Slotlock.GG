@@ -99,6 +99,11 @@ app.config["LOBBY_SANDBOX_CPUS"] = 3  # container CPU limit
 app.config["LOBBY_SANDBOX_MEMORY"] = "3g"  # container memory limit
 app.config["LOBBY_SANDBOX_TIMEOUT"] = 900  # seconds per generation
 app.config["LOBBY_SANDBOX_CONCURRENCY"] = 1  # generations at the same time; more wait their turn
+# With the sandbox on, every lobby YAML is also test generated on its own (see WebHostLib/lobby_tests.py)
+app.config["LOBBY_YAML_TESTS_ENABLED"] = True
+app.config["LOBBY_YAML_TEST_TIMEOUT"] = 300  # seconds
+app.config["LOBBY_YAML_TEST_CPUS"] = 2
+app.config["LOBBY_YAML_TEST_MEMORY"] = "2g"
 
 app.config["APWORLD_TESTS_ENABLED"] = False
 app.config["APWORLD_TESTS_RUNNER"] = "docker"  # "docker", or "local" for development only: runs the code unsandboxed

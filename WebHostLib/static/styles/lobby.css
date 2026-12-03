@@ -1941,3 +1941,91 @@ a.lobby-btn-primary:hover {
     from { transform: translateX(0);     opacity: 1; }
     to   { transform: translateX(-110%); opacity: 0; }
 }
+
+/* Test generation of each YAML (see WebHostLib/lobby_tests.py) */
+.player-yamls li:has(.yaml-test-details) {
+    flex-wrap: wrap;
+}
+
+.yaml-test {
+    font-size: 0.72rem;
+    flex-shrink: 0;
+    white-space: nowrap;
+    cursor: default;
+}
+
+.yaml-test-pending {
+    color: #9aa7b0;
+}
+
+.yaml-test-passed {
+    color: #28a745;
+}
+
+.yaml-test-failed {
+    color: #ff6b6b;
+}
+
+.yaml-test-waiting {
+    color: #c9a227;
+    cursor: help;
+}
+
+.yaml-test-details {
+    flex-basis: 100%;
+    margin: 0 0 4px 128px;
+    min-width: 0;
+    font-size: 0.75rem;
+    color: #ffb3b3;
+}
+
+.yaml-test-details summary {
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.yaml-test-details[open] summary {
+    white-space: normal;
+}
+
+.yaml-test-log {
+    max-height: 16rem;
+    overflow: auto;
+    margin: 4px 0 0;
+    padding: 6px 8px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.35);
+    color: #e6e6e6;
+    font-size: 0.72rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+@media (max-width: 900px) {
+    .yaml-test-details {
+        margin-left: 0;
+    }
+}
+
+/* The host's APWorlds for the whole lobby */
+.lobby-library-file {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    align-items: baseline;
+}
+
+.lobby-library-game {
+    color: #ddd;
+}
+
+.lobby-library-usage,
+.lobby-library-empty {
+    color: #888;
+}
+
+.lobby-library-replaced {
+    color: #c9a227;
+}

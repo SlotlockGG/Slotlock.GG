@@ -172,6 +172,8 @@ if __name__ == "__main__":
         reopened = lobby_sandbox.recover_interrupted()
         if reopened:
             logging.info(f"Reopened {reopened} lobbies whose generation a restart interrupted.")
+        from WebHostLib import lobby_tests
+        lobby_tests.recover(app.config)
     if app.config["APWORLD_TESTS_ENABLED"]:
         from WebHostLib import apworld_tester
         apworld_tester.start(app.config)
