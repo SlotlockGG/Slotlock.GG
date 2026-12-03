@@ -23,7 +23,7 @@ from WebHostLib.models import (
     LOBBY_OPEN, LOBBY_GENERATING, LOBBY_DONE, LOBBY_CLOSED, LOBBY_LOCKED,
     Generation, Seed, uuid4,
 )
-from WebHostLib import app, limiter
+from WebHostLib import app, limiter, lobby_sandbox
 from WebHostLib.game_tags import blocked_games, lobby_allows, yaml_games
 
 APWORLD_MAX_SIZE = 60 * 1024 * 1024  # 60 MB - leaves headroom under 64 MB global limit
@@ -1119,7 +1119,8 @@ def lobby_status(lobby: UUID):
             for a in auxiliaries
         ],
         "has_custom": has_custom,
-        "force_local_generation": has_custom or too_many_for_server_generation(total_yamls),
+        "force_local_generation": (has_custom and not lobby_sandbox.enabled(app.config))
+                                  or too_many_for_server_generation(total_yamls),
         "server_generation_yaml_limit": app.config["LOBBY_SERVER_GENERATION_YAML_LIMIT"],
         "race": lobby.race,
         "server_opts": server_opts,
@@ -1714,10 +1715,12 @@ def lobby_generate(lobby: UUID):
     if content_problems:
         return jsonify({"error": " ".join(content_problems)}), 400
 
-    # Block generation when custom YAMLs are present, or when any YAML has an upgrade apworld
+    # Custom YAMLs, upgrade apworlds and auxiliary apworlds need the lobby's own APWorlds: they are generated in a
+    # container (see lobby_sandbox) when that is set up, and otherwise locally from the package.
     custom_yamls = select(y for y in LobbyYaml if y.lobby == lobby and y.is_custom)[:]
     upgrade_apworlds = select(a for a in LobbyApworld if a.lobby == lobby and not a.yaml.is_custom)[:]
-    if custom_yamls or upgrade_apworlds or lobby.auxiliary_apworlds:
+    needs_custom_apworlds = bool(custom_yamls or upgrade_apworlds or lobby.auxiliary_apworlds)
+    if needs_custom_apworlds and not lobby_sandbox.enabled(app.config):
         return jsonify({
             "error": "Cannot generate: lobby contains custom APWorld YAMLs. "
                      "Use 'Download Package' to generate locally, then upload the result."
@@ -1742,6 +1745,27 @@ def lobby_generate(lobby: UUID):
     name_error = _yaml_player_name_length_error(options, len(all_yamls))
     if name_error:
         return jsonify({"error": name_error}), 400
+
+    if needs_custom_apworlds:
+        uploaded = select(a for a in LobbyApworld if a.lobby == lobby)[:]
+        uploaded_games = {a.game_name for a in uploaded}
+        uploaded_yamls = {a.yaml.id for a in uploaded}
+        missing = sorted({y.yaml_game or y.filename for y in custom_yamls
+                          if y.id not in uploaded_yamls and y.yaml_game not in uploaded_games})
+        if missing:
+            return jsonify({"error": "Missing APWorlds for: " + ", ".join(missing)}), 400
+
+        pre_generate_state = lobby.state
+        lobby.state = LOBBY_GENERATING
+        lobby.generation_id = None
+        LobbyMessage(
+            lobby=lobby, player=None, sender_name="System",
+            content="Seed generation started (with the lobby's custom APWorlds, this can take a few minutes)...",
+        )
+        lobby.last_activity = utcnow()
+        commit()
+        lobby_sandbox.start(app.config, lobby.id, pre_generate_state)
+        return jsonify({"status": "generating"}), 202
 
     # Validate all options together
     meta = _lobby_meta_with_host_display_name(lobby)
@@ -2656,12 +2680,34 @@ def lobby_download_package(lobby: UUID):
     if not player:
         return jsonify({"error": "You must be in this lobby to download the package"}), 403
 
+    try:
+        package, safe_title = build_lobby_package(lobby)
+    except LobbyPackageError as error:
+        return jsonify({"error": error.message}), error.status
+    return send_file(
+        io.BytesIO(package),
+        download_name=f"{safe_title}.zip",
+        as_attachment=True,
+        mimetype="application/zip",
+    )
+
+
+class LobbyPackageError(Exception):
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.message = message
+        self.status = status
+
+
+def build_lobby_package(lobby: Lobby) -> tuple[bytes, str]:
+    """The lobby's package for generating it: host.yaml, Players/ and custom_worlds/. Returns the zip file and a
+    safe name for it. Used for "Download Package" and for generating custom APWorlds in a container."""
     yaml_rows = select(
         (y.id, y.yaml_player_name, y.yaml_game, y.filename, y.content, y.player.player_name)
         for y in LobbyYaml if y.lobby == lobby
     ).order_by(lambda i, n, g, f, c, p: i)[:]
     if not yaml_rows:
-        return jsonify({"error": "Cannot download a package without any YAMLs"}), 400
+        raise LobbyPackageError("Cannot download a package without any YAMLs")
 
     apworlds = select(a for a in LobbyApworld if a.lobby == lobby)[:]
 
@@ -2734,22 +2780,15 @@ def lobby_download_package(lobby: UUID):
         for auxiliary in sorted(lobby.auxiliary_apworlds, key=lambda a: a.id):
             filename = auxiliary.original_filename
             if filename.casefold() in {name.casefold() for name in seen_apworld_filenames}:
-                return jsonify({"error": f"Conflicting APWorld filename '{filename}'. Remove the conflicting auxiliary file."}), 409
+                raise LobbyPackageError(f"Conflicting APWorld filename '{filename}'. Remove the conflicting auxiliary file.", 409)
             try:
                 with open(auxiliary.storage_path, 'rb') as source:
                     zf.writestr(f"custom_worlds/{filename}", source.read())
             except OSError:
-                return jsonify({"error": f"Auxiliary APWorld '{filename}' is missing. Please upload it again."}), 400
+                raise LobbyPackageError(f"Auxiliary APWorld '{filename}' is missing. Please upload it again.")
             seen_apworld_filenames.add(filename)
 
-    zip_buffer.seek(0)
-    safe_title = _safe_zip_name(lobby.title)
-    return send_file(
-        zip_buffer,
-        download_name=f"{safe_title}.zip",
-        as_attachment=True,
-        mimetype="application/zip",
-    )
+    return zip_buffer.getvalue(), _safe_zip_name(lobby.title)
 
 
 @api_endpoints.route('/lobby/<suuid:lobby>/upload-game', methods=['POST'])
@@ -2773,10 +2812,26 @@ def lobby_upload_game(lobby: UUID):
     if not f.filename or not allowed_generation(f.filename):
         return jsonify({"error": "Invalid file type. Expected .archipelago or .zip"}), 400
 
-    meta = _lobby_meta_with_host_display_name(lobby)
-
     try:
-        file_bytes = f.read()
+        seed, room = attach_finished_game(lobby, f.read(), "Game uploaded! Room is ready.")
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    commit()
+
+    from WebHostLib import to_url
+    return jsonify({
+        "success": True,
+        "room_id": to_url(room.id),
+        "seed_id": to_url(seed.id),
+    })
+
+
+def attach_finished_game(lobby: Lobby, file_bytes: bytes, message: str) -> tuple[Seed, Room]:
+    """Store a generated game (AP_*.zip or .archipelago) as the lobby's seed and open its room.
+    Raises ValueError when the file holds no usable game. The caller commits."""
+    from WebHostLib.upload import process_multidata, upload_zip_to_db
+    meta = _lobby_meta_with_host_display_name(lobby)
+    try:
         if zipfile.is_zipfile(io.BytesIO(file_bytes)):
             with zipfile.ZipFile(io.BytesIO(file_bytes), 'r') as zf:
                 seed = upload_zip_to_db(zf, owner=lobby.owner, meta=meta)
@@ -2787,26 +2842,16 @@ def lobby_upload_game(lobby: UUID):
             for slot in slots:
                 slot.seed = seed
     except Exception as e:
-        return jsonify({"error": f"Failed to process game file: {e}"}), 400
-
+        raise ValueError(f"Failed to process game file: {e}") from e
     if not seed:
-        return jsonify({"error": "No multidata found in the uploaded file."}), 400
+        raise ValueError("No multidata found in the game file.")
 
     room = Room(seed=seed, owner=lobby.owner, tracker=uuid4())
     lobby.seed = seed
     lobby.room = room
-    _cancel_all_pending_requests(lobby, "lobby uploaded a finished game")
+    _cancel_all_pending_requests(lobby, "lobby has a finished game")
     lobby.state = LOBBY_DONE
+    lobby.generation_id = None
     lobby.last_activity = utcnow()
-    LobbyMessage(
-        lobby=lobby, player=None, sender_name="System",
-        content="Game uploaded! Room is ready.",
-    )
-    commit()
-
-    from WebHostLib import to_url
-    return jsonify({
-        "success": True,
-        "room_id": to_url(room.id),
-        "seed_id": to_url(seed.id),
-    })
+    LobbyMessage(lobby=lobby, player=None, sender_name="System", content=message)
+    return seed, room

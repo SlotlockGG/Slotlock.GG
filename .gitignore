@@ -251,3 +251,5 @@ worlds/oot/ASM/tools/armips
 worlds/oot/data/Compress/ARCHIVE.bin
 data/sprites/oot/adult/*.zobj
 data/sprites/oot/child/*.zobj
+
+/lobby_generation/

@@ -256,7 +256,9 @@ def lobby_view(lobby: UUID):
     has_upgrade_apworld = bool(count(a for a in LobbyApworld if a.lobby == lobby and not a.yaml.is_custom))
     from WebHostLib.api.lobby import too_many_for_server_generation
     large_lobby = too_many_for_server_generation(yaml_count)
-    force_local_generation = has_custom or has_upgrade_apworld or bool(lobby.auxiliary_apworlds) or large_lobby
+    from WebHostLib import lobby_sandbox
+    needs_custom_apworlds = has_custom or has_upgrade_apworld or bool(lobby.auxiliary_apworlds)
+    force_local_generation = (needs_custom_apworlds and not lobby_sandbox.enabled(app.config)) or large_lobby
     is_full = lobby.max_players > 0 and player_count >= lobby.max_players
 
     meta = json.loads(lobby.meta)

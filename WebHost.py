@@ -167,6 +167,11 @@ if __name__ == "__main__":
         autohost(app.config)
     if app.config["SELFGEN"]:
         autogen(app.config)
+    if app.config["LOBBY_SANDBOX_ENABLED"]:
+        from WebHostLib import lobby_sandbox
+        reopened = lobby_sandbox.recover_interrupted()
+        if reopened:
+            logging.info(f"Reopened {reopened} lobbies whose generation a restart interrupted.")
     if app.config["APWORLD_TESTS_ENABLED"]:
         from WebHostLib import apworld_tester
         apworld_tester.start(app.config)

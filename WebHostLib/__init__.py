@@ -87,6 +87,19 @@ app.config["MONITORING_ADMIN_TOKEN"] = None  # Admin token for monitoring API en
 
 # Apworld submissions: visitors upload an .apworld, which is tested in a Docker container
 # (deploy/apworld-tester) with the Archipelago Index's unit tests and fuzz checks.
+# Lobbies with custom APWorlds: generated on the website in a container (deploy/lobby-generator) without network
+# access, instead of only locally from the lobby package.
+app.config["LOBBY_SANDBOX_ENABLED"] = False
+app.config["LOBBY_SANDBOX_RUNNER"] = "docker"  # "docker", or "local" for development only: runs the code unsandboxed
+app.config["LOBBY_SANDBOX_DOCKER"] = "docker"  # docker command
+app.config["LOBBY_SANDBOX_IMAGE"] = "slotlock-lobby-generator:latest"
+app.config["LOBBY_SANDBOX_VENV"] = ""  # the website's virtualenv, mounted read-only; empty: the running one
+app.config["LOBBY_SANDBOX_WORKDIR"] = ""  # temporary job folders, on the same disk as the website for hard links
+app.config["LOBBY_SANDBOX_CPUS"] = 3  # container CPU limit
+app.config["LOBBY_SANDBOX_MEMORY"] = "3g"  # container memory limit
+app.config["LOBBY_SANDBOX_TIMEOUT"] = 900  # seconds per generation
+app.config["LOBBY_SANDBOX_CONCURRENCY"] = 1  # generations at the same time; more wait their turn
+
 app.config["APWORLD_TESTS_ENABLED"] = False
 app.config["APWORLD_TESTS_RUNNER"] = "docker"  # "docker", or "local" for development only: runs the code unsandboxed
 app.config["APWORLD_TESTS_DOCKER"] = "docker"  # docker command
