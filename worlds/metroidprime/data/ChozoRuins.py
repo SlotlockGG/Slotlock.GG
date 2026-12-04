@@ -94,8 +94,8 @@ def can_climb_tower_of_light(
     world: "MetroidPrimeWorld", state: CollectionState
 ) -> bool:
     return (
-        can_missile(world, state)
-        and state.has(SuitUpgrade.Missile_Expansion.value, world.player, 8)
+        # 40 missiles: 8 expansions, or the launcher and 7 expansions (the pool has only 7 then)
+        can_missile(world, state, 8)
         and can_space_jump(world, state)
     )
 
