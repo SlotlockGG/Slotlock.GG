@@ -1,0 +1,10 @@
+{
+  "game": "Ratchet & Clank: Size Matters",
+  "world_version": "0.6.0",
+  "authors": [
+    "Pangu",
+    "Amondo",
+    "ImJustATester"
+  ],
+  "minimum_ap_version": "0.6.7"
+}
