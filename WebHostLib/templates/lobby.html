@@ -24,7 +24,7 @@
                         Players: {{ player_count }}{% if lobby.max_players > 0 %}/{{ lobby.max_players }}{% endif %} &mdash;
                         Max YAMLs: {{ lobby.max_yamls_per_player }} &mdash;
                         Timeout: {{ fmt_timeout(lobby.timeout_minutes) }} &mdash;
-                        {% if lobby.race %}Race Mode &mdash; {% endif %}{{ 'Custom APWorlds: enabled' if lobby.allow_custom_apworlds else 'Custom APWorlds: disabled' }}
+                        {% if lobby.race %}Race Mode &mdash; {% endif %}{{ (("Custom APWorlds: host's only") if (lobby.meta | from_json_or_empty).get('host_apworlds_only') else 'Custom APWorlds: enabled') if lobby.allow_custom_apworlds else 'Custom APWorlds: disabled' }}
                     </p>
                     <p class="lobby-preview-meta">
                         Release: {{ server_opts.get('release_mode', 'auto') }} &mdash;
@@ -72,7 +72,7 @@
                         Players: {{ player_count }}{% if lobby.max_players > 0 %}/{{ lobby.max_players }}{% endif %} &mdash;
                         Max YAMLs: {{ lobby.max_yamls_per_player }} &mdash;
                         Timeout: {{ fmt_timeout(lobby.timeout_minutes) }} &mdash;
-                        {% if lobby.race %}Race Mode &mdash; {% endif %}{{ 'Custom APWorlds: enabled' if lobby.allow_custom_apworlds else 'Custom APWorlds: disabled' }}
+                        {% if lobby.race %}Race Mode &mdash; {% endif %}{{ (("Custom APWorlds: host's only") if (lobby.meta | from_json_or_empty).get('host_apworlds_only') else 'Custom APWorlds: enabled') if lobby.allow_custom_apworlds else 'Custom APWorlds: disabled' }}
                     </p>
                     <p class="lobby-preview-meta">
                         Release: {{ server_opts.get('release_mode', 'auto') }} &mdash;
@@ -111,7 +111,7 @@
                         Host: <strong>{{ owner_name }}</strong> &mdash;
                         Players: {{ player_count }}{% if lobby.max_players > 0 %}/{{ lobby.max_players }}{% endif %} &mdash;
                         Max YAMLs: {{ lobby.max_yamls_per_player }} &mdash;
-                        {% if lobby.race %}Race Mode &mdash; {% endif %}{{ 'Custom APWorlds: enabled' if lobby.allow_custom_apworlds else 'Custom APWorlds: disabled' }}
+                        {% if lobby.race %}Race Mode &mdash; {% endif %}{{ (("Custom APWorlds: host's only") if (lobby.meta | from_json_or_empty).get('host_apworlds_only') else 'Custom APWorlds: enabled') if lobby.allow_custom_apworlds else 'Custom APWorlds: disabled' }}
                     </p>
                 </div>
                 <p>This lobby is
@@ -127,7 +127,7 @@
                         <span id="lobby-meta-main" class="lobby-meta">
                             Max YAMLs: {{ lobby.max_yamls_per_player }} |
                             Timeout: {{ fmt_timeout(lobby.timeout_minutes) }} |
-                            {% if lobby.race %}Race Mode | {% endif %}{{ 'Custom APWorlds: enabled' if lobby.allow_custom_apworlds else 'Custom APWorlds: disabled' }}
+                            {% if lobby.race %}Race Mode | {% endif %}{{ (("Custom APWorlds: host's only") if (lobby.meta | from_json_or_empty).get('host_apworlds_only') else 'Custom APWorlds: enabled') if lobby.allow_custom_apworlds else 'Custom APWorlds: disabled' }}
                         </span>
                         <span class="lobby-info-right">
                             <span id="lobby-status" class="lobby-status-{{ lobby.state }}">
@@ -189,7 +189,7 @@
                         <span id="lobby-meta-main" class="lobby-meta">
                             Max YAMLs: {{ lobby.max_yamls_per_player }} |
                             Timeout: {{ fmt_timeout(lobby.timeout_minutes) }} |
-                            {% if lobby.race %}Race Mode | {% endif %}{{ 'Custom APWorlds: enabled' if lobby.allow_custom_apworlds else 'Custom APWorlds: disabled' }}
+                            {% if lobby.race %}Race Mode | {% endif %}{{ (("Custom APWorlds: host's only") if (lobby.meta | from_json_or_empty).get('host_apworlds_only') else 'Custom APWorlds: enabled') if lobby.allow_custom_apworlds else 'Custom APWorlds: disabled' }}
                         </span>
                         <span class="lobby-info-right">
                             {% if not is_owner and lobby.state == 0 %}
@@ -425,6 +425,14 @@
                                         </td>
                                     </tr>
                                     {% set content_meta = lobby.meta | from_json_or_empty %}
+                                    <tr id="edit-host-apworlds-only-row" {% if not lobby.allow_custom_apworlds %}hidden{% endif %}>
+                                        <td><label for="edit-host-apworlds-only">Only Host APWorlds:
+                                            <span class="interactive" data-tooltip="Players can't upload APWorlds. YAMLs for custom games, or for newer versions of bundled games, use the APWorlds you upload under Host APWorlds. APWorlds players already uploaded are no longer used.">(?)
+                                            </span>
+                                        </label></td>
+                                        <td><input type="checkbox" id="edit-host-apworlds-only"
+                                                   {% if content_meta.get("host_apworlds_only") %}checked{% endif %}></td>
+                                    </tr>
                                     <tr>
                                         <td><label for="edit-allow-after-dark">Allow After Dark Games:
                                             <span class="interactive" data-tooltip="Allows games tagged After Dark (rated PEGI 18).">(?)
@@ -451,6 +459,12 @@
                                                 nsfwRow.hidden = !afterDark.checked;
                                                 if (!afterDark.checked) nsfw.checked = false;
                                             });
+                                        })();
+                                        (() => {
+                                            const custom = document.getElementById("edit-allow-custom-apworlds");
+                                            const hostOnlyRow = document.getElementById("edit-host-apworlds-only-row");
+                                            if (!custom || !hostOnlyRow || custom.disabled) return;
+                                            custom.addEventListener("change", () => { hostOnlyRow.hidden = !custom.checked; });
                                         })();
                                     </script>
                                     <tr>

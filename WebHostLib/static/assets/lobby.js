@@ -36,6 +36,7 @@
     let lastApworldStates = {};  // game_name -> { world_version, yaml_id }
     let myPlayerName = null;
     let allowCustomApworlds = false;
+    let hostApworldsOnly = false;
     let yamlActionMenuGlobalsBound = false;
     let yamlActionsPortal = null;
     let activeYamlActionToggle = null;
@@ -71,6 +72,7 @@
                 hasCustomYamls = data.has_custom || false;
                 forceLocalGeneration = !!data.force_local_generation;
                 allowCustomApworlds = !!data.allow_custom_apworlds;
+                hostApworldsOnly = !!data.host_apworlds_only;
                 updatePlayers(data.players, data);
                 updateLobbyFiles(data);
                 const myPlayer = (MY_PLAYER_ID !== null)
@@ -386,7 +388,7 @@
 
                 const hasOwnApworld = !!y.apworld_is_own;
                 const hasPendingRequest = !!y.apworld_request_pending;
-                const canEditApworld = p.id === MY_PLAYER_ID && allowCustomApworlds && !hasOwnApworld && !hasPendingRequest;
+                const canEditApworld = p.id === MY_PLAYER_ID && allowCustomApworlds && !hostApworldsOnly && !hasOwnApworld && !hasPendingRequest;
                 const yamlMenuItems = [];
 
                 if (isCustom && (currentState === LOBBY_STATE_OPEN || currentState === LOBBY_STATE_LOCKED)) {
@@ -404,7 +406,9 @@
                     } else if (!apwMissing) {
                         html += '<span class="apworld-status-ok" title="Auxiliary APWorld files uploaded; compatibility is checked during local generation">&#10003; Auxiliary APWorlds</span>';
                     } else if (!canEditApworld && !hasPendingRequest) {
-                        html += `<span class="apworld-missing" title="APWorld not yet uploaded">&#9888;</span>`;
+                        html += hostApworldsOnly
+                            ? `<span class="apworld-missing" title="Waiting for the host to upload an APWorld for this game under Host APWorlds">&#9888; Needs host APWorld</span>`
+                            : `<span class="apworld-missing" title="APWorld not yet uploaded">&#9888;</span>`;
                     }
                     if (hasPendingRequest && p.id === MY_PLAYER_ID) {
                         html += `<span class="apworld-status-pending" title="APWorld replacement request is pending host approval">In Review</span>`;
@@ -459,7 +463,7 @@
                         }
                     });
                     const canUploadAuxiliary = editable && allowCustomApworlds
-                        && (IS_OWNER || p.id === MY_PLAYER_ID)
+                        && (IS_OWNER || (p.id === MY_PLAYER_ID && !hostApworldsOnly))
                         && gameAuxiliaryApworlds.length < auxiliaryLimit;
                     if (canUploadAuxiliary) {
                         auxiliaryMenuItems.push(`<button class="yaml-menu-item auxiliary-apworld-upload-btn"
@@ -844,7 +848,8 @@
         const metaMain = document.getElementById("lobby-meta-main");
         if (metaMain && data.max_yamls_per_player != null) {
             const race = data.race ? "Race Mode | " : "";
-            const customAP = data.allow_custom_apworlds ? "Custom APWorlds: enabled" : "Custom APWorlds: disabled";
+            const customAP = !data.allow_custom_apworlds ? "Custom APWorlds: disabled"
+                : data.host_apworlds_only ? "Custom APWorlds: host's only" : "Custom APWorlds: enabled";
             const content = data.allow_nsfw ? " | After Dark & NSFW games allowed"
                 : data.allow_after_dark ? " | After Dark games allowed" : "";
             metaMain.textContent = `Max YAMLs: ${data.max_yamls_per_player} | Timeout: ${formatTimeout(data.timeout_minutes)} | ${race}${customAP}${content}`;
@@ -1948,6 +1953,7 @@
             }
 
             const allowCustomEl = document.getElementById("edit-allow-custom-apworlds");
+            const hostOnlyEl = document.getElementById("edit-host-apworlds-only");
             const listedEl = document.getElementById("edit-listed");
             const afterDarkEl = document.getElementById("edit-allow-after-dark");
             const nsfwEl = document.getElementById("edit-allow-nsfw");
@@ -1976,6 +1982,7 @@
                     Math.min(parseInt(document.getElementById("edit-progression-equalization").value, 10) || 0, 100)
                 ),
                 allow_custom_apworlds: allowCustomEl ? allowCustomEl.checked : undefined,
+                host_apworlds_only: hostOnlyEl && allowCustomEl && allowCustomEl.checked ? hostOnlyEl.checked : undefined,
                 allow_after_dark: afterDarkEl ? afterDarkEl.checked : undefined,
                 allow_nsfw: nsfwEl && afterDarkEl ? afterDarkEl.checked && nsfwEl.checked : undefined,
                 listed: listedEl ? listedEl.checked : undefined,

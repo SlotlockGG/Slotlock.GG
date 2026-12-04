@@ -103,14 +103,14 @@ def _worker(config: dict[str, Any]) -> None:
 def _apworld_sources(lobby: Any) -> tuple[dict[str, Any], dict[str, list[Any]]]:
     """The APWorld each game uses in this lobby (a player's upload before the host's library), and the auxiliary
     APWorlds of each game."""
-    from .models import LobbyApworld
+    from .api.lobby import player_apworlds, used_auxiliary_apworlds
     main: dict[str, Any] = {}
     for library in sorted(lobby.library_apworlds, key=lambda a: a.id):
         main[library.game_name] = library
-    for uploaded in select(a for a in LobbyApworld if a.lobby == lobby).order_by(lambda a: -a.id)[:]:
+    for uploaded in sorted(player_apworlds(lobby), key=lambda a: -a.id):
         main[uploaded.game_name] = uploaded  # the oldest upload of a game is the active one
     auxiliary: dict[str, list[Any]] = {}
-    for file in sorted(lobby.auxiliary_apworlds, key=lambda a: a.id):
+    for file in used_auxiliary_apworlds(lobby):
         auxiliary.setdefault(file.game_name, []).append(file)
     return main, auxiliary
 

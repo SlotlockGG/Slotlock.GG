@@ -11,7 +11,7 @@ from pony.orm import db_session, flush
 from WebHostLib import lobby_sandbox, lobby_tests, to_url
 from WebHostLib.api.lobby import build_lobby_package
 from WebHostLib.models import (
-    LOBBY_OPEN, YAML_TEST_FAILED, YAML_TEST_PASSED, YAML_TEST_WAITING, Lobby, LobbyLibraryApworld,
+    LOBBY_OPEN, YAML_TEST_FAILED, YAML_TEST_PASSED, YAML_TEST_WAITING, Lobby, LobbyApworld, LobbyLibraryApworld,
     LobbyPlayer, LobbyYaml, LobbyYamlTest,
 )
 
@@ -148,6 +148,79 @@ class TestLobbyLibrary(LobbyTestBase):
         self.assertNotIn("upgrades_needed", result)
         self.assertIn("from the host", result["active_apworld_notices"][0])
         self.assertIn(self.lobby_id, self.scheduled)
+
+
+class TestHostApworldsOnly(LobbyTestBase):
+    def set_host_only(self, value: bool, session_id=None):
+        return self.as_session(session_id or self.host_session).patch(
+            f"/api/lobby/{self.lobby_url}/settings", json={"host_apworlds_only": value})
+
+    def upload_yaml(self, content: bytes, filename: str):
+        return self.as_session(self.player_session).post(
+            f"/api/lobby/{self.lobby_url}/upload", data={"file": (io.BytesIO(content), filename)},
+            content_type="multipart/form-data")
+
+    def status(self) -> dict:
+        return self.as_session(self.player_session).get(f"/api/lobby/{self.lobby_url}/status").get_json()
+
+    def test_only_the_host_turns_it_on(self) -> None:
+        self.assertFalse(self.status()["host_apworlds_only"])
+        self.assertEqual(self.set_host_only(True, self.player_session).status_code, 403)
+        self.assertEqual(self.set_host_only(True).status_code, 200)
+        self.assertTrue(self.status()["host_apworlds_only"])
+        self.assertEqual(self.set_host_only(False).status_code, 200)
+        self.assertFalse(self.status()["host_apworlds_only"])
+
+    def test_it_needs_custom_apworlds(self) -> None:
+        with db_session:
+            Lobby[self.lobby_id].allow_custom_apworlds = False
+        response = self.set_host_only(True)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("custom APWorlds", response.get_json()["error"])
+
+    def test_players_cannot_upload_apworlds(self) -> None:
+        yaml_id = self.add_yaml(b"name: Boxy\ngame: Sandbox Test\nSandbox Test: {}\n", "Sandbox Test", "Boxy", True)
+        self.assertEqual(self.set_host_only(True).status_code, 200)
+        response = self.as_session(self.player_session).post(
+            f"/api/lobby/{self.lobby_url}/apworld/{yaml_id}",
+            data={"file": (io.BytesIO(apworld()), "sandbox_test.apworld")}, content_type="multipart/form-data")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("host's APWorlds", response.get_json()["error"])
+
+    def test_custom_yaml_needs_the_hosts_apworld(self) -> None:
+        self.assertEqual(self.set_host_only(True).status_code, 200)
+        content = b"name: Boxy\ngame: Sandbox Test\nSandbox Test: {}\n"
+        response = self.upload_yaml(content, "boxy.yaml")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Host APWorlds", response.get_json()["error"])
+
+        self.assertEqual(self.upload_library(apworld()).status_code, 201)
+        response = self.upload_yaml(content, "boxy.yaml")
+        self.assertEqual(response.status_code, 201, response.get_json())
+        yaml_info = self.status()["players"][1]["yamls"][0]
+        self.assertTrue(yaml_info["apworld"]["from_library"])
+
+    def test_players_uploads_are_not_used(self) -> None:
+        yaml_id = self.add_yaml(b"name: Boxy\ngame: Sandbox Test\nSandbox Test: {}\n", "Sandbox Test", "Boxy", True)
+        path = os.path.join(self.apworld_dir, "player.apworld")
+        with open(path, "wb") as file:
+            file.write(apworld())
+        with db_session:
+            LobbyApworld(lobby=Lobby[self.lobby_id], yaml=LobbyYaml[yaml_id], game_name="Sandbox Test",
+                         original_filename="sandbox_test.apworld", storage_path=path, file_size=1,
+                         world_version="1.0.0")
+            package, _ = build_lobby_package(Lobby[self.lobby_id])
+        self.assertIn("custom_worlds/sandbox_test.apworld", zipfile.ZipFile(io.BytesIO(package)).namelist())
+
+        self.assertEqual(self.set_host_only(True).status_code, 200)
+        self.assertNotIn("apworld", self.status()["players"][1]["yamls"][0])
+        with db_session:
+            package, _ = build_lobby_package(Lobby[self.lobby_id])
+            main, _ = lobby_tests._apworld_sources(Lobby[self.lobby_id])
+        self.assertNotIn("custom_worlds/sandbox_test.apworld", zipfile.ZipFile(io.BytesIO(package)).namelist())
+        self.assertEqual(main, {})
+        response = self.as_session(self.host_session).post(f"/api/lobby/{self.lobby_url}/generate")
+        self.assertIn("Missing APWorlds", response.get_json()["error"])
 
 
 class TestLobbyYamlTests(LobbyTestBase):

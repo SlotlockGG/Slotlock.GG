@@ -592,13 +592,41 @@ def _library_apworlds_by_game(lobby: Lobby) -> dict[str, LobbyLibraryApworld]:
     return {a.game_name: a for a in sorted(lobby.library_apworlds, key=lambda a: a.id)}
 
 
+HOST_APWORLDS_ONLY_MESSAGE = "This lobby only uses the host's APWorlds."
+
+
+def host_apworlds_only(lobby: Lobby) -> bool:
+    """Whether the lobby uses only the host's library APWorlds, and players can't upload their own."""
+    if not lobby.allow_custom_apworlds:
+        return False
+    try:
+        return bool(json.loads(lobby.meta or "{}").get("host_apworlds_only"))
+    except (ValueError, AttributeError):
+        return False
+
+
+def player_apworlds(lobby: Lobby) -> list[LobbyApworld]:
+    """The APWorlds players uploaded for their YAMLs that the lobby uses: none when it uses only the host's."""
+    if host_apworlds_only(lobby):
+        return []
+    return select(a for a in LobbyApworld if a.lobby == lobby)[:]
+
+
+def used_auxiliary_apworlds(lobby: Lobby) -> list[LobbyAuxiliaryApworld]:
+    """The auxiliary APWorlds the lobby uses: only the host's when it uses only the host's APWorlds."""
+    files = sorted(lobby.auxiliary_apworlds, key=lambda a: a.id)
+    if host_apworlds_only(lobby):
+        files = [a for a in files if a.uploader == lobby.owner]
+    return files
+
+
 def _used_library_games(lobby: Lobby) -> set[str]:
     """Games whose YAMLs use the host's library APWorld (no player uploaded their own for the game)."""
     library_games = {a.game_name for a in lobby.library_apworlds}
     if not library_games:
         return set()
     yaml_game_names = set(select(y.yaml_game for y in LobbyYaml if y.lobby == lobby)[:])
-    uploaded_games = set(select(a.game_name for a in LobbyApworld if a.lobby == lobby)[:])
+    uploaded_games = {a.game_name for a in player_apworlds(lobby)}
     return (library_games & yaml_game_names) - uploaded_games
 
 
@@ -616,8 +644,8 @@ def lobby_needs_custom_apworlds(lobby: Lobby) -> bool:
     """Whether generating the lobby needs its own APWorlds: custom games, upgrade, auxiliary or library APWorlds."""
     return bool(
         select(y for y in LobbyYaml if y.lobby == lobby and y.is_custom).exists()
-        or select(a for a in LobbyApworld if a.lobby == lobby and not a.yaml.is_custom).exists()
-        or lobby.auxiliary_apworlds
+        or any(not a.yaml.is_custom for a in player_apworlds(lobby))
+        or used_auxiliary_apworlds(lobby)
         or _used_library_games(lobby)
     )
 
@@ -1048,7 +1076,8 @@ def lobby_status(lobby: UUID):
         r.yaml.id for r in LobbyApworldRequest if r.lobby == lobby
     )[:])
 
-    apworlds_list = select(a for a in LobbyApworld if a.lobby == lobby)[:]
+    host_only = host_apworlds_only(lobby)
+    apworlds_list = player_apworlds(lobby)
     apworld_by_yaml_id = {}
     apworld_by_game: dict[str, dict] = {}
     for a in apworlds_list:
@@ -1065,7 +1094,7 @@ def lobby_status(lobby: UUID):
     library_use_counts: dict[str, int] = {}
     tests_by_yaml_id = {t.yaml.id: t for t in select(t for t in LobbyYamlTest if t.yaml.lobby == lobby)}         if lobby_tests.enabled(app.config) else {}
 
-    auxiliaries = sorted(lobby.auxiliary_apworlds, key=lambda a: a.id)
+    auxiliaries = used_auxiliary_apworlds(lobby)
     has_custom = bool(auxiliaries)
     for y_id, y_filename, y_pname, y_game, p_id, y_is_custom, y_requires_version in yaml_player_map:
         if y_is_custom:
@@ -1119,7 +1148,7 @@ def lobby_status(lobby: UUID):
                 if warning:
                     yaml_info["version_warning"] = warning
             # Offer optional apworld upgrade if YAML needs a newer version and none uploaded yet
-            if (lobby.allow_custom_apworlds and y_requires_version
+            if (lobby.allow_custom_apworlds and not host_only and y_requires_version
                     and _version_mismatch_direction(y_requires_version, server_wv) == "newer"
                     and y_id not in apworld_by_yaml_id
                     and not game_has_shared_apworld):
@@ -1171,6 +1200,7 @@ def lobby_status(lobby: UUID):
         "max_players": lobby.max_players,
         "timeout_minutes": lobby.timeout_minutes,
         "allow_custom_apworlds": lobby.allow_custom_apworlds,
+        "host_apworlds_only": host_only,
         "allow_after_dark": lobby_allows(lobby)[0],
         "allow_nsfw": lobby_allows(lobby)[1],
         "listed": lobby.listed,
@@ -1347,6 +1377,7 @@ def lobby_upload_yaml(lobby: UUID):
 
     force_custom_filenames = set(request.form.getlist("force_custom_file"))
     library_by_game = _library_apworlds_by_game(lobby) if lobby.allow_custom_apworlds else {}
+    host_only = host_apworlds_only(lobby)
 
     from worlds.AutoWorld import AutoWorldRegister
     standard_options: dict[str, bytes] = {}
@@ -1368,6 +1399,9 @@ def lobby_upload_yaml(lobby: UUID):
                 if game in app.config["REMOVED_WORLD_LOBBY_INFO"]:
                     result["removed_world_lobby_info"] = [game]
                 return jsonify(result), 400
+            if host_only and game not in library_by_game:
+                return jsonify({"error": f"{HOST_APWORLDS_ONLY_MESSAGE} '{filename}' plays {game}, which the host "
+                                         f"has no APWorld for. Ask the host to upload one under Host APWorlds."}), 400
             if not player_name:
                 return jsonify({"error": f"Could not find player name in '{filename}'"}), 400
             custom_info[filename] = (player_name, game)
@@ -1393,6 +1427,13 @@ def lobby_upload_yaml(lobby: UUID):
                                  f"v{server_wv.as_simple_string()}. The lobby owner must enable "
                                  f"custom APWorlds so you can upload the matching world."
                     }), 400
+                if host_only:
+                    req_label = _required_version_label(requires_version)
+                    return jsonify({
+                        "error": f"{HOST_APWORLDS_ONLY_MESSAGE} '{filename}' requires {game} v{req_label} but the "
+                                 f"server has v{server_wv.as_simple_string()}. Ask the host to upload that version "
+                                 f"under Host APWorlds."
+                    }), 400
                 # Custom APWorlds enabled: skip validation to avoid the version exception.
                 if not player_name:
                     return jsonify({"error": f"Could not find player name in '{filename}'"}), 400
@@ -1411,6 +1452,9 @@ def lobby_upload_yaml(lobby: UUID):
             if filename in force_custom_filenames:
                 if not lobby.allow_custom_apworlds:
                     return jsonify({"error": "Custom APWorlds are not enabled for this lobby."}), 400
+                if host_only:
+                    return jsonify({"error": f"{HOST_APWORLDS_ONLY_MESSAGE} Ask the host to upload an APWorld "
+                                             f"for '{filename}' under Host APWorlds."}), 400
                 if not player_name:
                     return jsonify({"error": f"Could not find player name in '{filename}'"}), 400
                 custom_info[filename] = (player_name, game or os.path.splitext(filename)[0])
@@ -1432,7 +1476,7 @@ def lobby_upload_yaml(lobby: UUID):
         for fn, result in results.items():
             if isinstance(result, str):
                 pn, gm = standard_info.get(fn, ("", ""))
-                if gm and gm in AutoWorldRegister.world_types and lobby.allow_custom_apworlds:
+                if gm and gm in AutoWorldRegister.world_types and lobby.allow_custom_apworlds and not host_only:
                     needs_confirmation.append({
                         "filename": fn,
                         "error": result,
@@ -1488,7 +1532,7 @@ def lobby_upload_yaml(lobby: UUID):
             }), 400
 
     active_apworld_games: dict[str, tuple[str, str | None]] = {}
-    for a in select(a for a in LobbyApworld if a.lobby == lobby):
+    for a in player_apworlds(lobby):
         server_ver = _server_world_version_for_game(a.game_name)
         server_label = f"v{server_ver.as_simple_string()}" if server_ver else None
         apworld_label = f"v{a.world_version}" if a.world_version else "custom"
@@ -1834,7 +1878,7 @@ def lobby_generate(lobby: UUID):
         return jsonify({"error": name_error}), 400
 
     if needs_custom_apworlds:
-        uploaded = select(a for a in LobbyApworld if a.lobby == lobby)[:]
+        uploaded = player_apworlds(lobby)
         uploaded_games = {a.game_name for a in uploaded} | {a.game_name for a in lobby.library_apworlds}
         uploaded_yamls = {a.yaml.id for a in uploaded}
         missing = sorted({y.yaml_game or y.filename for y in custom_yamls
@@ -1945,6 +1989,15 @@ def lobby_update_settings(lobby: UUID):
         elif not data["allow_custom_apworlds"] and lobby.allow_custom_apworlds:
             return jsonify({"error": "Custom APWorlds cannot be disabled once enabled."}), 400
 
+    host_only_change = None
+    if "host_apworlds_only" in data:
+        if not isinstance(data["host_apworlds_only"], bool):
+            return jsonify({"error": "host_apworlds_only must be a boolean"}), 400
+        if data["host_apworlds_only"] and not lobby.allow_custom_apworlds:
+            return jsonify({"error": "Enable custom APWorlds to use only the host's APWorlds."}), 400
+        if data["host_apworlds_only"] != host_apworlds_only(lobby):
+            host_only_change = data["host_apworlds_only"]
+
     new_allows = None
     if "allow_after_dark" in data or "allow_nsfw" in data:
         current = lobby_allows(lobby)
@@ -2043,19 +2096,24 @@ def lobby_update_settings(lobby: UUID):
     meta["generator_options"] = gen_opts
     if new_allows is not None:
         meta["allow_after_dark"], meta["allow_nsfw"] = new_allows
+    if host_only_change is not None:
+        meta["host_apworlds_only"] = host_only_change
     lobby.meta = json.dumps(meta)
     lobby.last_activity = utcnow()
 
-    LobbyMessage(
-        lobby=lobby,
-        player=None,
-        sender_name="System",
-        content=(
-            "Lobby settings were updated by the host. Custom APWorlds have been enabled."
-            if newly_enabled_custom_apworlds else
-            "Lobby settings were updated by the host."
-        ),
-    )
+    content = "Lobby settings were updated by the host."
+    if newly_enabled_custom_apworlds:
+        content += " Custom APWorlds have been enabled."
+    if host_only_change:
+        content += (" The lobby now uses only the host's APWorlds: players can't upload APWorlds, and the ones "
+                    "they uploaded are no longer used.")
+        _cancel_all_pending_requests(lobby, "the lobby now uses only the host's APWorlds")
+    elif host_only_change is False:
+        content += " Players can upload their own APWorlds again."
+    if host_only_change is not None:
+        for player_record in lobby.players:
+            player_record.is_ready = False  # what generates changed
+    LobbyMessage(lobby=lobby, player=None, sender_name="System", content=content)
     commit()
 
     return jsonify({"success": True})
@@ -2233,6 +2291,9 @@ def lobby_upload_apworld(lobby: UUID, yaml_id: int):
 
     if not lobby.allow_custom_apworlds:
         return jsonify({"error": "This lobby does not allow custom APWorlds"}), 400
+    if host_apworlds_only(lobby):
+        return jsonify({"error": f"{HOST_APWORLDS_ONLY_MESSAGE} Ask the host to upload the APWorld under "
+                                 f"Host APWorlds."}), 400
 
     if lobby.state not in (LOBBY_OPEN, LOBBY_LOCKED):
         return jsonify({"error": "Lobby is not accepting uploads"}), 400
@@ -2476,6 +2537,8 @@ def lobby_apworld_request_approve(lobby: UUID, request_id: int):
         return jsonify({"error": "Only the lobby owner can approve requests"}), 403
     if lobby.state not in (LOBBY_OPEN, LOBBY_LOCKED):
         return jsonify({"error": "Lobby is not accepting APWorld changes"}), 400
+    if host_apworlds_only(lobby):
+        return jsonify({"error": f"{HOST_APWORLDS_ONLY_MESSAGE} Upload it under Host APWorlds instead."}), 400
 
     request_record = LobbyApworldRequest.get(id=request_id)
     if not request_record or request_record.lobby != lobby:
@@ -2689,6 +2752,8 @@ def lobby_upload_auxiliary_apworld(lobby: UUID, yaml_id: int):
     )
     if not lobby.allow_custom_apworlds or not allowed_game:
         return jsonify({"error": "Auxiliary APWorlds are not enabled for this world in this lobby"}), 400
+    if host_apworlds_only(lobby) and lobby.owner != session["_id"]:
+        return jsonify({"error": f"{HOST_APWORLDS_ONLY_MESSAGE} Only the host can upload auxiliary APWorlds."}), 403
     if count(a for a in LobbyAuxiliaryApworld if a.lobby == lobby and a.game_name == game_name) >= AUXILIARY_APWORLD_LIMIT:
         return jsonify({"error": "Each world can have at most 5 auxiliary APWorlds per lobby"}), 400
     upload = request.files.get('file')
@@ -2890,7 +2955,7 @@ def build_lobby_package(lobby: Lobby) -> tuple[bytes, str]:
     if not yaml_rows:
         raise LobbyPackageError("Cannot download a package without any YAMLs")
 
-    apworlds = select(a for a in LobbyApworld if a.lobby == lobby)[:]
+    apworlds = player_apworlds(lobby)
 
     meta = json.loads(lobby.meta)
     server_opts = meta.get("server_options", {})
@@ -2977,7 +3042,7 @@ def build_lobby_package(lobby: Lobby) -> tuple[bytes, str]:
             seen_apworld_filenames.add(safe_filename)
             zf.writestr(f"custom_worlds/{safe_filename}", apworld_data)
 
-        for auxiliary in sorted(lobby.auxiliary_apworlds, key=lambda a: a.id):
+        for auxiliary in used_auxiliary_apworlds(lobby):
             filename = auxiliary.original_filename
             if filename.casefold() in {name.casefold() for name in seen_apworld_filenames}:
                 raise LobbyPackageError(f"Conflicting APWorld filename '{filename}'. Remove the conflicting auxiliary file.", 409)

@@ -119,6 +119,27 @@
                                         <input type="checkbox" id="allow_custom_apworlds" name="allow_custom_apworlds" value="1">
                                     </td>
                                 </tr>
+                                <tr id="host_apworlds_only_row" hidden>
+                                    <td>
+                                        <label for="host_apworlds_only">Only Host APWorlds:
+                                            <span class="interactive" data-tooltip="Players can't upload APWorlds. YAMLs for custom games, or for newer versions of bundled games, use the APWorlds you upload under Host APWorlds in the lobby. This can be changed later in the lobby settings.">(?)
+                                            </span>
+                                        </label>
+                                    </td>
+                                    <td>
+                                        <input type="checkbox" id="host_apworlds_only" name="host_apworlds_only" value="1">
+                                        <script>
+                                            (() => {
+                                                const custom = document.getElementById("allow_custom_apworlds");
+                                                const row = document.getElementById("host_apworlds_only_row");
+                                                const box = document.getElementById("host_apworlds_only");
+                                                const sync = () => { row.hidden = !custom.checked; if (!custom.checked) box.checked = false; };
+                                                custom.addEventListener("change", sync);
+                                                sync();
+                                            })();
+                                        </script>
+                                    </td>
+                                </tr>
                                 <tr>
                                     <td>
                                         <label for="allow_after_dark">Allow After Dark Games:
