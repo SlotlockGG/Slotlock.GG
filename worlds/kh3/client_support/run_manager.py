@@ -12,7 +12,7 @@ import unicodedata
 import urllib.parse
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -20,10 +20,16 @@ from typing import Any
 import Utils
 
 from ..Bridge import BridgeProtocolError
-from ..bridge_support.files import atomic_write_json, load_optional_json_file
-from ..RuntimeSeed import encode_document, metadata_payload, runtime_documents
+from ..bridge_support.files import (
+    atomic_write_json, file_signature, load_optional_json_file, load_optional_json_file_once,
+)
+from ..RuntimeSeed import encode_document, metadata_payload
 from .platform_seed_download import kh3_room_page_url_from_slot_data, normalize_kh3_room_page_url
-from .save_management import is_safe_kh3_save_file
+from .run_check_progress import check_counts, run_check_progress_path
+from .save_file_policy import (
+    check_save_transfer, checked_path, checked_root, checked_save,
+    inspect_save_tree, remove_empty_save_directories, transfer_save,
+)
 from .seed_guard import SeedGuardService
 from .seed_paks import (
     KH3_AP_SEED_PAK_PATTERN,
@@ -32,124 +38,25 @@ from .seed_paks import (
 )
 from .seed_policy_service import KH3_MINIMUM_SEED_PAK_SIZE_BYTES
 
+from .run_models import (
+    KH3RunManagerError as KH3RunManagerError,
+    KH3RunInfo as KH3RunInfo,
+    KH3RunConnectionProfile as KH3RunConnectionProfile,
+    KH3RunActivationResult as KH3RunActivationResult,
+    KH3RunSuspensionResult as KH3RunSuspensionResult,
+    KH3RunEnrollmentResult as KH3RunEnrollmentResult,
+    KH3RunDeleteResult as KH3RunDeleteResult,
+    RunOwnsSaveDirectory,
+    _PakIdentity as _PakIdentity,
+)
+
+
 KH3_RUN_MANIFEST_FILE = "run.json"
 KH3_RUN_MANIFEST_FORMAT = "kh3_ap_managed_run"
 KH3_RUN_MANIFEST_VERSION = 1
 KH3_ACTIVE_RUN_FILE = ".active-run.json"
 KH3_ACTIVE_RUN_FORMAT = "kh3_ap_active_managed_run"
 KH3_ACTIVE_RUN_VERSION = 1
-
-
-class KH3RunManagerError(RuntimeError):
-    """A user-actionable run-library or activation failure."""
-
-
-@dataclass(frozen=True, slots=True)
-class KH3RunInfo:
-    """One imported or currently installed KH3 AP run."""
-
-    run_id: str
-    seed_id: str
-    player: int
-    slot_name: str
-    pak_name: str
-    managed: bool
-    active: bool
-    installed: bool
-    pak_available: bool
-    has_save: bool
-    run_dir: Path | None
-    managed_pak_path: Path | None
-    installed_pak_path: Path | None
-    save_snapshot_dir: Path | None
-    bridge_dirs: tuple[Path, ...]
-    added_at_utc: str = ""
-    last_activated_at_utc: str = ""
-    server_address: str = ""
-    connection_slot_name: str = ""
-    room_url: str = ""
-    connection_host: str = ""
-    bridge_dir_name: str = ""
-    platform: str = ""
-
-    @property
-    def effective_slot_name(self) -> str:
-        """Return the editable AP login name without changing the pak identity."""
-
-        return self.connection_slot_name or self.slot_name
-
-
-@dataclass(frozen=True, slots=True)
-class KH3RunConnectionProfile:
-    """Fast startup view of the active run's editable AP connection fields."""
-
-    run_id: str
-    slot_name: str
-    connection_slot_name: str = ""
-    server_address: str = ""
-    room_url: str = ""
-    connection_host: str = ""
-    bridge_dir_name: str = ""
-
-    @property
-    def effective_slot_name(self) -> str:
-        return self.connection_slot_name or self.slot_name
-
-
-@dataclass(frozen=True, slots=True)
-class KH3RunActivationResult:
-    """Completed run activation and the files moved into each side."""
-
-    run: KH3RunInfo
-    previous_run_id: str | None
-    switched: bool
-    saved_current_files: int
-    restored_target_files: int
-    save_dir: Path
-    warnings: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True, slots=True)
-class KH3RunSuspensionResult:
-    """An active run preserved in managed storage and removed from the live mods folder."""
-
-    run: KH3RunInfo
-    saved_current_files: int
-    save_dir: Path
-    warnings: tuple[str, ...] = ()
-    save_run: KH3RunInfo | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class KH3RunEnrollmentResult:
-    """A managed-run enrollment and whether its pak copy changed."""
-
-    run: KH3RunInfo
-    copied: bool
-
-
-@dataclass(frozen=True, slots=True)
-class KH3RunDeleteResult:
-    """Completed full-run deletion report."""
-
-    run_id: str
-    removed_run: bool
-    removed_bridge_dirs: int
-    removed_installed_pak: bool = False
-    removed_active_save_files: int = 0
-    cleared_active_profile: bool = False
-    errors: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True, slots=True)
-class _PakIdentity:
-    run_id: str
-    seed_id: str
-    player: int
-    slot_name: str
-    pak_name: str
-    path: Path
-
 
 PathSource = Path | Callable[[], Path]
 
@@ -299,6 +206,7 @@ class KH3RunManagerService:
         self._inventory_cache: tuple[KH3RunInfo, ...] | None = None
         self._inventory_cache_signature: tuple[Any, ...] | None = None
         self._inventory_cache_lock = threading.RLock()
+        self._check_progress_cache: dict[Path, tuple[Any, dict[str, Any] | None]] = {}
 
     @staticmethod
     def _resolve_path(source: PathSource) -> Path:
@@ -329,7 +237,15 @@ class KH3RunManagerService:
 
     @property
     def save_dir(self) -> Path:
-        return self._resolve_path(self._save_dir_source)
+        source = self._save_dir_source
+        return self._save_root(Path(source() if callable(source) else source))
+
+    @staticmethod
+    def _save_root(path: Path) -> Path:
+        try:
+            return checked_root(path)
+        except OSError as exc:
+            raise KH3RunManagerError(str(exc)) from exc
 
     def invalidate_inventory_cache(self) -> None:
         """Discard the cached run list after an in-process filesystem mutation."""
@@ -429,8 +345,11 @@ class KH3RunManagerService:
 
     @staticmethod
     def _assert_direct_child(root: Path, path: Path, *, label: str) -> Path:
-        root = root.expanduser().resolve()
-        path = path.expanduser().resolve()
+        try:
+            root = checked_root(root)
+            path = checked_path(root, path)
+        except OSError as exc:
+            raise KH3RunManagerError(f"Refusing {label}: {exc}") from exc
         if path.parent != root or path == root:
             raise KH3RunManagerError(f"Refusing {label} outside the managed root: {path}")
         if path.is_symlink():
@@ -495,15 +414,10 @@ class KH3RunManagerService:
 
     @staticmethod
     def _iter_gameplay_save_files(save_dir: Path) -> list[Path]:
-        if not save_dir.is_dir():
-            return []
-        files: list[Path] = []
-        for path in save_dir.rglob("*"):
-            if path.is_symlink():
-                raise KH3RunManagerError(f"Refusing to manage a symbolic link in KH3 saves: {path}")
-            if path.is_file() and not is_safe_kh3_save_file(path):
-                files.append(path)
-        return sorted(files, key=lambda path: path.relative_to(save_dir).as_posix().casefold())
+        try:
+            return list(inspect_save_tree(save_dir).files)
+        except OSError as exc:
+            raise KH3RunManagerError(str(exc)) from exc
 
     @classmethod
     def _has_gameplay_save_files(cls, save_dir: Path) -> bool:
@@ -511,26 +425,22 @@ class KH3RunManagerService:
 
     @staticmethod
     def _remove_empty_directories(root: Path) -> None:
-        if not root.is_dir():
-            return
-        directories = sorted((path for path in root.rglob("*") if path.is_dir()), reverse=True)
-        for path in directories:
-            try:
-                path.rmdir()
-            except OSError:
-                pass
+        try:
+            remove_empty_save_directories(root)
+        except OSError:
+            pass
 
     @classmethod
     def _copy_gameplay_save_files(cls, source: Path, destination: Path) -> int:
         files = cls._iter_gameplay_save_files(source)
+        checked_root(destination)
+        for path in files:
+            check_save_transfer(source, destination, path, destination / path.relative_to(source))
         destination.mkdir(parents=True, exist_ok=True)
         copied = 0
         for source_path in files:
             target_path = destination / source_path.relative_to(source)
-            if target_path.exists():
-                raise KH3RunManagerError(f"Save staging destination already exists: {target_path}")
-            target_path.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source_path, target_path)
+            transfer_save(source, destination, source_path, target_path, move=False)
             copied += 1
         return copied
 
@@ -539,26 +449,25 @@ class KH3RunManagerService:
         """Move a gameplay-save tree and restore moved files if any move fails."""
 
         files = cls._iter_gameplay_save_files(source)
-        destination.mkdir(parents=True, exist_ok=True)
         moved: list[tuple[Path, Path]] = []
         try:
+            checked_root(destination)
+            for path in files:
+                check_save_transfer(source, destination, path, destination / path.relative_to(source))
+            destination.mkdir(parents=True, exist_ok=True)
             for source_path in files:
                 target_path = destination / source_path.relative_to(source)
-                if target_path.exists():
-                    raise OSError(f"destination already exists: {target_path}")
-                target_path.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(source_path), str(target_path))
+                transfer_save(source, destination, source_path, target_path, move=True)
                 moved.append((source_path, target_path))
         except OSError as exc:
             rollback_errors: list[str] = []
             for original_path, moved_path in reversed(moved):
                 try:
-                    original_path.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.move(str(moved_path), str(original_path))
+                    transfer_save(destination, source, moved_path, original_path, move=True)
                 except OSError as rollback_exc:
                     rollback_errors.append(f"{moved_path}: {rollback_exc}")
             details = f"; move rollback errors: {', '.join(rollback_errors)}" if rollback_errors else ""
-            raise KH3RunManagerError(f"Could not move KH3 save file {source_path}: {exc}{details}") from exc
+            raise KH3RunManagerError(f"Could not move KH3 saves from {source}: {exc}{details}") from exc
         cls._remove_empty_directories(source)
         return len(moved)
 
@@ -959,6 +868,58 @@ class KH3RunManagerService:
             self._inventory_cache_signature = signature
             return list(runs)
 
+    def _read_check_progress(self, path: Path) -> dict[str, Any] | None:
+        try:
+            signature = file_signature(path)
+            if signature == (None, None):
+                self._check_progress_cache.pop(path, None)
+                return None
+            cached = self._check_progress_cache.get(path)
+            if cached is not None and cached[0] == signature:
+                return cached[1]
+            payload = load_optional_json_file_once(path)
+        except (OSError, UnicodeError):
+            return None
+        if isinstance(payload, dict):
+            self._check_progress_cache[path] = (signature, payload)
+            return payload
+        return None
+
+    def run_check_counts(self, runs: list[KH3RunInfo]) -> dict[str, tuple[int, int]]:
+        """Resolve seed and slot progress for the Save Manager rows."""
+        bridge_profiles: dict[Path, set[str]] = {}
+        for run in runs:
+            affinity = kh3_run_connection_affinity(run.server_address, run.effective_slot_name)
+            for bridge_dir in run.bridge_dirs:
+                bridge_profiles.setdefault(bridge_dir, set()).add(affinity)
+
+        result = {}
+        for run in runs:
+            affinity = kh3_run_connection_affinity(run.server_address, run.effective_slot_name)
+            host = normalize_kh3_run_server_host(run.server_address)
+            slot_name = normalize_kh3_connection_slot_name(run.effective_slot_name)
+            for bridge_dir in run.bridge_dirs:
+                payload = self._read_check_progress(run_check_progress_path(bridge_dir, affinity)) if affinity else None
+                if payload is None:
+                    # A run may only have the ordinary bridge status. Check its
+                    # connection identity. Offline setup can copy the previous
+                    # profile's check count into the currently selected profile.
+                    payload = self._read_check_progress(bridge_dir / "ap_status.json")
+                    if payload is None or (
+                        (payload.get("connected") is not True and len(bridge_profiles[bridge_dir]) > 1)
+                        or normalize_kh3_run_server_host(payload.get("server_address")) != host
+                        or normalize_kh3_connection_slot_name(payload.get("player_name")) != slot_name
+                    ):
+                        continue
+                if (SeedGuardService.extract_seed_id(payload.get("seed_name")) != run.seed_id
+                        or type(payload.get("slot")) is not int or payload["slot"] != run.player):
+                    continue
+                counts = check_counts(payload)
+                if counts is not None:
+                    result[run.run_id] = counts
+                    break
+        return result
+
     def get_run(self, run_id: str) -> KH3RunInfo:
         for run in self.list_runs():
             if run.run_id == run_id:
@@ -980,6 +941,56 @@ class KH3RunManagerService:
             connection_host=run.connection_host,
             bridge_dir_name=run.bridge_dir_name,
         )
+
+    def last_activated_run_for_connection(
+        self, seed_id: str | None, player: int | None, server_address: str | None, slot_name: str | None,
+    ) -> KH3RunInfo | None:
+        """Match a reconnect to an explicit activation of the currently installed pak."""
+        affinity = kh3_run_connection_affinity(server_address, slot_name)
+        if not affinity:
+            return None
+        run = next((run for run in self.list_runs() if run.active and run.managed), None)
+        # Inventory also calls a lone matching pak active when it has never been activated.
+        if (
+            run is None
+            or run.seed_id != seed_id
+            or run.player != player
+            or kh3_run_connection_affinity(run.server_address, run.effective_slot_name) != affinity
+            or self._read_active_run_id() != run.run_id
+        ):
+            return None
+        return run
+
+    def restore_installed_backup_if_empty(
+        self, remember_owner: Callable[[KH3RunInfo, Path], None], *, expected_run_id: str | None = None,
+    ) -> int:
+        """Resume the installed run in an empty folder without replacing its pak or snapshot."""
+        runs = self.list_runs()
+        run = next((candidate for candidate in runs if candidate.active and candidate.managed), None)
+        if expected_run_id is not None and (run is None or run.run_id != expected_run_id):
+            raise KH3RunManagerError("The installed run changed. Select the current run in Save Manager.")
+        if run is None or not run.has_save or run.save_snapshot_dir is None:
+            return 0
+        save_dir = self.save_dir
+        if self._has_gameplay_save_files(save_dir):
+            return 0
+        if expected_run_id is None and self._read_active_run_id() != run.run_id:
+            if any(other.run_id != run.run_id and other.managed and self.matches_platform(other)
+                   and self._pak_key_for_run(other) == self._pak_key_for_run(run) for other in runs):
+                raise KH3RunManagerError("Select the server profile to restore in Save Manager.")
+        if self.process_running():
+            raise KH3RunManagerError("Close KH3 to restore its backed-up progress from Save Manager.")
+        save_dir.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix=".kh3-restore-", dir=save_dir.parent) as temp:
+            stage = Path(temp)
+            if not self._copy_gameplay_save_files(run.save_snapshot_dir, stage):
+                raise KH3RunManagerError("The stored KH3 backup changed during restore.")
+            if (self.process_running() or self.save_dir != save_dir or not self.get_run(run.run_id).active
+                    or self._has_gameplay_save_files(save_dir)):
+                raise KH3RunManagerError("The game, selected run, or live saves changed during restore.")
+            # Persist ownership while the folder is still empty. A failed write or transfer is retryable.
+            remember_owner(run, save_dir)
+            return self._move_gameplay_save_files(stage, save_dir)
 
     def _managed_run_for_connection(
         self,
@@ -1110,7 +1121,7 @@ class KH3RunManagerService:
             )
 
         metadata = metadata_payload(metadata)
-        documents = runtime_documents(metadata)
+        documents = {"slot_data.json": metadata.get("slot_data", {})}
         encode_document("kh3_ap_seed_metadata.json", metadata)
         bridge_root = self.bridge_root
         bridge_dir_name = run.bridge_dir_name or self.bridge_dir_name_for_run(
@@ -1286,6 +1297,7 @@ class KH3RunManagerService:
         payload = load_optional_json_file(manifest_path)
         if not isinstance(payload, dict):
             raise KH3RunManagerError(f"Managed KH3 run metadata is missing: {manifest_path}")
+        previous_payload = payload.copy()
         payload["run_id"] = next_run_id
         payload["connection_slot_name"] = connection_slot_name
         payload["server_address"] = server_address
@@ -1306,36 +1318,20 @@ class KH3RunManagerService:
             atomic_write_json(manifest_path, payload)
             if previous_active_run_id == run.run_id:
                 self._write_active_run_id(next_run_id)
+            if moved:
+                SeedGuardService.rename_save_run(run_id, next_run_id)
         except (OSError, KH3RunManagerError) as exc:
             if moved:
                 try:
                     os.replace(next_run_dir, run.run_dir)
-                except OSError:
-                    pass
+                    atomic_write_json(self._manifest_path(run.run_dir), previous_payload)
+                    if previous_active_run_id == run.run_id:
+                        self._write_active_run_id(run_id)
+                except OSError as rollback_exc:
+                    raise KH3RunManagerError(f"Could not roll back the connection profile edit: {rollback_exc}") from exc
             raise KH3RunManagerError(f"Could not store the KH3 run's connection profile: {exc}") from exc
         self.invalidate_inventory_cache()
         return self.get_run(next_run_id)
-
-    def install_managed_pak_when_none(
-        self,
-        run_id: str,
-        *,
-        save_dir_override: Path | str | None = None,
-        active_save_seed_id: str | None = None,
-        active_save_run_id: str | None = None,
-    ) -> KH3RunInfo:
-        """Install a generated pak through the same transactional save switch as a manual activation."""
-
-        if self._installed_paks():
-            raise KH3RunManagerError(
-                "A KH3 AP seed pak appeared while the generated pak was being prepared; no pak was installed."
-            )
-        return self.activate(
-            run_id,
-            save_dir_override=save_dir_override,
-            active_save_seed_id=active_save_seed_id,
-            active_save_run_id=active_save_run_id,
-        ).run
 
     def _snapshot_current_save(self, run: KH3RunInfo, save_dir: Path) -> tuple[int, tuple[str, ...]]:
         if run.run_dir is None:
@@ -1347,6 +1343,8 @@ class KH3RunManagerService:
         copied = 0
         warnings: list[str] = []
         try:
+            checked_path(self.run_root, run_dir)
+            checked_root(snapshot)
             copied = self._copy_gameplay_save_files(save_dir, stage)
             if self.process_running():
                 raise KH3RunManagerError(
@@ -1358,16 +1356,28 @@ class KH3RunManagerService:
                 )
                 return 0, tuple(warnings)
             if snapshot.exists():
+                checked_path(run_dir, snapshot)
+                checked_path(run_dir, old_snapshot)
                 os.replace(snapshot, old_snapshot)
             try:
+                checked_path(run_dir, stage)
+                checked_path(run_dir, snapshot)
                 os.replace(stage, snapshot)
             except OSError:
                 if old_snapshot.exists() and not snapshot.exists():
+                    checked_path(run_dir, old_snapshot)
+                    checked_path(run_dir, snapshot)
                     os.replace(old_snapshot, snapshot)
                 raise
             if old_snapshot.exists():
                 try:
-                    shutil.rmtree(old_snapshot)
+                    for path in inspect_save_tree(old_snapshot).files:
+                        checked_save(old_snapshot, path).unlink()
+                    remove_empty_save_directories(old_snapshot)
+                    if any(old_snapshot.iterdir()):
+                        warnings.append(f"Preserved unrecognized files from the older save snapshot at {old_snapshot}.")
+                    else:
+                        checked_root(old_snapshot).rmdir()
                 except OSError as exc:
                     warnings.append(f"Could not remove older save snapshot {old_snapshot}: {exc}")
             payload = load_optional_json_file(self._manifest_path(run_dir)) or {}
@@ -1398,30 +1408,22 @@ class KH3RunManagerService:
 
     def _resolve_active_save_run(
         self,
-        current_run: KH3RunInfo,
+        current_run: KH3RunInfo | None,
         active_save_files: list[Path],
         associated_seed_id: str | None,
         associated_run_id: str | None,
         *,
         preferred_run: KH3RunInfo | None = None,
-    ) -> tuple[KH3RunInfo, str | None]:
-        """Select the managed run that owns live saves when the installed pak is stale."""
+    ) -> tuple[KH3RunInfo | None, str | None]:
+        """Resolve live save ownership independently of the currently installed pak."""
 
         if not active_save_files:
             return current_run, None
         normalized_run_id = str(associated_run_id or "").strip()
         if normalized_run_id:
-            try:
-                associated_run = self.get_run(normalized_run_id)
-            except KH3RunManagerError as exc:
-                raise KH3RunManagerError(
-                    f"The active saves are associated with managed run {normalized_run_id}, but that run is missing. "
-                    "Restore or import the exact run before continuing."
-                ) from exc
-            if not associated_run.managed or not associated_run.pak_available:
-                raise KH3RunManagerError(
-                    f"The active saves are associated with {normalized_run_id}, but its managed seed pak is missing."
-                )
+            associated_run = next((run for run in self.list_runs() if run.run_id == normalized_run_id), None)
+            if associated_run is None or not associated_run.managed:
+                return None, None
             if not self.matches_platform(associated_run):
                 raise KH3RunManagerError("The active save association belongs to another platform or an unassigned legacy run.")
             if associated_seed_id and associated_run.seed_id != associated_seed_id:
@@ -1429,35 +1431,37 @@ class KH3RunManagerService:
                     f"The active save association disagrees: run {normalized_run_id} uses seed "
                     f"{associated_run.seed_id}, not {associated_seed_id}."
                 )
-            if associated_run.run_id == current_run.run_id:
-                return current_run, None
+            if current_run is None or associated_run.run_id == current_run.run_id:
+                return associated_run, None
             return associated_run, (
                 f"The installed pak profile was {current_run.run_id}, but the active saves belong to managed run "
                 f"{associated_run.run_id}; stored the saves with their matching server profile."
             )
-        if associated_seed_id is None or associated_seed_id == current_run.seed_id:
+        if current_run is None and associated_seed_id is None:
+            raise KH3RunManagerError(
+                "The active save folder contains gameplay saves but no managed server profile identifies them. "
+                "Use Restore Vanilla KH3 before activating a managed AP run."
+            )
+        if current_run is not None and associated_seed_id in {None, current_run.seed_id}:
             return current_run, None
-        if (
-            preferred_run is not None
-            and preferred_run.managed
-            and preferred_run.pak_available
-            and preferred_run.seed_id == associated_seed_id
+        matches = [
+            run for run in self.list_runs()
+            if run.managed and self.matches_platform(run) and run.seed_id == associated_seed_id
+        ]
+        if not matches and (
+            current_run is None or (preferred_run is not None and current_run.run_id == preferred_run.run_id)
         ):
-            save_run = preferred_run
-        else:
-            matches = [
-                run
-                for run in self.list_runs()
-                if run.managed and self.matches_platform(run) and run.pak_available and run.seed_id == associated_seed_id
-            ]
-            if len(matches) != 1:
-                detail = "no matching managed run" if not matches else f"{len(matches)} matching managed runs"
-                raise KH3RunManagerError(
-                    f"The active saves are associated with seed {associated_seed_id}, but the installed pak is for "
-                    f"{current_run.seed_id}, and Save Manager found {detail} for those saves. Import or activate the "
-                    "exact matching run before continuing."
-                )
-            save_run = matches[0]
+            # Activation archives the files separately when their recorded seed has no owner.
+            return None, None
+        if len(matches) != 1:
+            detail = "no matching managed run" if not matches else f"{len(matches)} matching managed runs"
+            raise KH3RunManagerError(
+                f"The active saves are associated with seed {associated_seed_id}. Save Manager found {detail} "
+                "for those saves and could not identify their server profile."
+            )
+        save_run = matches[0]
+        if current_run is None:
+            return save_run, None
         return save_run, (
             f"The installed pak was for seed {current_run.seed_id}, but the active saves belong to managed run "
             f"{save_run.slot_name} (seed {save_run.seed_id}); stored the saves with their matching run."
@@ -1481,7 +1485,7 @@ class KH3RunManagerService:
             )
         current_identity = installed[0]
         save_dir = (
-            Path(save_dir_override).expanduser().resolve()
+            self._save_root(Path(save_dir_override))
             if save_dir_override is not None
             else self.save_dir
         )
@@ -1496,7 +1500,10 @@ class KH3RunManagerService:
             associated_seed_id,
             active_save_run_id,
         )
-        saved_current_files, snapshot_warnings = self._snapshot_current_save(save_run, save_dir)
+        saved_current_files = 0
+        snapshot_warnings = ()
+        if save_run is not None:
+            saved_current_files, snapshot_warnings = self._snapshot_current_save(save_run, save_dir)
         warnings = tuple(([ownership_warning] if ownership_warning else []) + list(snapshot_warnings))
         if self.process_running():
             raise KH3RunManagerError(
@@ -1514,30 +1521,27 @@ class KH3RunManagerService:
                 f"The current run was preserved, but its live seed pak could not be removed: {exc}"
             ) from exc
         try:
-            self._write_active_run_id(save_run.run_id)
+            # A missing owner still owns the live files until activation archives them.
+            self._restore_active_run_id(save_run.run_id if save_run else active_save_run_id)
         except (OSError, KH3RunManagerError) as exc:
             raise KH3RunManagerError(
                 f"The current run was preserved and its live pak removed, but save ownership could not be stored: {exc}"
             ) from exc
         self.invalidate_inventory_cache()
         refreshed_current_run = self.get_run(current_run.run_id)
-        refreshed_save_run = (
-            refreshed_current_run
-            if save_run.run_id == current_run.run_id
-            else self.get_run(save_run.run_id)
-        )
         return KH3RunSuspensionResult(
             run=refreshed_current_run,
             saved_current_files=saved_current_files,
             save_dir=save_dir,
             warnings=warnings,
-            save_run=refreshed_save_run,
+            save_run=self.get_run(save_run.run_id) if save_run else None,
         )
 
     def activate(
         self,
         run_id: str,
         *,
+        require_no_installed_pak: bool = False,
         save_dir_override: Path | str | None = None,
         active_save_seed_id: str | None = None,
         active_save_run_id: str | None = None,
@@ -1556,6 +1560,10 @@ class KH3RunManagerService:
             )
 
         installed = self._installed_paks()
+        if require_no_installed_pak and installed:
+            raise KH3RunManagerError(
+                "A KH3 AP seed pak appeared while the generated pak was being prepared; no pak was installed."
+            )
         if len(installed) > 1:
             names = ", ".join(identity.pak_name for identity in installed)
             raise KH3RunManagerError(
@@ -1563,7 +1571,7 @@ class KH3RunManagerService:
             )
         current_identity = installed[0] if installed else None
         save_dir = (
-            Path(save_dir_override).expanduser().resolve()
+            self._save_root(Path(save_dir_override))
             if save_dir_override is not None
             else self.save_dir
         )
@@ -1578,13 +1586,6 @@ class KH3RunManagerService:
         )
         if current_identity is not None and current_run is None:
             current_run = self.import_pak(current_identity.path)
-        if current_run is None and associated_run_id:
-            try:
-                candidate = self.get_run(associated_run_id)
-            except KH3RunManagerError:
-                candidate = None
-            if candidate is not None and candidate.managed and candidate.pak_available:
-                current_run = candidate
         if (
             current_identity is not None
             and current_run is not None
@@ -1601,24 +1602,13 @@ class KH3RunManagerService:
             self._write_active_run_id(target.run_id)
             refreshed_target = self.get_run(target.run_id)
             return KH3RunActivationResult(refreshed_target, target.run_id, False, 0, 0, save_dir)
-        if current_identity is None and active_save_files and current_run is None:
-            raise KH3RunManagerError(
-                "The active save folder contains gameplay saves but no managed server profile identifies them. "
-                "Use Restore Vanilla KH3 before activating a managed AP run."
-            )
-
-        warnings: list[str] = []
+        save_run, ownership_warning = self._resolve_active_save_run(
+            current_run, active_save_files, associated_seed_id, associated_run_id, preferred_run=target,
+        )
+        warnings = [ownership_warning] if ownership_warning else []
+        recover_missing_owner = bool(active_save_files and save_run is None)
         saved_current_files = 0
-        if current_run is not None:
-            save_run, ownership_warning = self._resolve_active_save_run(
-                current_run,
-                active_save_files,
-                associated_seed_id,
-                associated_run_id,
-                preferred_run=target,
-            )
-            if ownership_warning:
-                warnings.append(ownership_warning)
+        if save_run is not None:
             saved_current_files, snapshot_warnings = self._snapshot_current_save(save_run, save_dir)
             warnings.extend(snapshot_warnings)
 
@@ -1630,8 +1620,11 @@ class KH3RunManagerService:
             prefix=f".{save_dir.name}-kh3-run-target-{token}-",
             dir=save_dir.parent,
         ))
+        rollback_prefix = f".{save_dir.name}-kh3-run-rollback-{token}-"
+        if recover_missing_owner:
+            rollback_prefix = f"{save_dir.name}-Recovered-{associated_seed_id or 'AP'}-"
         save_rollback = Path(tempfile.mkdtemp(
-            prefix=f".{save_dir.name}-kh3-run-rollback-{token}-",
+            prefix=rollback_prefix,
             dir=save_dir.parent,
         ))
         target_pak_stage = mods_dir / f".{target.pak_name}.{token}.stage"
@@ -1653,7 +1646,9 @@ class KH3RunManagerService:
                     "KINGDOM HEARTS III started while the run switch was being prepared; no files changed."
                 )
 
-            self._move_gameplay_save_files(save_dir, save_rollback)
+            if not active_save_files and self._has_gameplay_save_files(save_dir):
+                raise KH3RunManagerError("Gameplay saves appeared while preparing the run switch. Retry activation.")
+            moved_current_files = self._move_gameplay_save_files(save_dir, save_rollback)
             active_saves_archived = True
             if current_identity is not None and current_pak_rollback is not None:
                 os.replace(current_identity.path, current_pak_rollback)
@@ -1723,7 +1718,11 @@ class KH3RunManagerService:
                 current_pak_rollback.unlink()
             except OSError as exc:
                 warnings.append(f"Could not remove temporary previous seed pak {current_pak_rollback}: {exc}")
-        if save_rollback.exists():
+        if recover_missing_owner and moved_current_files:
+            saved_current_files = moved_current_files
+            previous_owner = associated_run_id or associated_seed_id
+            warnings.append(f"Saved {moved_current_files} file(s) from missing run {previous_owner} at {save_rollback}.")
+        elif save_rollback.exists():
             try:
                 shutil.rmtree(save_rollback)
             except OSError as exc:
@@ -1744,7 +1743,7 @@ class KH3RunManagerService:
             )
         return KH3RunActivationResult(
             run=activated,
-            previous_run_id=current_run.run_id if current_run is not None else None,
+            previous_run_id=current_run.run_id if current_run is not None else associated_run_id,
             switched=True,
             saved_current_files=saved_current_files,
             restored_target_files=restored_target_files,
@@ -1786,6 +1785,19 @@ class KH3RunManagerService:
             raise KH3RunManagerError("The unmanaged KH3 run is no longer installed.")
         if run.managed and run.run_dir is None:
             raise KH3RunManagerError("The managed KH3 run storage path is missing.")
+        deleting_scope = (
+            SeedGuardService.save_seed_scope_key(save_dir_override or self.save_dir)
+            if run.active and allow_active else None
+        )
+        associations = SeedGuardService.stored_save_associations()
+        for scope, record in associations.items():
+            owner = record.get("run_id")
+            owns_scope = owner == run_id if owner else record["seed_id"] == run.seed_id
+            if owns_scope and scope != deleting_scope:
+                raise RunOwnsSaveDirectory(
+                    f"Kept KH3 run {run_id} because it owns saves in {scope}. "
+                    "Activate the new run for that folder before deleting the old run."
+                )
         active_marker_id = self._read_active_run_id()
         marker_matches = active_marker_id == run_id
         # A remembered marker can outlive its installed pak. It identifies a
@@ -1861,19 +1873,25 @@ class KH3RunManagerService:
             )
         if run.active:
             save_dir = (
-                Path(save_dir_override).expanduser().resolve()
+                self._save_root(Path(save_dir_override))
                 if save_dir_override is not None
                 else self.save_dir
             )
-            active_save_files = self._iter_gameplay_save_files(save_dir)
-            associated_seed_id = SeedGuardService.extract_seed_id(active_save_seed_id)
-            associated_run_id = str(active_save_run_id or "").strip()
-            if associated_run_id and associated_run_id != run.run_id:
+            record = associations.get(SeedGuardService.save_seed_scope_key(save_dir), {})
+            associated_seed_id = SeedGuardService.extract_seed_id(record.get("seed_id") or active_save_seed_id)
+            associated_run_id = str(record.get("run_id") or active_save_run_id or "").strip()
+            other_seed_owner = (
+                associated_seed_id and associated_seed_id != run.seed_id
+                and associated_run_id and associated_run_id != run.run_id
+            )
+            if not other_seed_owner:
+                active_save_files = self._iter_gameplay_save_files(save_dir)
+            if active_save_files and associated_run_id and associated_run_id != run.run_id:
                 raise KH3RunManagerError(
                     f"The active saves belong to managed run {associated_run_id}, not {run.run_id}; no files "
                     "were removed."
                 )
-            if associated_seed_id and associated_seed_id != run.seed_id:
+            if active_save_files and associated_seed_id and associated_seed_id != run.seed_id:
                 raise KH3RunManagerError(
                     f"The active saves belong to seed {associated_seed_id}, not {run.seed_id}; no files were removed."
                 )

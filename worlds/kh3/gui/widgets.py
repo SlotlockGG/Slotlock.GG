@@ -229,7 +229,8 @@ class Modal(tk.Frame):
         super().__init__(root, background=SUBTLE, padx=1, pady=1)
         self.body = ttk.Frame(self, style="Card.TFrame", padding=22)
         self.body.pack(fill="both", expand=True)
-        ttk.Label(self.body, text=title, style="CardTitle.TLabel").pack(anchor="w", pady=(0, 14))
+        if title:
+            ttk.Label(self.body, text=title, style="CardTitle.TLabel").pack(anchor="w", pady=(0, 14))
         self.return_focus = root.focus_get()
         self.previous_grab = root.grab_current()
         self.bindings = []
@@ -252,7 +253,7 @@ class Modal(tk.Frame):
 
         def collect(widget):
             for child in widget.winfo_children():
-                if child.winfo_class() in {"TEntry", "TButton"}:
+                if child.winfo_class() in {"TEntry", "TButton", "TCheckbutton"}:
                     controls.append(child)
                 collect(child)
         collect(self)

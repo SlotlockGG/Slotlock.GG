@@ -1,4 +1,4 @@
-"""Download the current MoM runtime and notices only during explicit Install/Repair."""
+"""Download the pinned MoM runtime and notices only during explicit Install/Repair."""
 from __future__ import annotations
 
 import hashlib
@@ -10,9 +10,16 @@ import zipfile
 from pathlib import Path
 
 REPOSITORY = "ashandarei/MoM-GoA-AP"
-LATEST_URL = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
+RELEASE_TAG = "v0.1.6"
+RELEASE_URL = f"https://api.github.com/repos/{REPOSITORY}/releases/tags/{RELEASE_TAG}"
 RUNTIME_ASSET = "MoM-GoA-AP-runtime.zip"
 SOURCE_ASSET = "MoM-GoA-AP-source.zip"
+# Pin the complete runtime (DLL, manifest and notices) and its matching source.
+# Update together only after checking compatibility with this client's loader.
+ASSET_SHA256 = {
+    RUNTIME_ASSET: "5416245ec553d7900c793e71751ee71f096a44581ba129e0d5ad084eafa0419a",
+    SOURCE_ASSET: "1fda963526a9d84ac7430cd44766d59c5f78db5fdf16598254e15fb19e35b734",
+}
 NOTICE_DIR = "UserData/MoMController"
 LEGAL_FILES = ("LICENSE", "THIRD_PARTY_NOTICES.md", "THIRD_PARTY_LICENSES.txt", "SOURCE.txt")
 RUNTIME_FILES = ("MoMController.dll", "manifest.json", *LEGAL_FILES)
@@ -53,6 +60,8 @@ def _asset(release: dict, name: str, limit: int) -> dict:
             or type(size) is not int or not 0 < size <= limit
             or asset.get("browser_download_url") != expected_url):
         raise ValueError(f"MoM release asset {name} has invalid digest, size or URL.")
+    if digest[7:].lower() != ASSET_SHA256.get(name):
+        raise ValueError(f"MoM release asset {name} differs from this APWorld's pinned SHA-256.")
     return {"sha256": digest[7:].lower(), "size": size, "url": expected_url}
 
 
@@ -95,13 +104,12 @@ def download_mod(progress=lambda message: None, *, cache: Path | None = None,
         import Utils
         cache = Path(Utils.user_path("kh3", "cache", "mom"))
     cache.mkdir(parents=True, exist_ok=True)
-    progress("Checking the latest MoM mod release…")
+    progress(f"Checking MoM mod {RELEASE_TAG}.")
     try:
-        release = json.loads(_read_url(LATEST_URL, 1024 * 1024))
+        release = json.loads(_read_url(RELEASE_URL, 1024 * 1024))
         if (not isinstance(release, dict) or release.get("draft") or release.get("prerelease")
-                or not isinstance(release.get("tag_name"), str)
-                or not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", release["tag_name"])):
-            raise ValueError("MoM latest release is not a published stable version.")
+                or release.get("tag_name") != RELEASE_TAG):
+            raise ValueError("MoM release is not this APWorld's pinned stable version.")
         runtime = _asset(release, RUNTIME_ASSET, MAX_RUNTIME_SIZE)
         source = _asset(release, SOURCE_ASSET, 64 * 1024 * 1024)
         archive = cache / f"MoM-{runtime['sha256']}.zip"

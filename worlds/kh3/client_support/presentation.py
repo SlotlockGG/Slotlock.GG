@@ -8,101 +8,31 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ..Ingredients import INGREDIENT_SPOTS_BY_ID, INGREDIENT_SPOT_DESCRIPTIONS, INGREDIENT_STATE_SCHEMA
-from .replay_slot_presentation import (
-    ReplaySlotSelectionInput,
-    ReplaySlotSummary,
-    build_replay_slot_summaries,
-)
+from .replay_slot_presentation import ReplaySlotSummary
 
 logger = logging.getLogger(__name__)
 Payload = Mapping[str, Any]
-CLIENT_STATUS_KEYS = "slot_replay_indices checks received_items highest_ap_index pending_items applied_items runtime_blocking_ui special_battle_mode sora_state current_map map_safe runtime_safe_context ap_items_grantable last_ingredient_pickup".split()
-
-
-@dataclass(frozen=True, slots=True)
-class RuntimeGrantSummary:
-    blocking_ui: str
-    special_battle_mode: str
-    sora_state: str
-    current_map: str
-    map_safe: str
-    safe_context: str
-    ap_items_grantable: str
 
 
 @dataclass(frozen=True, slots=True)
 class ClientStatusSnapshot:
     replay_slots: tuple[ReplaySlotSummary, ...]
-    checks: str
     received_items: str
     highest_ap_index: str
     pending_items: str
     applied_items: str
-    runtime_grant: RuntimeGrantSummary
-    last_ingredient_pickup: str = "-"
 
     @property
     def item_counts(self) -> str:
         return f"{self.received_items} / {self.pending_items} / {self.applied_items}"
 
-    @property
-    def slot_replay_indices(self) -> str:
-        return " | ".join(summary.text for summary in self.replay_slots) or "-"
-
-    def value_for(self, key: str) -> str:
-        runtime_fields = {
-            "runtime_blocking_ui": self.runtime_grant.blocking_ui,
-            "special_battle_mode": self.runtime_grant.special_battle_mode,
-            "sora_state": self.runtime_grant.sora_state,
-            "current_map": self.runtime_grant.current_map,
-            "map_safe": self.runtime_grant.map_safe,
-            "runtime_safe_context": self.runtime_grant.safe_context,
-            "ap_items_grantable": self.runtime_grant.ap_items_grantable,
-        }
-        if key == "slot_replay_indices":
-            return self.slot_replay_indices
-        if key in runtime_fields:
-            return runtime_fields[key]
-        value = getattr(self, key, "-")
-        return value if isinstance(value, str) else "-"
-
-    def as_legacy_dict(self) -> dict[str, str]:
-        return {key: self.value_for(key) for key in CLIENT_STATUS_KEYS}
-
 
 @dataclass(frozen=True, slots=True)
 class InstalledRuntimeSummary:
     installed: bool
-    ue4ss_ok: bool
-    ue4ss_settings_ok: bool
-    ue4ss_conflict: bool
-    ue4ss_existing: bool
-    probe_layout_ready: bool
     ue4ss_status: str
-    ue4ss_compatibility: str
-    probe_status: str
-    goa_status: str
     patch_tooltip: str
-
-
-def describe_last_ingredient_pickup(payload: Any, slot_data: Any) -> str:
-    """Display only the latest native field event for this seed, never stock."""
-    if not isinstance(payload, Mapping) or not isinstance(slot_data, Mapping):
-        return "-"
-    seed = slot_data.get("kh3_seed", {})
-    if (not isinstance(seed, Mapping) or not seed.get("seed_name")
-            or payload.get("schema") != INGREDIENT_STATE_SCHEMA
-            or payload.get("source") != "food_prize"
-            or payload.get("seed_name") != seed["seed_name"]
-            or type(payload.get("slot")) is not int or payload["slot"] != seed.get("slot")):
-        return "-"
-    spot = payload.get("last_pickup_spot")
-    record = INGREDIENT_SPOTS_BY_ID.get(spot) if isinstance(spot, str) else None
-    if not record:
-        return "-"
-    location = INGREDIENT_SPOT_DESCRIPTIONS[spot].removeprefix("Ingredients+ - ")
-    return spot + " | " + location
+    goa_version: str
 
 
 def describe_highest_ap_index(payload: Any) -> str:
@@ -131,19 +61,14 @@ def format_probe_dll_status(runtime: Payload) -> str:
     return " | ".join(details)
 
 
-def format_goa_mod_status(goa: Payload) -> str:
-    status = str(goa.get("status") or "unknown")
+def format_goa_mod_version(goa: Payload) -> str:
+    if goa.get("status") == "missing":
+        return "Missing"
+    # The expected release is the installed version only after verification.
     version = str(goa.get("expected_version") or "").strip()
-    suffix = f" v{version}" if version else ""
-    if status == "current":
-        return f"Current{suffix}"
-    if status == "outdated":
-        if isinstance(goa.get("installed_size"), int) and isinstance(goa.get("expected_size"), int):
-            return f"Outdated; installed {goa['installed_size']} bytes, expected {goa['expected_size']}"
-        return f"Outdated; Patch Game will update{suffix}"
-    if status == "missing":
-        return f"Missing; Patch Game will install{suffix}"
-    return "Installed; version check unavailable"
+    if goa.get("status") == "current" and version:
+        return "v" + version.removeprefix("v")
+    return "Unknown"
 
 
 def _ue4ss_file_actions(runtime: Payload) -> list[str]:
@@ -182,7 +107,7 @@ def _runtime_patch_actions(runtime: Payload) -> list[str]:
     if not runtime.get("probe_dll_installed"):
         actions.append("Install KH3 AP runtime DLL")
     elif not runtime.get("probe_dll_matches_bundle"):
-        actions.append("Replace KH3 AP runtime DLL with the bundled build")
+        actions.append("Update KH3 AP runtime DLL to the required release")
     if not runtime.get("probe_mod_enabled"):
         actions.append("Enable KH3 AP probe mod in Mods\\mods.txt")
     if runtime.get("legacy_probe_mod_enabled"):
@@ -213,8 +138,8 @@ def patch_game_tooltip(runtime: Payload, goa: Payload) -> str:
         message
         for field, message in (
             ("win64_exists", "Find KH3 Binaries\\Win64"),
-            ("bundle_win64_exists", "Find bundled UE4SS runtime files"),
-            ("bundle_probe_exists", "Find bundled KH3 AP runtime DLL"),
+            ("bundle_win64_exists", "Find UE4SS runtime configuration"),
+            ("bundle_probe_exists", "Find KH3 runtime release configuration"),
         )
         if not runtime.get(field, True)
     )
@@ -247,31 +172,16 @@ def build_installed_runtime_summary(runtime: Payload, goa: Payload) -> Installed
         ue4ss_status = format_probe_dll_status(runtime)
     else:
         ue4ss_status = "Missing or different"
-    existing = bool(runtime.get("ue4ss_existing"))
-    compatibility = (
-        "Different UE4SS detected; install will back it up and replace it"
-        if conflict
-        else "KH3 AP bundled runtime active"
-        if existing
-        else "No UE4SS detected"
-    )
     return InstalledRuntimeSummary(
         installed=installed,
-        ue4ss_ok=ue4ss_ok,
-        ue4ss_settings_ok=settings_ok,
-        ue4ss_conflict=conflict,
-        ue4ss_existing=existing,
-        probe_layout_ready=probe_ready,
         ue4ss_status=ue4ss_status,
-        ue4ss_compatibility=compatibility,
-        probe_status="Installed in active Mods layouts" if probe_ready else "Missing, different, or legacy enabled",
-        goa_status=format_goa_mod_status(goa),
         patch_tooltip=patch_game_tooltip(runtime, goa),
+        goa_version=format_goa_mod_version(goa),
     )
 
 
 class ClientStatusPresenter:
-    """Compose context state and bridge payloads into typed GUI snapshots."""
+    """Inspect the installed runtime and locate the active save directory for the client."""
 
     def __init__(
         self,
@@ -301,73 +211,7 @@ class ClientStatusPresenter:
         self._goa_status_revision += 1
         self._cached_goa_status = None
 
-    def build_status_snapshot_with_replay_slots(self) -> tuple[ClientStatusSnapshot, tuple[ReplaySlotSummary, ...]]:
-        payloads = self.source._load_gui_status_payloads()
-        snapshot = self.build_status_snapshot_from_payloads(payloads)
-        summaries = build_replay_slot_summaries(
-            ReplaySlotSelectionInput(
-                native_save_receipts=payloads["native_save_receipts"],
-                runtime_current_save_slot=payloads["runtime_current_save_slot"],
-                runtime_display_save_slot=payloads["runtime_display_save_slot"],
-                last_runtime_save_load_event=payloads["last_runtime_save_load_event"],
-            )
-        )
-        return snapshot, summaries
-
-    def build_replay_slot_summaries(self) -> tuple[ReplaySlotSummary, ...]:
-        payloads = self.source._load_gui_status_payloads()
-        return build_replay_slot_summaries(
-            ReplaySlotSelectionInput(
-                native_save_receipts=payloads["native_save_receipts"],
-                runtime_current_save_slot=payloads["runtime_current_save_slot"],
-                runtime_display_save_slot=payloads["runtime_display_save_slot"],
-                last_runtime_save_load_event=payloads["last_runtime_save_load_event"],
-            )
-        )
-
-    def build_status_snapshot_from_payloads(self, payloads: Mapping[str, Payload]) -> ClientStatusSnapshot:
-        source = self.source
-        delivery = payloads["item_delivery_payload"]
-        native_summary = delivery.get("native_delivery_summary")
-        checked_count = len(source.checked_locations | source.locations_checked)
-        total_locations = source.total_locations or len(source.location_key_to_id)
-        native_status = payloads["runtime_status"].get("presentation", {})
-        def status_text(key: str) -> str:
-            value = native_status.get(key) if isinstance(native_status, Mapping) else None
-            return value if isinstance(value, str) and value else "Unavailable"
-
-        runtime = RuntimeGrantSummary(
-            blocking_ui=status_text("blocking_ui"),
-            special_battle_mode=status_text("special_battle_mode"),
-            sora_state=status_text("sora_state"),
-            current_map=status_text("current_map"),
-            map_safe=status_text("map_safe"),
-            safe_context=status_text("safe_context"),
-            ap_items_grantable=status_text("ap_items_grantable"),
-        )
-        replay_slots = build_replay_slot_summaries(
-            ReplaySlotSelectionInput(
-                native_save_receipts=payloads["native_save_receipts"],
-                runtime_current_save_slot=payloads["runtime_current_save_slot"],
-                runtime_display_save_slot=payloads["runtime_display_save_slot"],
-                last_runtime_save_load_event=payloads["last_runtime_save_load_event"],
-            )
-        )
-        return ClientStatusSnapshot(
-            replay_slots=replay_slots,
-            checks=f"{checked_count}/{total_locations}" if total_locations else str(checked_count),
-            received_items=str(native_summary["received_count"]) if native_summary is not None else "-",
-            highest_ap_index=describe_highest_ap_index(delivery),
-            pending_items=display_pending_item_count(delivery),
-            applied_items=(str(native_summary["applied_count"]) if native_summary is not None
-                           else "-"),
-            runtime_grant=runtime,
-            last_ingredient_pickup=describe_last_ingredient_pickup(
-                payloads.get("runtime_ingredient_state"), getattr(source, "slot_data", {})),
-        )
-
-    def build_installed_runtime_summary(self, *, now: float) -> InstalledRuntimeSummary:
-        del now  # Installation inspection lasts until the root or managed files change.
+    def build_installed_runtime_summary(self) -> InstalledRuntimeSummary:
         source = self.source
         root = Path(source.kh3_dir)
         if root != self._runtime_status_root:
@@ -387,7 +231,6 @@ class ClientStatusPresenter:
                 "ue4ss_files": {},
                 "ue4ss_proxy_installed": False,
                 "ue4ss_custom_conflict": False,
-                "ue4ss_existing": False,
                 "bundle_win64_exists": False,
                 "bundle_probe_exists": False,
                 "probe_dll_installed": False,
@@ -400,13 +243,13 @@ class ClientStatusPresenter:
         if goa_status is None:
             try:
                 # The native installation view runs this inspection in a worker.
-                # Populate the manifest/hash cache instead of permanently caching
+                # Populate the file hash cache instead of permanently caching
                 # an unknown result from the cheap, cached-only status accessor.
                 refresh_goa = getattr(source, "refresh_goa_mod_status", None)
                 goa_status = refresh_goa() if callable(refresh_goa) else source.goa_mod_status()
             except Exception as exc:
                 logger.warning("Could not refresh Garden of Assemblage pak status: %s", exc, exc_info=True)
-                goa_status = {"status": "unknown", "installed": source.has_goa_mod()}
+                goa_status = {"status": "unknown"}
             if goa_revision == self._goa_status_revision:
                 self._cached_goa_status = goa_status
 

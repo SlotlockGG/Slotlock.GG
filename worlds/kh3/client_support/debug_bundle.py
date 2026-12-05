@@ -7,7 +7,7 @@ import json
 import logging
 import os
 import zipfile
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +25,8 @@ from ..platform_support.uobject_pool import snapshot_uobject_pool
 from ..transport.socket_transport import ENDPOINT_FILE, ENDPOINT_LOCK
 from ..bridge_support.diagnostic_history import history_for
 from .debug_bridge_snapshot import CHECKPOINT_FILES, LEGACY_MAILBOX_NAMES, capture_bridge_debug_state
+from .debug_redaction import DebugBundleArchive, DebugRedactor
+from .debug_kh02 import capture_movie_evidence
 
 logger = logging.getLogger("Client")
 
@@ -40,10 +42,9 @@ RANDOMIZER_DEBUG_SAVE_PATTERNS = (
 )
 
 
-def _zip_write_path(zip_file: zipfile.ZipFile, source_path: Path, archive_path: str) -> bool:
+def _zip_write_path(zip_file: DebugBundleArchive, source_path: Path, archive_path: str) -> bool:
     try:
-        zip_file.write(source_path, archive_path)
-        return True
+        return zip_file.write(source_path, archive_path)
     except OSError as exc:
         logger.info("Could not add %s to KH3 debug bundle: %s", source_path, exc)
         return False
@@ -146,10 +147,20 @@ def _kh3_unreal_crash_report_file_candidates(report_dir: Path) -> list[Path]:
     return _unique_existing_files(candidates)
 
 
-def _collect_kh3_crash_artifacts(kh3_dir: Path, *, max_crash_dumps: int) -> list[dict[str, Any]]:
+def _crash_file_is_from_today(path: Path, today: date) -> bool:
+    timestamp = _safe_mtime(path)
+    try:
+        return timestamp > 0 and datetime.fromtimestamp(timestamp).date() == today
+    except (OSError, OverflowError, ValueError):
+        return False
+
+
+def _collect_kh3_crash_artifacts(kh3_dir: Path, *, max_crash_dumps: int | None) -> list[dict[str, Any]]:
+    today = datetime.now().date()
     artifacts = [
         {"kind": "dump", "path": path, "mtime": _safe_mtime(path), "files": [path]}
         for path in _kh3_direct_crash_dump_candidates(kh3_dir)
+        if _crash_file_is_from_today(path, today)
     ]
     for crash_root in _kh3_local_appdata_crash_roots():
         if not crash_root.is_dir():
@@ -160,18 +171,19 @@ def _collect_kh3_crash_artifacts(kh3_dir: Path, *, max_crash_dumps: int) -> list
             logger.info("Could not scan KH3 crash report directory %s: %s", crash_root, exc)
             continue
         for report_dir in report_dirs:
-            files = _kh3_unreal_crash_report_file_candidates(report_dir)
+            files = [path for path in _kh3_unreal_crash_report_file_candidates(report_dir)
+                     if _crash_file_is_from_today(path, today)]
             if files:
                 artifacts.append(
                     {
                         "kind": "unreal_report",
                         "path": report_dir,
-                        "mtime": max([_safe_mtime(report_dir), *(_safe_mtime(path) for path in files)]),
+                        "mtime": max(_safe_mtime(path) for path in files),
                         "files": files,
                     }
                 )
     artifacts.sort(key=lambda artifact: float(artifact.get("mtime") or 0.0), reverse=True)
-    return artifacts[: max(0, max_crash_dumps)]
+    return artifacts if max_crash_dumps is None else artifacts[: max(0, max_crash_dumps)]
 
 
 def _crash_report_summary(artifact: dict[str, Any]) -> dict[str, Any]:
@@ -288,7 +300,6 @@ def _summarize_item_delivery_ledger(payload: Any) -> dict[str, Any] | None:
 def _bridge_file_names() -> list[str]:
     return [
         "ap_status.json",
-        "uobject_pool_snapshot.json",
         "item_delivery_ledger.json",
         "item_delivery_state.json",
         "item_delivery.json",
@@ -371,16 +382,16 @@ def _runtime_text_files(kh3_dir: Path, win64_dir: Path, sidecars: dict[str, Path
 
 
 def _write_bridge_files(
-    zip_file: zipfile.ZipFile, bridge_dir: Path | None, included: list[str], captured_raw: dict[str, bytes],
+    zip_file: DebugBundleArchive, bridge_dir: Path | None, included: list[str], captured_raw: dict[str, bytes],
 ) -> None:
     if bridge_dir is None or not bridge_dir.is_dir():
         return
-    # Write the exact captured base/WAL pairs, never reread them during ZIP
-    # compression. Failed/unstable captures remain identified in the manifest.
+    # Redact the captured bases, never reread them during compression. Binary
+    # journals are omitted; recovered state and recovery diagnostics remain.
     for name, value in captured_raw.items():
         archive_path = (Path("bridge") / bridge_dir.name / name).as_posix()
-        zip_file.writestr(archive_path, value)
-        included.append(archive_path)
+        if zip_file.writestr(archive_path, value):
+            included.append(archive_path)
     for path in sorted(bridge_dir.rglob("*")):
         relative = path.relative_to(bridge_dir)
         if (relative.as_posix() in CHECKPOINT_FILES | {ENDPOINT_FILE, ENDPOINT_LOCK}
@@ -392,7 +403,7 @@ def _write_bridge_files(
 
 
 def _write_runtime_files(
-    zip_file: zipfile.ZipFile,
+    zip_file: DebugBundleArchive,
     kh3_dir: Path,
     win64_dir: Path,
     ue4ss_log: Path,
@@ -438,8 +449,44 @@ def _client_log_files() -> list[Path]:
     return _unique_existing_files(active + recent)
 
 
+def _write_mom_startup_files(zip_file: DebugBundleArchive) -> dict[str, Any]:
+    from .mom_installation import SONG_REQUEST, discover_installs, safe_path, validate_game
+
+    selected = Utils.persistent_load().get("kh3_client", {}).get("mom_dir")
+    files = {}
+    try:
+        if selected:
+            root = validate_game(Path(selected))
+        else:
+            installs = discover_installs()
+            if len(installs) != 1:
+                return {}
+            root = installs[0][0]
+        for name in (SONG_REQUEST, "UserData/MoMSongLaunch-result.json",
+                     "UserData/MoMInstallReady.json", "MelonLoader/Latest.log"):
+            path = safe_path(root, name)
+            try:
+                with path.open("rb") as stream:
+                    size = stream.seek(0, os.SEEK_END)
+                    start = max(0, size - 512 * 1024)
+                    stream.seek(start)
+                    data = stream.read(size - start)
+                if start:
+                    data = data.partition(b"\n")[2]  # Drop the partial first line before redaction.
+                archive_path = f"mom/{name}"
+                if zip_file.writestr(archive_path, data):
+                    files[name] = {"archive": archive_path, "size": size, "truncated": bool(start)}
+            except FileNotFoundError:
+                continue
+            except OSError as exc:
+                logger.info("Could not capture MoM startup file %s: %s", path, exc)
+    except (OSError, ValueError) as exc:
+        return {"selected_dir": selected, "error": str(exc), "files": files}
+    return {"game_dir": str(root), "files": files}
+
+
 def _write_randomizer_save_files(
-    zip_file: zipfile.ZipFile,
+    zip_file: DebugBundleArchive,
     save_files: list[Path],
     included: list[str],
 ) -> None:
@@ -450,7 +497,7 @@ def _write_randomizer_save_files(
 
 
 def _write_crash_artifacts(
-    zip_file: zipfile.ZipFile,
+    zip_file: DebugBundleArchive,
     artifacts: list[dict[str, Any]],
     included: list[str],
 ) -> None:
@@ -468,11 +515,14 @@ def _write_crash_artifacts(
                 ).as_posix()
             else:
                 continue
-            if artifact.get("required"):
-                zip_file.write(report_file, archive_path)
-                included.append(archive_path)
-            elif _zip_write_path(zip_file, report_file, archive_path):
-                included.append(archive_path)
+            try:
+                # Only explicitly selected crash artifacts may bypass text redaction.
+                if zip_file.write(report_file, archive_path, raw_dump=True):
+                    included.append(archive_path)
+            except OSError as exc:
+                if artifact.get("required"):
+                    raise
+                logger.info("Could not add crash artifact to KH3 debug bundle: %s", exc)
 
 
 def export_kh3_debug_bundle(
@@ -483,13 +533,13 @@ def export_kh3_debug_bundle(
     save_dir: Path,
     ue4ss_log: Path | None,
     output_dir: Path | None = None,
-    max_crash_dumps: int = 2,
+    max_crash_dumps: int | None = None,
+    include_crash_dumps: bool = False,
     capture_passive_dump: bool = False,
 ) -> dict[str, Any]:
     output_dir = (output_dir or Path(Utils.user_path("kh3", "debug-bundles"))).expanduser().resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
-    slot_suffix = f"-{bridge_dir.name}" if bridge_dir is not None else ""
-    bundle_path = output_dir / f"kh3-debug{slot_suffix}-{datetime.now().strftime('%Y%m%d-%H%M%S-%f')}.zip"
+    bundle_path = output_dir / f"kh3-debug-{datetime.now().strftime('%Y%m%d-%H%M%S-%f')}.zip"
     win64_dir = kh3_win64_dir_from_root(kh3_dir)
     ue4ss_log = ue4ss_log or kh3_ue4ss_log_from_root(kh3_dir)
     passive_dump = None
@@ -502,8 +552,10 @@ def export_kh3_debug_bundle(
         artifacts = [{"kind": "dump", "path": dump_path, "files": [dump_path], "required": True}]
         logger.info("Crash dump captured: %s (%.1f MB). Compressing debug bundle…",
                     dump_path, passive_dump["size"] / 1_000_000)
-    else:
+    elif include_crash_dumps:
         artifacts = _collect_kh3_crash_artifacts(kh3_dir, max_crash_dumps=max_crash_dumps)
+    else:
+        artifacts = []
     crash_dumps = [
         path
         for artifact in artifacts
@@ -525,20 +577,28 @@ def export_kh3_debug_bundle(
     }
     pipe_archive = "pipe/transport_snapshot.json"
     for name, details in bridge_capture["files"].items():
-        details["raw_archives"] = [(Path("bridge") / bridge_dir.name / raw_name).as_posix()
-                                   for raw_name in details["raw_files"]]
+        details["redacted_base_archives"] = [(Path("bridge") / bridge_dir.name / raw_name).as_posix()
+                                            for raw_name in details["raw_files"] if not raw_name.endswith(".wal")]
+        details["raw_journals_exported"] = False
         if name in recovered:
             details["recovered_archive"] = (Path("bridge-state") / bridge_dir.name / name).as_posix()
     ledger_summary = _summarize_item_delivery_ledger(
         json.loads(recovered["item_delivery_ledger.json"]) if "item_delivery_ledger.json" in recovered else None)
     client_logs = _client_log_files()
     sidecars = _runtime_sidecars(win64_dir)
+    kh02_summary, kh02_files = capture_movie_evidence(win64_dir)
     randomizer_save_files = _randomizer_debug_save_files(save_dir)
     pool_config = inspect_uobject_config(save_dir)
     pool_snapshot = snapshot_uobject_pool(kh3_dir)
     summary: dict[str, Any] = {
         "format": "kh3_debug_bundle",
-        "format_version": 2,
+        "format_version": 3,
+        "privacy": {
+            "text_redaction": True,
+            "crash_artifacts_opt_in": bool(include_crash_dumps or capture_passive_dump),
+            "raw_dumps_are_unredacted": bool(crash_dumps),
+            "sharing": "private_support_only" if crash_dumps else "review_redacted_text_before_sharing",
+        },
         "passive_dump": passive_dump,
         "created_at_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "kh3_dir": str(kh3_dir),
@@ -552,6 +612,7 @@ def export_kh3_debug_bundle(
         "game_process": _kh3_process_summary(),
         "runtime_files": _kh3_runtime_file_summaries(kh3_dir),
         "runtime_sidecar_files": {name: _file_summary(path) for name, path in sidecars.items()},
+        "kh02_movie_evidence": kh02_summary,
         "randomizer_save_files": {
             path.name: _file_summary(path, include_sha256=True) for path in randomizer_save_files
         },
@@ -572,8 +633,11 @@ def export_kh3_debug_bundle(
             "Only explicitly allowlisted randomizer-owned save sidecars are included.",
             "Vanilla KH3 slot and system saves are never scanned or copied into the bundle.",
             "Installed pak files are listed but not copied into the bundle.",
-            "bridge/ contains raw evidence; checkpoint JSON may require its matching .wal.",
-            "bridge-state/ contains recovered checkpoint JSON or captured native IPC views; see per-file source metadata and errors.",
+            "Exported text is redacted; source files are unchanged. Review free-form text before sharing.",
+            "Existing crash artifacts are opt-in and limited to files modified today in local time.",
+            "Binary dumps are unredacted; share them privately with trusted maintainers.",
+            "bridge/ contains redacted text copies. Raw recovery journals and other opaque files are omitted.",
+            "bridge-state/ contains redacted recovered JSON or captured native IPC views; see source metadata and recovery errors.",
             "Pipe-only files on disk are legacy evidence, not current runtime or pending-command state.",
             "pipe/transport_snapshot.json records available in-memory state; disconnected snapshots are historical.",
             "diagnostics/ contains bounded process-local histories, exported on demand; older records may be dropped.",
@@ -582,9 +646,12 @@ def export_kh3_debug_bundle(
             "Captures have separate timestamps; the game is not paused and this is not a full packet recording.",
         ],
     }
-    included = ["debug_summary.json"]
-    with zipfile.ZipFile(bundle_path, "w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as zip_file:
-        zip_file.writestr("debug_summary.json", json.dumps(summary, indent=2, sort_keys=True))
+    included = []
+    with zipfile.ZipFile(bundle_path, "w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as archive:
+        zip_file = DebugBundleArchive(archive, DebugRedactor(save_dir=save_dir))
+        for name, value in kh02_files.items():
+            zip_file.writestr(name, value)
+            included.append(name)
         zip_file.writestr(pipe_archive, json.dumps(pipe_snapshot, ensure_ascii=False, separators=(",", ":")))
         included.append(pipe_archive)
         for name, details in history_archives.items():
@@ -606,7 +673,11 @@ def export_kh3_debug_bundle(
         _write_bridge_files(zip_file, bridge_dir, included, captured_raw)
         _write_runtime_files(zip_file, kh3_dir, win64_dir, ue4ss_log, sidecars, included)
         _write_randomizer_save_files(zip_file, randomizer_save_files, included)
+        summary["mom_startup"] = _write_mom_startup_files(zip_file)
         _write_crash_artifacts(zip_file, artifacts, included)
+        summary["privacy"]["omitted_files"] = zip_file.omitted
+        zip_file.writestr("debug_summary.json", json.dumps(summary, indent=2, sort_keys=True))
+        included = archive.namelist()
     logger.info("Exported KH3 debug bundle: %s", bundle_path)
     return {
         "status": "exported",
@@ -615,7 +686,7 @@ def export_kh3_debug_bundle(
         "crash_dump_count": len(crash_dumps),
         "crash_report_count": len(artifacts),
         "installed_pak_count": len(installed_paks),
-        "randomizer_save_count": len(randomizer_save_files),
+        "randomizer_save_count": sum(name.startswith("randomizer-saves/") for name in included),
     }
 
 

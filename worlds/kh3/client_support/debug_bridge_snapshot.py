@@ -14,6 +14,7 @@ from ..transport.pipe_transport import COMMANDS, EVENTS, PERSISTENT, SNAPSHOTS, 
 CHECKPOINT_NAMES = OWNED | PERSISTENT | INCREMENTAL | set(NATIVE_RECEIPT_SNAPSHOTS) | {
     "item_delivery_ledger.json",
     "vbonus_progress.json", "event_progress.json", "chest_progress.json", "lucky_mark_progress.json",
+    "lucky_emblem_progress.json",
     "level_up_progress.json",
     "runtime_native_reconciliation.json",
     "runtime_native_deathlink.json",

@@ -49,6 +49,7 @@ def _run_bridge_backend(
     bridge_dir: Path, save_dir: Path, stop_event: threading.Event, options: BridgeWorkerOptions
 ) -> int:
     session = KH3BridgeSession(bridge_dir)
+    session.initialize()
     backend = SaveFilesBackend(
         save_dir,
         options.poll_interval,

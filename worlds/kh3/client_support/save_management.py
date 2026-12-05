@@ -12,6 +12,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from .save_file_policy import (
+    SaveFileError, check_save_transfer, checked_path, checked_root, checked_save,
+    inspect_save_tree, remove_empty_save_directories, transfer_save,
+)
+
 KH3_SAFE_SAVE_FILE_SUFFIXES = {".cfg", ".ini", ".json", ".log", ".txt", ".vdf", ".xml"}
 KH3_MODLOADER_SAVE_FILE_NAME = "ModLoaderSaves.sav"
 KH3_SAFE_SAVE_FILE_NAMES = {"steam_autocloud.vdf", KH3_MODLOADER_SAVE_FILE_NAME.casefold()}
@@ -38,7 +43,6 @@ class SaveCleanupPlan:
     moves: tuple[PlannedMove, ...] = ()
     deletes: tuple[Path, ...] = ()
     kept_files: tuple[Path, ...] = ()
-    dirs_to_remove: tuple[Path, ...] = ()
     remove_root: bool = False
     errors: tuple[str, ...] = ()
 
@@ -52,8 +56,6 @@ class SaveRestorePlan:
     backup_dir: Path
     current_cleanup: SaveCleanupPlan | None = None
     restores: tuple[PlannedMove, ...] = ()
-    deletes: tuple[Path, ...] = ()
-    dirs_to_remove: tuple[Path, ...] = ()
     remove_backup_root: bool = False
     errors: tuple[str, ...] = ()
 
@@ -95,9 +97,16 @@ def _legacy_modloader_save_candidates(save_dir: Path) -> list[Path]:
     except OSError:
         return []
     for sibling in siblings:
-        if not sibling.is_dir() or not sibling.name.casefold().startswith(prefix):
+        if not sibling.name.casefold().startswith(prefix):
+            continue
+        try:
+            checked_root(sibling)
+        except SaveFileError:
+            continue
+        if not sibling.is_dir():
             continue
         candidate = sibling / KH3_MODLOADER_SAVE_FILE_NAME
+        checked_path(sibling, candidate)
         if candidate.is_file():
             candidates.append(candidate)
 
@@ -116,7 +125,11 @@ def _legacy_modloader_save_candidates(save_dir: Path) -> list[Path]:
 
 
 def _atomic_copy_file(source: Path, destination: Path) -> None:
+    checked_path(source.parent, source)
+    checked_path(destination.parent, destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
+    checked_path(source.parent, source)
+    checked_path(destination.parent, destination)
     descriptor, temporary_name = tempfile.mkstemp(
         prefix=f".{destination.name}.",
         suffix=".tmp",
@@ -125,11 +138,15 @@ def _atomic_copy_file(source: Path, destination: Path) -> None:
     os.close(descriptor)
     temporary_path = Path(temporary_name)
     try:
+        checked_path(source.parent, source)
+        checked_path(destination.parent, temporary_path)
         shutil.copy2(source, temporary_path)
+        checked_path(destination.parent, temporary_path)
+        checked_path(destination.parent, destination)
         os.replace(temporary_path, destination)
     finally:
         try:
-            temporary_path.unlink()
+            checked_path(destination.parent, temporary_path).unlink()
         except OSError:
             pass
 
@@ -137,7 +154,7 @@ def _atomic_copy_file(source: Path, destination: Path) -> None:
 def sync_modloader_save_file(save_dir: Path) -> dict[str, Any]:
     """Synchronize ModLoader settings while treating the active SaveGames copy as authoritative."""
 
-    save_dir = save_dir.expanduser().resolve()
+    save_dir = checked_root(save_dir)
     active_path = save_dir / KH3_MODLOADER_SAVE_FILE_NAME
     shared_path = modloader_shared_save_path(save_dir)
     copied_to_active = False
@@ -147,6 +164,8 @@ def sync_modloader_save_file(save_dir: Path) -> dict[str, Any]:
     errors: list[str] = []
 
     try:
+        checked_path(save_dir, active_path)
+        checked_path(shared_path.parent, shared_path)
         if active_path.exists():
             if not active_path.is_file():
                 raise OSError(f"Active ModLoader save is not a file: {active_path}")
@@ -214,46 +233,19 @@ def _unique_save_archive_dir(save_dir: Path, label: str, *, now: datetime | None
 
 
 def vanilla_save_backup_dir(save_dir: Path) -> Path:
-    save_dir = save_dir.expanduser().resolve()
+    save_dir = checked_root(save_dir)
     return save_dir.parent / f"{save_dir.name}-{KH3_VANILLA_SAVE_BACKUP_SUFFIX}"
 
 
-def _save_tree_files(save_dir: Path) -> list[Path]:
-    return sorted((path for path in save_dir.rglob("*") if path.is_file()), reverse=True)
-
-
-def _save_tree_dirs(save_dir: Path) -> tuple[Path, ...]:
-    return tuple(sorted((path for path in save_dir.rglob("*") if path.is_dir()), reverse=True))
-
-
 def delete_confirmed_save_files(save_dir: Path) -> dict[str, Any]:
-    """Delete only save payloads in the confirmed directory, never linked subtrees."""
-    root = save_dir.expanduser().resolve()
-    if root == Path(root.anchor):
-        raise ValueError("A drive root cannot be used as a save directory.")
-    if not root.exists():
-        return {"removed_files": 0, "errors": []}
-    if not root.is_dir():
-        raise ValueError(f"Not a save directory: {root}")
-    candidates = []
-    for directory, subdirs, files in os.walk(root, followlinks=False):
-        parent = Path(directory)
-        subdirs[:] = [name for name in subdirs if not (parent / name).is_symlink()
-                      and not getattr(parent / name, "is_junction", lambda: False)()]
-        for name in files:
-            path = parent / name
-            if path.suffix.lower() not in {".sav", ".bin"} or is_safe_kh3_save_file(path):
-                continue
-            if path.is_symlink() or not path.resolve().is_relative_to(root):
-                raise ValueError(f"Save file points outside the confirmed directory: {path}")
-            candidates.append(path)
+    """Delete only allowlisted game/randomizer saves in the confirmed directory."""
+    root = checked_root(save_dir)
+    candidates = inspect_save_tree(root).files
     removed = 0
     errors = []
     for path in candidates:
         try:
-            # Recheck containment immediately before each unlink.
-            if path.is_symlink() or not path.resolve().is_relative_to(root):
-                raise ValueError(f"Save path changed: {path}")
+            checked_save(root, path)
             path.unlink()
             removed += 1
         except (OSError, ValueError) as exc:
@@ -269,9 +261,9 @@ def plan_delete_save_files(
     backup_current_save: bool = True,
     now: datetime | None = None,
 ) -> SaveCleanupPlan:
-    """Calculate a save cleanup without modifying files; a removed root includes settings-style files."""
+    """Plan only allowlisted saves. Removing a root never authorizes unknown files."""
 
-    save_dir = save_dir.expanduser().resolve()
+    save_dir = checked_root(save_dir)
     if not save_dir.exists():
         return SaveCleanupPlan("delete", "missing", save_dir)
     if not save_dir.is_dir():
@@ -280,12 +272,9 @@ def plan_delete_save_files(
     archive_dir = _unique_save_archive_dir(save_dir, archive_label or "Vanilla", now=now)
     moves: list[PlannedMove] = []
     deletes: list[Path] = []
-    kept: list[Path] = []
-    for path in _save_tree_files(save_dir):
-        safe_file = is_safe_kh3_save_file(path)
-        if safe_file and preserve_root:
-            kept.append(path)
-        elif backup_current_save and not safe_file:
+    inventory = inspect_save_tree(save_dir)
+    for path in inventory.files:
+        if backup_current_save:
             moves.append(PlannedMove(path, archive_dir / path.relative_to(save_dir)))
         else:
             deletes.append(path)
@@ -296,8 +285,7 @@ def plan_delete_save_files(
         archive_dir=archive_dir if backup_current_save else None,
         moves=tuple(moves),
         deletes=tuple(deletes),
-        kept_files=tuple(kept),
-        dirs_to_remove=_save_tree_dirs(save_dir),
+        kept_files=inventory.kept,
         remove_root=not preserve_root,
     )
 
@@ -320,35 +308,43 @@ def execute_save_cleanup_plan(plan: SaveCleanupPlan) -> dict[str, Any]:
 
     if plan.status != "ready":
         return _base_delete_result(plan, plan.status)
+    try:
+        checked_root(plan.save_dir)
+        for move in plan.moves:
+            if plan.archive_dir is None:
+                raise SaveFileError("Save cleanup has no archive destination.")
+            check_save_transfer(plan.save_dir, plan.archive_dir, move.source, move.destination)
+        for path in plan.deletes:
+            checked_save(plan.save_dir, path)
+    except OSError as exc:
+        result = _base_delete_result(plan, "error")
+        result["errors"] = [str(exc)]
+        return result
     errors: list[str] = []
     archived_files = 0
     removed_files = 0
     removed_dirs = 0
     for move in plan.moves:
         try:
-            move.destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(move.source), str(move.destination))
+            transfer_save(plan.save_dir, plan.archive_dir, move.source, move.destination, move=True)
             archived_files += 1
         except OSError as exc:
             errors.append(f"{move.source}: {exc}")
     for path in plan.deletes:
         try:
+            checked_save(plan.save_dir, path)
             path.unlink()
             removed_files += 1
         except OSError as exc:
             errors.append(f"{path}: {exc}")
-    for path in plan.dirs_to_remove:
-        try:
-            path.rmdir()
-            removed_dirs += 1
-        except OSError:
-            pass
-    if plan.remove_root and not any(plan.save_dir.iterdir()):
-        try:
+    try:
+        removed_dirs += remove_empty_save_directories(plan.save_dir)
+        checked_root(plan.save_dir)
+        if plan.remove_root and plan.save_dir.exists() and not any(plan.save_dir.iterdir()):
             plan.save_dir.rmdir()
             removed_dirs += 1
-        except OSError as exc:
-            errors.append(f"{plan.save_dir}: {exc}")
+    except OSError as exc:
+        errors.append(f"{plan.save_dir}: {exc}")
     return {
         "status": "ok" if not errors else "partial",
         "save_dir": str(plan.save_dir),
@@ -382,73 +378,44 @@ def delete_save_files(
 def plan_backup_vanilla_save_files(save_dir: Path) -> SaveCleanupPlan:
     """Calculate vanilla-save moves to the protected backup directory."""
 
-    save_dir = save_dir.expanduser().resolve()
+    save_dir = checked_root(save_dir)
     backup_dir = vanilla_save_backup_dir(save_dir)
+    checked_root(backup_dir)
     if not save_dir.exists():
         return SaveCleanupPlan("backup", "missing", save_dir, archive_dir=backup_dir)
     if not save_dir.is_dir():
         return SaveCleanupPlan(
             "backup", "not_directory", save_dir, archive_dir=backup_dir, errors=(f"Not a directory: {save_dir}",)
         )
-    if backup_dir.exists() and any(backup_dir.rglob("*")):
+    if backup_dir.exists() and any(backup_dir.iterdir()):
         return SaveCleanupPlan("backup", "exists", save_dir, archive_dir=backup_dir)
 
     moves: list[PlannedMove] = []
-    kept: list[Path] = []
-    for path in _save_tree_files(save_dir):
-        if is_safe_kh3_save_file(path):
-            kept.append(path)
-        else:
-            moves.append(PlannedMove(path, backup_dir / path.relative_to(save_dir)))
+    inventory = inspect_save_tree(save_dir)
+    for path in inventory.files:
+        moves.append(PlannedMove(path, backup_dir / path.relative_to(save_dir)))
     return SaveCleanupPlan(
         operation="backup",
         status="ready",
         save_dir=save_dir,
         archive_dir=backup_dir,
         moves=tuple(moves),
-        kept_files=tuple(kept),
-        dirs_to_remove=_save_tree_dirs(save_dir),
+        kept_files=inventory.kept,
     )
 
 
 def execute_vanilla_save_backup_plan(plan: SaveCleanupPlan) -> dict[str, Any]:
     """Apply a vanilla backup plan while preserving the established report."""
-
+    result = execute_save_cleanup_plan(plan)
     backup_dir = plan.archive_dir
-    if plan.status != "ready":
-        return {
-            "status": plan.status,
-            "save_dir": str(plan.save_dir),
-            "backup_dir": str(backup_dir) if backup_dir is not None else None,
-            "moved_files": 0,
-            "kept_files": 0,
-            "removed_dirs": 0,
-            "errors": list(plan.errors),
-        }
-    errors: list[str] = []
-    moved_files = 0
-    removed_dirs = 0
-    for move in plan.moves:
-        try:
-            move.destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(move.source), str(move.destination))
-            moved_files += 1
-        except OSError as exc:
-            errors.append(f"{move.source}: {exc}")
-    for path in plan.dirs_to_remove:
-        try:
-            path.rmdir()
-            removed_dirs += 1
-        except OSError:
-            pass
     return {
-        "status": "ok" if not errors else "partial",
+        "status": result["status"],
         "save_dir": str(plan.save_dir),
-        "backup_dir": str(backup_dir) if moved_files or (backup_dir is not None and backup_dir.exists()) else None,
-        "moved_files": moved_files,
-        "kept_files": len(plan.kept_files),
-        "removed_dirs": removed_dirs,
-        "errors": errors,
+        "backup_dir": str(backup_dir) if backup_dir is not None else None,
+        "moved_files": result["archived_files"],
+        "kept_files": result["kept_files"],
+        "removed_dirs": result["removed_dirs"],
+        "errors": result["errors"],
     }
 
 
@@ -461,28 +428,20 @@ def backup_vanilla_save_files(save_dir: Path) -> dict[str, Any]:
 def plan_restore_vanilla_save_files(save_dir: Path, *, now: datetime | None = None) -> SaveRestorePlan:
     """Calculate current-save archival and vanilla restoration without writes."""
 
-    save_dir = save_dir.expanduser().resolve()
+    save_dir = checked_root(save_dir)
     backup_dir = vanilla_save_backup_dir(save_dir)
+    checked_root(backup_dir)
     if not backup_dir.exists():
         return SaveRestorePlan("missing", save_dir, backup_dir)
     if not backup_dir.is_dir():
         return SaveRestorePlan("not_directory", save_dir, backup_dir, errors=(f"Not a directory: {backup_dir}",))
-    backup_files = _save_tree_files(backup_dir)
-    duplicate_modloader_files: list[Path] = []
-    restorable_files: list[Path] = []
-    for path in backup_files:
-        destination = save_dir / path.relative_to(backup_dir)
-        if is_modloader_save_file(path) and destination.is_file():
-            duplicate_modloader_files.append(path)
-        else:
-            restorable_files.append(path)
+    inventory = inspect_save_tree(backup_dir)
+    restorable_files = inventory.files
     if not restorable_files:
         return SaveRestorePlan(
             "empty",
             save_dir,
             backup_dir,
-            deletes=tuple(duplicate_modloader_files),
-            dirs_to_remove=_save_tree_dirs(backup_dir),
             remove_backup_root=True,
         )
     current_cleanup = plan_delete_save_files(
@@ -498,40 +457,27 @@ def plan_restore_vanilla_save_files(save_dir: Path, *, now: datetime | None = No
         backup_dir,
         current_cleanup=current_cleanup,
         restores=restores,
-        deletes=tuple(duplicate_modloader_files),
-        dirs_to_remove=_save_tree_dirs(backup_dir),
         remove_backup_root=True,
     )
 
 
 def _empty_restore_result(plan: SaveRestorePlan) -> dict[str, Any]:
     errors = list(plan.errors)
-    removed_files = 0
     removed_dirs = 0
-    for path in plan.deletes:
-        try:
-            path.unlink()
-            removed_files += 1
-        except OSError as exc:
-            errors.append(f"{path}: {exc}")
-    for path in plan.dirs_to_remove:
-        try:
-            path.rmdir()
-            removed_dirs += 1
-        except OSError as exc:
-            errors.append(f"{path}: {exc}")
-    if plan.remove_backup_root:
-        try:
+    try:
+        removed_dirs += remove_empty_save_directories(plan.backup_dir)
+        checked_root(plan.backup_dir)
+        if plan.remove_backup_root and plan.backup_dir.exists() and not any(plan.backup_dir.iterdir()):
             plan.backup_dir.rmdir()
             removed_dirs += 1
-        except OSError as exc:
-            errors.append(f"{plan.backup_dir}: {exc}")
+    except OSError as exc:
+        errors.append(f"{plan.backup_dir}: {exc}")
     return {
         "status": "empty" if not errors else "partial",
         "save_dir": str(plan.save_dir),
         "backup_dir": str(plan.backup_dir),
         "restored_files": 0,
-        "removed_files": removed_files,
+        "removed_files": 0,
         "removed_dirs": removed_dirs,
         "archived_current_files": 0,
         "archive_dir": None,
@@ -555,45 +501,50 @@ def execute_vanilla_save_restore_plan(plan: SaveRestorePlan) -> dict[str, Any]:
             "archive_dir": None,
             "errors": list(plan.errors),
         }
+    # Validate the entire restore before archiving the current save. Existing
+    # destinations are allowed only when this same plan will first archive them.
+    try:
+        replaced = {move.source for move in plan.current_cleanup.moves}
+        for move in plan.restores:
+            source = checked_save(plan.backup_dir, move.source)
+            destination = checked_save(plan.save_dir, move.destination)
+            if not source.is_file() or source.relative_to(plan.backup_dir) != destination.relative_to(plan.save_dir):
+                raise SaveFileError(f"Invalid save restore source: {source}")
+            if destination.exists() and destination not in replaced:
+                raise SaveFileError(f"Save restore destination already exists: {destination}")
+    except OSError as exc:
+        return {"status": "error", "save_dir": str(plan.save_dir), "backup_dir": str(plan.backup_dir),
+                "restored_files": 0, "removed_dirs": 0, "archived_current_files": 0,
+                "archive_dir": None, "errors": [str(exc)]}
     current_result = execute_save_cleanup_plan(plan.current_cleanup)
-    plan.save_dir.mkdir(parents=True, exist_ok=True)
     errors = list(current_result.get("errors", []))
+    if errors:
+        return {"status": "partial", "save_dir": str(plan.save_dir), "backup_dir": str(plan.backup_dir),
+                "restored_files": 0, "removed_dirs": current_result["removed_dirs"],
+                "archived_current_files": current_result["archived_files"],
+                "archive_dir": current_result["archive_dir"], "errors": errors}
     restored_files = 0
-    removed_files = 0
     removed_dirs = int(current_result.get("removed_dirs", 0))
     for move in plan.restores:
         try:
-            if move.destination.exists():
-                errors.append(f"{move.destination}: restore destination already exists")
-                continue
-            move.destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(move.source), str(move.destination))
+            transfer_save(plan.backup_dir, plan.save_dir, move.source, move.destination, move=True)
             restored_files += 1
         except OSError as exc:
             errors.append(f"{move.source}: {exc}")
-    for path in plan.deletes:
-        try:
-            path.unlink()
-            removed_files += 1
-        except OSError as exc:
-            errors.append(f"{path}: {exc}")
-    for path in plan.dirs_to_remove:
-        try:
-            path.rmdir()
-            removed_dirs += 1
-        except OSError:
-            pass
     try:
-        plan.backup_dir.rmdir()
-        removed_dirs += 1
-    except OSError:
-        pass
+        removed_dirs += remove_empty_save_directories(plan.backup_dir)
+        checked_root(plan.backup_dir)
+        if plan.backup_dir.exists() and not any(plan.backup_dir.iterdir()):
+            plan.backup_dir.rmdir()
+            removed_dirs += 1
+    except OSError as exc:
+        errors.append(str(exc))
     return {
         "status": "ok" if not errors else "partial",
         "save_dir": str(plan.save_dir),
         "backup_dir": str(plan.backup_dir),
         "restored_files": restored_files,
-        "removed_files": removed_files,
+        "removed_files": 0,
         "removed_dirs": removed_dirs,
         "archived_current_files": int(current_result.get("archived_files", 0)),
         "archive_dir": current_result.get("archive_dir"),
@@ -608,11 +559,20 @@ def restore_vanilla_save_files(save_dir: Path) -> dict[str, Any]:
 
 
 def find_save_backup_dirs(save_dir: Path) -> list[Path]:
-    save_dir = save_dir.expanduser().resolve()
+    save_dir = checked_root(save_dir)
     if not save_dir.parent.is_dir():
         return []
     prefix = f"{save_dir.name}-"
-    return sorted(path for path in save_dir.parent.iterdir() if path.is_dir() and path.name.startswith(prefix))
+    result = []
+    for path in save_dir.parent.iterdir():
+        if path.name.startswith(prefix):
+            try:
+                checked_root(path)
+            except SaveFileError:
+                continue
+            if path.is_dir():
+                result.append(path)
+    return sorted(result)
 
 
 def delete_save_files_and_backups(
@@ -646,20 +606,10 @@ def delete_save_files_and_backups(
 
 
 def summarize_save_directory(save_dir: Path) -> dict[str, int]:
-    save_dir = save_dir.expanduser().resolve()
-    active_files = 0
-    safe_files = 0
-    if save_dir.is_dir():
-        for path in save_dir.rglob("*"):
-            if not path.is_file():
-                continue
-            if is_safe_kh3_save_file(path):
-                safe_files += 1
-            else:
-                active_files += 1
+    inventory = inspect_save_tree(save_dir)
     return {
-        "active_files": active_files,
-        "safe_files": safe_files,
+        "active_files": len(inventory.files),
+        "safe_files": len(inventory.kept),
         "backup_dirs": len(find_save_backup_dirs(save_dir)),
     }
 

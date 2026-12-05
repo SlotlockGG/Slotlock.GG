@@ -42,7 +42,8 @@ def normalize_kh3_root_dir(path: Path) -> Path:
         return path.parent.parent.resolve()
     if path.name.lower() == "binaries":
         return path.parent.resolve()
-    if path.name.lower() == "kingdom hearts iii":
+    if (path.name.lower() == "kingdom hearts iii" or
+            not (kh3_win64_dir_from_root(path) / KH3_EXECUTABLE_NAME).is_file()):
         nested_root = path / "KINGDOM HEARTS III"
         if kh3_win64_dir_from_root(nested_root).is_dir():
             return nested_root.resolve()
@@ -142,6 +143,36 @@ def resolve_epic_launch_uri_for_kh3_executable(
             try:
                 if _paths_equal(manifest_executable, executable_path):
                     return f"com.epicgames.launcher://apps/{app_name.strip()}?action=launch&silent=true"
+            except OSError:
+                continue
+    if os.name != "nt":
+        return _heroic_launch_uri_for_executable(executable_path)
+    return None
+
+
+def _heroic_launch_uri_for_executable(executable_path: Path) -> str | None:
+    """Use Heroic's registered launcher for the exact installed executable."""
+    home = Path.home()
+    config_home = Path(os.environ.get("XDG_CONFIG_HOME", str(home / ".config")))
+    for config_root in (config_home, home / ".var/app/com.heroicgameslauncher.hgl/config"):
+        database = config_root / "heroic/legendaryConfig/legendary/installed.json"
+        try:
+            installed = json.loads(database.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(installed, dict):
+            continue
+        for app_name, item in installed.items():
+            if not isinstance(app_name, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", app_name):
+                continue
+            if not isinstance(item, dict):
+                continue
+            root, executable = item.get("install_path"), item.get("executable")
+            if not isinstance(root, str) or not Path(root).is_absolute() or not isinstance(executable, str):
+                continue
+            try:
+                if _paths_equal(Path(root) / executable.replace("\\", "/"), executable_path):
+                    return f"heroic://launch?appName={app_name}&runner=legendary"
             except OSError:
                 continue
     return None

@@ -14,8 +14,8 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from ..Pak import PakReader, pack_directory
-from ..RuntimeSeed import encode_document, metadata_payload, runtime_documents
+from ..Pak import PakReader, pack_files
+from ..RuntimeSeed import SETTINGS_FILE, encode_document, metadata_payload, project_runtime_documents
 from .localization import make_hints
 from .presentation import build_presentation
 from .remaps import add_runtime_settings
@@ -27,6 +27,28 @@ FINGERPRINT_PATH = "KINGDOM HEARTS III/Content/Archipelago/kh3_randomizer_backen
 
 def json_bytes(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+def runtime_reward_bundles(items: dict, defaults: dict, slot_data: dict) -> list[dict]:
+    """Exact table rewards for native repair and VBonus presentation."""
+    def reward_tokens(fields):
+        tokens = [token.rstrip("\0") for token in fields.values()]
+        # AP notification markers represent a check, never a second native grant.
+        return [token for token in tokens if token not in {"AP_ITEM_000", "ARCHIPELAGO_ITEM"}
+                and not token.startswith("ITEM_AP_I")]
+    bundles = []
+    for row in slot_data.get("bridge", {}).get("locations", []):
+        table, source = row.get("source_table"), row.get("source_id")
+        if table not in {"VBonus", "Event"} or source not in items.get(table, {}):
+            continue
+        bundles.append(dict(
+            kind="vbonus" if table == "VBonus" else "event", source_id=source,
+            bridge_key=row["bridge_key"], location_name=row.get("ap_location_name", ""),
+            world=row.get("world", ""), grant_context="fight_vbonus" if table == "VBonus" else "scripted_event",
+            randomized_tokens=reward_tokens(items[table][source]),
+            vanilla_tokens=reward_tokens(defaults.get(table, {}).get(source, {})),
+        ))
+    return bundles
 
 
 def backend_fingerprint(root):
@@ -46,7 +68,7 @@ def backend_fingerprint(root):
     ):
         source_hash.update(name.encode("ascii") + b"\0" + resources.joinpath(name).read_bytes() + b"\0")
     world_resources = importlib.resources.files(__package__.rsplit(".", 1)[0])
-    for name in ("RuntimeSeed.py", "RaceMode.py", "data/runtime_json_limits.json"):
+    for name in ("RuntimeSeed.py", "RaceMode.py", "Pak.py", "data/runtime_json_limits.json"):
         source_hash.update(name.encode("ascii") + b"\0" + world_resources.joinpath(name).read_bytes() + b"\0")
     return dict(
         format="kh3_randomizer_backend",
@@ -90,8 +112,9 @@ def generate_seed(root: Path, output: Path, seed: str, config: dict, items: dict
                 if isinstance(token, str) and token.rstrip("\0") == "ARCHIPELAGO_ITEM":
                     fields[key] = "AP_ITEM_000"
     defaults = json.loads((root / "wwwroot/DefaultKH3.json").read_text(encoding="utf-8-sig"))
+    metadata["slot_data"]["runtime_reward_bundles"] = runtime_reward_bundles(items, defaults, metadata["slot_data"])
     randomize_options(seed, items, config, defaults)
-    add_runtime_settings(root, seed, config, metadata)
+    add_runtime_settings(root, config, metadata)
     hints = make_hints(seed, config, metadata)
     tables = Tables(root)
     qol = tables.settings(config, seed, hints)
@@ -99,42 +122,49 @@ def generate_seed(root: Path, output: Path, seed: str, config: dict, items: dict
     build_presentation(tables, items, metadata, hints)
     fingerprint = backend_fingerprint(root)
     metadata["randomizer_backend"] = fingerprint
-    full_metadata = json_bytes(metadata)
+    if not race_mode:
+        full_metadata = json_bytes(metadata)
     metadata = metadata_payload(metadata)
-    documents = runtime_documents(metadata)
+    documents = {
+        filename: encode_document(filename, document)
+        for filename, document in project_runtime_documents(metadata).items()
+    }
+    if len(documents[SETTINGS_FILE]) > 1024 * 1024:
+        raise ValueError("Native KH3 seed settings exceed the 1 MiB pak record limit")
     files = tables.encode()
     files[METADATA_PATH] = encode_document("kh3_ap_seed_metadata.json", metadata)
-    for filename, document in documents.items():
-        files["KINGDOM HEARTS III/Content/Archipelago/" + filename] = encode_document(filename, document)
+    for filename, encoded in documents.items():
+        files["KINGDOM HEARTS III/Content/Archipelago/" + filename] = encoded
     files[FINGERPRINT_PATH] = json_bytes(fingerprint)
-    spoiler = dict(
-        SeedName=seed,
-        AvailablePools=config.get("pools", {}),
-        Exceptions=config.get("exceptions", {}),
-        Limiters=config.get("limiters", {}),
-        Modifications=[],
-        RandomizerBackend=fingerprint,
-    )
     if not race_mode:
-        files["SpoilerLog.json"] = json_bytes(spoiler)
+        files["SpoilerLog.json"] = json_bytes({
+            "SeedName": seed,
+            "AvailablePools": config.get("pools", {}),
+            "Exceptions": config.get("exceptions", {}),
+            "Limiters": config.get("limiters", {}),
+            "Modifications": [],
+            "RandomizerBackend": fingerprint,
+        })
     output.mkdir(parents=True, exist_ok=True)
     staging_root = root / "wwwroot/pak/Seeds"
     staging_root.mkdir(parents=True, exist_ok=True)
     staging = staging_root / hashlib.sha256(seed.encode("utf-8")).hexdigest()[:12]
     pak_path = output / pak_name(seed)
-    # Build from an isolated directory and atomically replace the pak only after all outputs validate.
-    with tempfile.TemporaryDirectory(prefix="kh3-python-", dir=staging_root) as temporary:
+    # Keep the staged files and pak private until archive readback succeeds.
+    with (tempfile.TemporaryDirectory(prefix="kh3-python-", dir=staging_root) as temporary,
+          tempfile.TemporaryDirectory(prefix="kh3-pak-", dir=output) as pak_temporary):
         work = Path(temporary)
         payload = work / "payload"
         payload.mkdir()
+        payload_root = payload.resolve()
+        packed = Path(pak_temporary) / pak_path.name
+        pack_files(files, packed)
         for name, data in files.items():
             destination = payload / name
-            if not destination.resolve().is_relative_to(payload.resolve()):
+            if not destination.resolve().is_relative_to(payload_root):
                 raise ValueError(f"Seed payload path escapes staging: {name}")
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_bytes(data)
-        packed = work / pak_path.name
-        pack_directory(payload, packed)
         if packed.stat().st_size < 5 * 1024:
             raise ValueError("Generated KH3 pak is incomplete")
         archive = PakReader(packed)
@@ -148,8 +178,7 @@ def generate_seed(root: Path, output: Path, seed: str, config: dict, items: dict
                 raise ValueError("Unsafe KH3 staging directory")
             shutil.rmtree(staging)
         payload.rename(staging)
-        # Pak.pack_directory writes atomically beside the destination, including across drives.
-        pack_directory(staging, pak_path)
+        packed.replace(pak_path)
     spoiler_path = None
     if race_mode:
         from ..RaceMode import remove_race_spoilers

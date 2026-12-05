@@ -18,12 +18,15 @@ from ..PakGenerator import (
     KH3PakGenerationError,
     KH3PakResult,
     generate_kh3_pak_from_container,
-    generate_kh3_paks_from_ap_zip,
+    generate_kh3_paks_from_archive_slots,
     iter_kh3_slots,
     load_multidata_from_ap_zip,
     safe_file_fragment,
 )
+from ..SlotData import SERVER_SEED_FORMAT_VERSION
+from ..ap_archive import ArchiveValidationError, SlotSummary, list_kh3_slots
 from .run_manager import KH3RunInfo, KH3RunManagerError, KH3RunManagerService
+from .save_file_policy import checked_root
 from .seed_guard import SeedGuardService
 from .seed_paks import extract_kh3_ap_seed_metadata_from_pak, kh3_pak_player_name
 
@@ -65,7 +68,7 @@ class KH3SeedPreparationResult:
 
 PathSource = Path | Callable[[], Path]
 ContainerGenerator = Callable[[Path, Path], KH3PakResult]
-ArchiveGenerator = Callable[..., list[KH3PakResult]]
+ArchiveGenerator = Callable[[Path, Path, list[dict[str, Any]]], list[KH3PakResult]]
 ArchiveLoader = Callable[[Path], dict[str, Any]]
 SlotIterator = Callable[[dict[str, Any], int | None], list[dict[str, Any]]]
 ProgressCallback = Callable[[str], None]
@@ -85,7 +88,7 @@ class KH3SeedImportService:
         generated_root: PathSource,
         process_running: Callable[[], bool],
         container_generator: ContainerGenerator = generate_kh3_pak_from_container,
-        archive_generator: ArchiveGenerator = generate_kh3_paks_from_ap_zip,
+        archive_generator: ArchiveGenerator = generate_kh3_paks_from_archive_slots,
         archive_loader: ArchiveLoader = load_multidata_from_ap_zip,
         slot_iterator: SlotIterator = iter_kh3_slots,
         container_writer: SeedContainerWriter | None = None,
@@ -110,33 +113,51 @@ class KH3SeedImportService:
         save_dir_override: Path | str | None,
         active_save_seed_id: str | None,
         active_save_run_id: str | None,
+        reconnect_run: KH3RunInfo | None = None,
         progress: ProgressCallback | None = None,
     ) -> tuple[tuple[str, ...], str | None, str | None]:
+        save_dir = self._activated_save_dir(save_dir_override)
         associated_seed_id = SeedGuardService.extract_seed_id(active_save_seed_id)
         associated_run_id = str(active_save_run_id or "").strip() or None
+        if not associated_run_id and (not associated_seed_id or reconnect_run is not None):
+            # A reconnect may supply only a seed. Prefer the folder's recorded profile
+            # for that seed over inferring an owner from the last activation.
+            scope = SeedGuardService.save_seed_scope_key(save_dir)
+            record = SeedGuardService.stored_save_associations().get(scope, {})
+            stored_seed_id = record.get("seed_id")
+            if associated_seed_id and stored_seed_id and associated_seed_id != stored_seed_id:
+                raise KH3SeedImportError("The KH3 save folder's seed changed during reconnect. Reconnect to try again.")
+            associated_seed_id = stored_seed_id or associated_seed_id
+            associated_run_id = record.get("run_id")
 
         if associated_run_id:
             try:
                 associated_run = self.run_manager.get_run(associated_run_id)
             except KH3RunManagerError:
                 associated_run = None
-            if (associated_run is not None and associated_run.managed and associated_run.pak_available
-                    and self.run_manager.matches_platform(associated_run)):
-                if associated_seed_id and associated_seed_id != associated_run.seed_id:
-                    logger.warning(
-                        "KH3 active-save seed association %s disagrees with managed run %s (seed %s); "
-                        "using the exact managed run association.",
-                        associated_seed_id,
-                        associated_run.run_id,
-                        associated_run.seed_id,
-                    )
-                return (), associated_run.seed_id, associated_run.run_id
+            if associated_run is None or not associated_run.managed:
+                # Activation archives the missing profile's saves in its file transaction.
+                return (), associated_seed_id, associated_run_id
+            if not self.run_manager.matches_platform(associated_run):
+                raise KH3SeedImportError("The active save association belongs to another platform.")
+            if associated_seed_id and associated_seed_id != associated_run.seed_id:
+                logger.warning(
+                    "KH3 active-save seed association %s disagrees with managed run %s (seed %s); "
+                    "using the exact managed run association.",
+                    associated_seed_id,
+                    associated_run.run_id,
+                    associated_run.seed_id,
+                )
+            return (), associated_run.seed_id, associated_run.run_id
+
+        if reconnect_run is not None and associated_seed_id in {None, reconnect_run.seed_id}:
+            return (), reconnect_run.seed_id, reconnect_run.run_id
 
         if associated_seed_id:
             matching_runs = [
                 run
                 for run in self.run_manager.list_runs()
-                if run.managed and self.run_manager.matches_platform(run) and run.pak_available and run.seed_id == associated_seed_id
+                if run.managed and self.run_manager.matches_platform(run) and run.seed_id == associated_seed_id
             ]
             if len(matching_runs) == 1:
                 matching_run = matching_runs[0]
@@ -145,11 +166,6 @@ class KH3SeedImportService:
         if self.unidentified_save_preparer is None:
             return (), None, None
 
-        save_dir = (
-            Path(save_dir_override).expanduser().resolve()
-            if save_dir_override is not None
-            else self.run_manager.save_dir
-        )
         self._report(progress, "Protecting unidentified active KH3 saves before installing the AP run...")
         result = self.unidentified_save_preparer(save_dir)
         errors = result.get("errors") if isinstance(result.get("errors"), list) else []
@@ -196,14 +212,21 @@ class KH3SeedImportService:
             raise KH3SeedImportError("The installed pak no longer matches the connected seed and player.")
         if self.run_manager.installed_pak_count() != 1 or pak_path.resolve().parent != self.mods_dir:
             raise KH3SeedImportError("Automatic activation requires exactly one installed seed pak.")
+        # Enrollment can create or bind a profile. Establish prior activation before doing that.
+        reconnect_run = self.run_manager.last_activated_run_for_connection(
+            expected_seed_id, expected_slot, server_address, connection_slot_name,
+        )
         enrollment = self.run_manager.ensure_pak_managed(
             pak_path, expected_seed_id=expected_seed_id, server_address=server_address,
             connection_slot_name=connection_slot_name, room_url=room_url,
         )
+        if reconnect_run is not None and enrollment.run.run_id != reconnect_run.run_id:
+            raise KH3SeedImportError("The KH3 connection profile changed during reconnect. Reconnect to try again.")
         warnings, save_seed, save_run = self._preserve_unidentified_active_saves(
             save_dir_override=save_dir_override,
             active_save_seed_id=active_save_seed_id,
             active_save_run_id=active_save_run_id,
+            reconnect_run=reconnect_run,
         )
         # Without a configured backup handler, retain ownership so activation
         # fails closed rather than assigning unknown saves to the copied pak.
@@ -225,7 +248,7 @@ class KH3SeedImportService:
 
     def _activated_save_dir(self, save_dir_override: Path | str | None) -> Path:
         if save_dir_override is not None:
-            return Path(save_dir_override).expanduser().resolve()
+            return checked_root(Path(save_dir_override))
         return self.run_manager.save_dir
 
     @property
@@ -370,7 +393,7 @@ class KH3SeedImportService:
                 "This room does not include a KH3 client-generation payload. "
                 "Generate it with a KH3 world version that supports seed-pak creation after connecting."
             )
-        if seed_data.get("format_version") != 1:
+        if seed_data.get("format_version") != SERVER_SEED_FORMAT_VERSION:
             raise KH3SeedImportError(
                 f"Unsupported KH3 server seed payload version: {seed_data.get('format_version')!r}."
             )
@@ -383,7 +406,6 @@ class KH3SeedImportService:
         seed_name = str(seed_data.get("seed_name") or "").strip()
         pak_seed = str(seed_data.get("pak_seed") or "").strip()
         all_players = seed_data.get("all_players")
-        remote_hint_placements = seed_data.get("remote_hint_placements")
         randomizer_config = slot_data.get("kh3_randomizer")
         bridge = slot_data.get("bridge")
         if (
@@ -391,7 +413,7 @@ class KH3SeedImportService:
             or not seed_name
             or not pak_seed
             or not isinstance(all_players, list)
-            or not isinstance(remote_hint_placements, list)
+            or (not slot_data.get("race_mode") and not isinstance(seed_data.get("secret_reports"), dict))
             or not isinstance(randomizer_config, dict)
             or not isinstance(bridge, dict)
             or not isinstance(bridge.get("locations"), list)
@@ -413,7 +435,9 @@ class KH3SeedImportService:
                 f"The room returned KH3 seed {seed_name!r}, not the connected seed {expected_seed_name!r}."
             )
 
-        from ..SlotData import encode_slot_data
+        from ..SlotData import encode_slot_data, needs_seed_rewards
+        if needs_seed_rewards(slot_data):
+            raise KH3SeedImportError("The KH3 seed rewards have not been fetched from the server.")
         copied_slot_data = encode_slot_data(slot_data)
         return {
             "format": "kh3_ap_seed",
@@ -425,7 +449,6 @@ class KH3SeedImportService:
             "all_players": copy.deepcopy(all_players),
             "pak_seed": pak_seed,
             "randomizer_config": copy.deepcopy(randomizer_config),
-            "remote_hint_placements": copy.deepcopy(remote_hint_placements),
             "slot_data": copied_slot_data,
         }
 
@@ -433,7 +456,8 @@ class KH3SeedImportService:
         self,
         source_path: Path,
         *,
-        requested_slot: int | None = None,
+        select_one_player: bool = False,
+        preferred_slot_name: str | None = None,
         progress: ProgressCallback | None = None,
         require_single_player: bool = False,
     ) -> list[KH3PakResult]:
@@ -443,16 +467,26 @@ class KH3SeedImportService:
             self._report(progress, "Generating the KH3 seed pak. This can take about a minute...")
             return [self.container_generator(source_path, output_dir)]
         if suffix == KH3_GENERATED_ARCHIVE_SUFFIX:
-            slots = self.slot_iterator(self.archive_loader(source_path), requested_slot)
+            multidata = self.archive_loader(source_path)
+            requested_slot = None
+            if select_one_player or require_single_player:
+                try:
+                    players = list_kh3_slots(multidata)
+                except ArchiveValidationError as exc:
+                    raise KH3SeedImportError(str(exc)) from exc
+                if not players:
+                    raise KH3SeedImportError("This AP zip does not contain a Kingdom Hearts III slot.")
+                if require_single_player and len(players) != 1:
+                    raise KH3SeedImportError(
+                        "Connection details can be assigned during import only when the seed source has one KH3 player."
+                    )
+                requested_slot = self._select_archive_slot(source_path, players, preferred_slot_name)
+            slots = self.slot_iterator(multidata, requested_slot)
             count = len(slots)
-            if require_single_player and count != 1:
-                raise KH3SeedImportError(
-                    "Connection details can be assigned during import only when the seed source has one KH3 player."
-                )
             noun = "pak" if count == 1 else "paks"
             duration = "about a minute" if count == 1 else "a few minutes"
             self._report(progress, f"Generating {count} KH3 player {noun}. This can take {duration}...")
-            return self.archive_generator(source_path, output_dir, requested_slot=requested_slot)
+            return self.archive_generator(source_path, output_dir, slots)
         raise KH3SeedImportError(
             f"Unsupported KH3 seed source {source_path.name}; choose a .pak, .apkh3, or generated .zip file."
         )
@@ -524,16 +558,16 @@ class KH3SeedImportService:
         except (KH3PakGenerationError, KH3RunManagerError, OSError, ValueError) as exc:
             raise KH3SeedImportError(str(exc)) from exc
 
-    def _select_archive_slot(self, source_path: Path, preferred_slot_name: str | None) -> int:
-        multidata = self.archive_loader(source_path)
-        slots = self.slot_iterator(multidata, None)
+    @staticmethod
+    def _select_archive_slot(source_path: Path, slots: list[SlotSummary],
+                             preferred_slot_name: str | None) -> int:
         if len(slots) == 1:
-            return int(slots[0]["slot"])
+            return slots[0].slot
         preferred = str(preferred_slot_name or "").strip().casefold()
-        matching = [slot for slot in slots if str(slot.get("name") or "").strip().casefold() == preferred]
+        matching = [slot for slot in slots if slot.name.strip().casefold() == preferred]
         if preferred and len(matching) == 1:
-            return int(matching[0]["slot"])
-        names = ", ".join(str(slot.get("name") or f"Player {slot.get('slot')}") for slot in slots)
+            return matching[0].slot
+        names = ", ".join(slot.name for slot in slots)
         raise KH3SeedImportError(
             f"{source_path.name} contains multiple KH3 players ({names}). Set the client slot name to one of them, "
             "or import the archive from Save Manager and activate the desired player."
@@ -564,10 +598,9 @@ class KH3SeedImportService:
         source = sources[0]
         try:
             self._report(progress, f"Found {source.name} in ~mods; preparing its KH3 player pak...")
-            requested_slot = None
-            if source.suffix.casefold() == KH3_GENERATED_ARCHIVE_SUFFIX:
-                requested_slot = self._select_archive_slot(source, preferred_slot_name)
-            generated = self._generate_source(source, requested_slot=requested_slot, progress=progress)
+            generated = self._generate_source(
+                source, select_one_player=True, preferred_slot_name=preferred_slot_name, progress=progress,
+            )
             if len(generated) != 1:
                 raise KH3SeedImportError(
                     f"Expected one KH3 player pak from {source.name}, but generated {len(generated)}."
@@ -588,8 +621,9 @@ class KH3SeedImportService:
                 )
             )
             self._report(progress, "Installing the generated KH3 seed pak...")
-            installed = self.run_manager.install_managed_pak_when_none(
+            activation = self.run_manager.activate(
                 managed_run.run_id,
+                require_no_installed_pak=True,
                 save_dir_override=save_dir_override,
                 active_save_seed_id=effective_save_seed_id,
                 active_save_run_id=effective_save_run_id,
@@ -600,11 +634,11 @@ class KH3SeedImportService:
             return KH3SeedPreparationResult(
                 status="installed",
                 source_path=source,
-                installed_run=installed,
-                activated_save_dir=self._activated_save_dir(save_dir_override),
+                installed_run=activation.run,
+                activated_save_dir=activation.save_dir,
                 generated_paks=(generated[0].pak_path.resolve(),),
                 archived_source_path=archived_source,
-                warnings=save_warnings + ((cleanup_warning,) if cleanup_warning else ()),
+                warnings=save_warnings + activation.warnings + ((cleanup_warning,) if cleanup_warning else ()),
             )
         except KH3SeedImportError:
             raise
@@ -708,8 +742,9 @@ class KH3SeedImportService:
                 )
             )
             self._report(progress, "Installing the generated KH3 seed pak...")
-            installed = self.run_manager.install_managed_pak_when_none(
+            activation = self.run_manager.activate(
                 run.run_id,
+                require_no_installed_pak=True,
                 save_dir_override=save_dir_override,
                 active_save_seed_id=effective_save_seed_id,
                 active_save_run_id=effective_save_run_id,
@@ -717,10 +752,10 @@ class KH3SeedImportService:
             return KH3SeedPreparationResult(
                 status="installed",
                 source_path=source_path.resolve(),
-                installed_run=installed,
-                activated_save_dir=self._activated_save_dir(save_dir_override),
+                installed_run=activation.run,
+                activated_save_dir=activation.save_dir,
                 generated_paks=(generated[0].pak_path.resolve(),),
-                warnings=save_warnings,
+                warnings=save_warnings + activation.warnings,
             )
         except KH3SeedImportError as exc:
             logger.warning(
@@ -780,10 +815,9 @@ class KH3SeedImportService:
                 self._report(progress, "Adding the downloaded KH3 seed pak to managed storage...")
                 pak_paths = [source]
             else:
-                requested_slot = None
-                if source.suffix.casefold() == KH3_GENERATED_ARCHIVE_SUFFIX:
-                    requested_slot = self._select_archive_slot(source, expected_slot_name)
-                generated = self._generate_source(source, requested_slot=requested_slot, progress=progress)
+                generated = self._generate_source(
+                    source, select_one_player=True, preferred_slot_name=expected_slot_name, progress=progress,
+                )
                 if len(generated) != 1:
                     raise KH3SeedImportError(
                         f"Expected one KH3 player pak from {source.name}, but generated {len(generated)}."
@@ -826,8 +860,9 @@ class KH3SeedImportService:
                 )
             )
             self._report(progress, "Installing the downloaded KH3 seed pak...")
-            installed = self.run_manager.install_managed_pak_when_none(
+            activation = self.run_manager.activate(
                 run.run_id,
+                require_no_installed_pak=True,
                 save_dir_override=save_dir_override,
                 active_save_seed_id=effective_save_seed_id,
                 active_save_run_id=effective_save_run_id,
@@ -835,10 +870,10 @@ class KH3SeedImportService:
             return KH3SeedPreparationResult(
                 status="installed",
                 source_path=source,
-                installed_run=installed,
-                activated_save_dir=self._activated_save_dir(save_dir_override),
+                installed_run=activation.run,
+                activated_save_dir=activation.save_dir,
                 generated_paks=tuple(pak_paths),
-                warnings=save_warnings,
+                warnings=save_warnings + activation.warnings,
             )
         except KH3SeedImportError as exc:
             logger.warning(

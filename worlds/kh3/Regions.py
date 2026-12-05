@@ -3,27 +3,15 @@ from collections import defaultdict
 from BaseClasses import Entrance, ItemClassification, MultiWorld, Region
 
 from .ColiseumLogic import COLISEUM_WORLD_COMPLETION_SOURCES
-from .Data import LEVEL_UP_XP_SOURCE_REGION_NAMES, LUCKY_EMBLEM_LOGIC_REQUIREMENTS_BY_WORLD
+from .Data import LEVEL_UP_XP_SOURCE_REGION_NAMES, LUCKY_EMBLEM_LOGIC_REQUIREMENTS_BY_WORLD, chest_source_key
 from .Ingredients import INGREDIENT_WORLD_SOURCES
 from .Adversaries import ADVERSARY_WORLDS
-from .Locations import (
-    COMPLETION_LOCATION_NAME,
-    ROCK_TITAN_NO_WALL_RUN_BONUS_LOCATION_ID,
-    ROCK_TITAN_NO_WALL_RUN_BONUS_LOCATION_NAME,
-    ROCK_TITAN_VBONUS_SOURCE_KEY,
-    KH3Location,
-    location_name_to_id,
-)
+from .Locations import COMPLETION_LOCATION_NAME, KH3Location, location_name_to_id
+from .LogicData import SHARED_SKEIN_CHESTS
 from .Space import REGIONS as SPACE_REGIONS
 
 HUB_REGION_NAME = "Garden of Assemblage"
 KEYBLADE_GRAVEYARD_REMIND_SHARED_REGION_NAME = "Keyblade Graveyard / Re Mind Shared Chests"
-KEYBLADE_GRAVEYARD_REMIND_SHARED_SOURCE_KEYS = frozenset({
-    ("TreasureKG", "KG_LBOX_002"),
-    ("TreasureKG", "KG_SBOX_001"),
-    ("TreasureKG", "KG_SBOX_002"),
-    ("TreasureKG", "KG_SBOX_003"),
-})
 
 
 def create_regions(multiworld: MultiWorld, player: int, locations: list[dict],
@@ -38,9 +26,7 @@ def create_regions(multiworld: MultiWorld, player: int, locations: list[dict],
     regions = [menu, hub]
     world_groups = defaultdict(list)
     for location in locations:
-        source_key = (location["source_table"], location["source_id"])
-        if location.get("type") == "music_chest_bonus":
-            source_key = tuple(location["trigger_bridge_key"].split(":", 1))
+        source_key = chest_source_key(location)
         if source_key == ("VBonus", "Vbonus_082") or location.get("trigger_bridge_key") == "VBonus:Vbonus_082":
             # Opening Darkside precedes the hub and needs no portal keyblade.
             hub.locations.append(KH3Location(
@@ -48,7 +34,7 @@ def create_regions(multiworld: MultiWorld, player: int, locations: list[dict],
             continue
         region_name = (
             KEYBLADE_GRAVEYARD_REMIND_SHARED_REGION_NAME
-            if source_key in KEYBLADE_GRAVEYARD_REMIND_SHARED_SOURCE_KEYS
+            if source_key in SHARED_SKEIN_CHESTS
             else location.get('space_zone') or location["world"]
         )
         world_groups[region_name].append(location)
@@ -101,24 +87,10 @@ def create_regions(multiworld: MultiWorld, player: int, locations: list[dict],
                 KH3Location(player, location["name"], location_name_to_id[location["name"]], region)
             )
             if location.get("type") == "adversary":
-                # These optional checks have coarse or incomplete encounter
-                # logic. Keep progression and traps out, for every player.
+                # These optional checks have incomplete encounter/access logic.
+                # Only filler and useful rewards are supported for every player.
                 region.locations[-1].item_rule = lambda item: item.classification in (
                     ItemClassification.filler, ItemClassification.useful)
-                region.locations[-1].progression_allowed = False
-
-        if world_name == "Olympus" and any(
-            (location["source_table"], location["source_id"]) == ROCK_TITAN_VBONUS_SOURCE_KEY
-            for location in world_locations
-        ):
-            region.locations.append(
-                KH3Location(
-                    player,
-                    ROCK_TITAN_NO_WALL_RUN_BONUS_LOCATION_NAME,
-                    ROCK_TITAN_NO_WALL_RUN_BONUS_LOCATION_ID,
-                    region,
-                )
-            )
 
     final_door = Region("Final Door", player, multiworld)
     regions.append(final_door)

@@ -13,6 +13,7 @@ from typing import Any
 
 from ..bridge_support.files import bridge_exists, file_signature, safe_unlink
 from .json_snapshot import freeze_json
+from .run_check_progress import check_counts, run_check_progress_path
 
 
 @dataclass(frozen=True)
@@ -38,8 +39,6 @@ class BridgeInitializationResult:
     location_key_to_id: dict[str, int]
     location_id_to_bridge_key: dict[int, str]
     locations_checked: set[int]
-    has_unreported_observations: bool
-    reused_existing_state: bool = False
 
 
 @dataclass(frozen=True)
@@ -48,7 +47,6 @@ class ObservationResetInput:
 
     bridge_dir: Path
     reason: str
-    checked_locations: set[int]
     locations_checked: set[int]
     location_id_to_bridge_key: dict[int, str]
     goal_complete: bool = False
@@ -62,15 +60,6 @@ class GameStateSyncInput:
     bridge_dir: Path
     location_key_to_id: dict[str, int]
     check_reporting_enabled: bool
-
-
-@dataclass(frozen=True)
-class GameStateSyncResult:
-    """Observable result of one game-state synchronization attempt."""
-
-    processed: bool = False
-    location_ids: frozenset[int] = frozenset()
-    goal_reported: bool = False
 
 
 @dataclass
@@ -211,7 +200,6 @@ class BridgeSyncService:
                 ObservationResetInput(
                     bridge_dir=bridge_dir,
                     reason="connected_bridge_initialized",
-                    checked_locations=source.checked_locations,
                     locations_checked=locations_checked,
                     location_id_to_bridge_key=id_to_key,
                     goal_complete=preserved_goal,
@@ -227,8 +215,6 @@ class BridgeSyncService:
             location_key_to_id=key_to_id,
             location_id_to_bridge_key=id_to_key,
             locations_checked=locations_checked,
-            has_unreported_observations=has_unreported,
-            reused_existing_state=reused_existing_state,
         )
 
     def _can_reuse_existing_state(
@@ -275,11 +261,26 @@ class BridgeSyncService:
         slot_data: dict[str, Any],
         status_payload: dict[str, Any],
         items_payload: dict[str, Any],
+        run_affinity: str = "",
     ) -> None:
         """Publish the three AP-owned bridge files in established order."""
         self._publish_json_if_changed(bridge_dir / "slot_data.json", slot_data)
         self._publish_json_if_changed(bridge_dir / "ap_status.json", status_payload)
         self._publish_json_if_changed(bridge_dir / "ap_items.json", items_payload)
+        if run_affinity and status_payload.get("connected") is True:
+            counts = check_counts(status_payload)
+            seed_name = status_payload.get("seed_name")
+            slot = status_payload.get("slot")
+            if counts is not None and seed_name and type(slot) is int and slot > 0:
+                checked, total = counts
+                path = run_check_progress_path(bridge_dir, run_affinity)
+                try:
+                    self._publish_json_if_changed(path, {
+                        "seed_name": seed_name, "slot": slot,
+                        "checked_location_count": checked, "total_location_count": total,
+                    })
+                except (OSError, UnicodeError) as exc:
+                    self.log_warning("Could not store KH3 run check progress in %s: %s", path, exc)
 
     def _publish_json_if_changed(self, path: Path, payload: dict[str, Any]) -> bool:
         signature = file_signature(path)
@@ -370,26 +371,26 @@ class BridgeSyncService:
             pass
         self.reset_observation_state(source)
 
-    async def synchronize_game_state(self, source: GameStateSyncInput) -> GameStateSyncResult:
+    async def synchronize_game_state(self, source: GameStateSyncInput) -> None:
         """Transport a newer bridge observation to AP exactly once."""
         revision = self._observation_revision
         loaded = self._load_changed_game_state(source.bridge_dir)
         if loaded is None:
-            return GameStateSyncResult()
+            return
         payload, sequence, signature = loaded
         if sequence <= self.last_sequence:
             if self._publication_pending:
                 with self.profile_scope("client:game_state:retry_write_bridge_files"):
                     await self._publish_game_state_progress(sequence, signature)
-                return GameStateSyncResult(processed=True)
+                return
             self.last_file_signature = signature
-            return GameStateSyncResult()
+            return
         if not source.check_reporting_enabled:
-            return GameStateSyncResult()
+            return
         if not await self._guards_allow_checks(sequence, signature):
-            return GameStateSyncResult(processed=True)
+            return
         if revision != self._observation_revision:
-            return GameStateSyncResult()
+            return
 
         location_ids = self._location_ids(
             payload,
@@ -400,18 +401,15 @@ class BridgeSyncService:
             with self.profile_scope("client:game_state:send_location_checks"):
                 await self.send_msgs([{"cmd": "LocationChecks", "locations": sorted(location_ids)}])
             if revision != self._observation_revision:
-                return GameStateSyncResult()
-        goal_reported = False
+                return
         if payload.get("goal_complete") and not self.goal_reported:
             with self.profile_scope("client:game_state:send_goal"):
                 await self.send_msgs([{"cmd": "StatusUpdate", "status": self.goal_status}])
             if revision != self._observation_revision:
-                return GameStateSyncResult()
+                return
             self.goal_reported = True
-            goal_reported = True
         with self.profile_scope("client:game_state:write_bridge_files"):
             await self._publish_game_state_progress(sequence, signature)
-        return GameStateSyncResult(True, frozenset(location_ids), goal_reported)
 
     async def _publish_game_state_progress(self, sequence: int, signature: tuple[int, int]) -> None:
         revision = self._observation_revision
@@ -458,7 +456,7 @@ class BridgeSyncService:
                 "Suppressing KH3 location checks because the installed AP pak does not match this room: %s",
                 self.build_installed_pak_status(),
             )
-            await self._finish_suppressed(sequence, signature)
+            await self._publish_game_state_progress(sequence, signature)
             return False
         with self.profile_scope("client:game_state:save_seed_guard"):
             save_seed_ready = self.refresh_save_seed_guard()
@@ -467,12 +465,9 @@ class BridgeSyncService:
                 "Suppressing KH3 location checks because active KH3 saves do not match this room: %s",
                 self.build_save_seed_status(),
             )
-            await self._finish_suppressed(sequence, signature)
+            await self._publish_game_state_progress(sequence, signature)
             return False
         return True
-
-    async def _finish_suppressed(self, sequence: int, signature: tuple[int, int]) -> None:
-        await self._publish_game_state_progress(sequence, signature)
 
     def _location_ids(
         self,
@@ -483,6 +478,6 @@ class BridgeSyncService:
         for bridge_key in payload.get("checked_locations", []):
             if bridge_key in location_key_to_id:
                 location_ids.add(location_key_to_id[bridge_key])
-            if bridge_key not in location_key_to_id:
+            else:
                 self.log_warning("Ignoring unknown KH3 bridge check key: %s", bridge_key)
         return location_ids

@@ -12,7 +12,7 @@ from pathlib import Path
 from re import Pattern
 from typing import Any
 
-from ..RuntimeSeed import encode_document, metadata_payload, runtime_documents, slot_payload
+from ..RuntimeSeed import encode_document, metadata_payload, slot_payload
 from .seed_paks import kh3_pak_player_name
 
 OFFLINE_BRIDGE_PUBLICATION_MANIFEST_FILE = "offline_bridge_publication.json"
@@ -373,7 +373,7 @@ class OfflineBridgeService:
     ) -> None:
         metadata = metadata_payload(metadata)
         slot_data = slot_payload(slot_data)
-        documents = runtime_documents(dict(metadata, slot_data=slot_data))
+        documents = {"slot_data.json": slot_data}
         encode_document("kh3_ap_seed_metadata.json", metadata)
         previous_status = self._load_previous_status(bridge_dir)
         # A mismatched/unknown owner invalidates receipts as well as checks.
@@ -444,10 +444,6 @@ class OfflineBridgeService:
             metadata_path,
         ):
             self._publish_json_if_changed(metadata_path, metadata)
-        for filename, document in documents.items():
-            if filename != "slot_data.json" and not self._manifest_file_is_current(
-                    reusable_manifest, filename, bridge_dir / filename):
-                self._publish_json_if_changed(bridge_dir / filename, document)
         next_manifest = {
             "format": OFFLINE_BRIDGE_PUBLICATION_MANIFEST_FORMAT,
             "version": OFFLINE_BRIDGE_PUBLICATION_MANIFEST_VERSION,

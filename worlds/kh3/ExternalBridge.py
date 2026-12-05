@@ -29,12 +29,12 @@ from .bridge_support.paths import (
     SLOT_DATA_FILE,
     bridge_sidecar_path,
 )
+from .bridge_support.runtime_snapshots import native_process_pid
 from .bridge_support.time import parse_utc_datetime
 from .BridgeSession import KH3BridgeSession
 from .platform_support import process_status as _process_status
 from .platform_support.save_paths import default_save_directory, normalize_save_directory
 from .RuntimeProfiler import configure_python_profiler, record_python_profile_sample
-from .RuntimeReader import KH3RuntimeSavepointReader
 from .transport.pipe_transport import transport_for
 
 _subprocess_stdout_text = _process_status._subprocess_stdout_text
@@ -46,10 +46,6 @@ _get_process_status_windows_api = _process_status._get_process_status_windows_ap
 
 KH3_PROCESS_NAME = os.environ.get("KH3_PROCESS_NAME", "KINGDOM HEARTS III.exe")
 KH3_PROCESS_STATUS_CACHE_SECONDS = float(os.environ.get("KH3_PROCESS_STATUS_CACHE_SECONDS", "5"))
-KH3_BRIDGE_STATUS_HEARTBEAT_INTERVAL_SECONDS = float(
-    os.environ.get("KH3_BRIDGE_STATUS_HEARTBEAT_INTERVAL_SECONDS", "10")
-)
-GARDEN_OF_ASSEMBLAGE_RUNTIME_MAP_NAMES = ("GoA_01", "GoA_02")
 
 
 def is_process_running(process_name: str) -> bool:
@@ -73,12 +69,6 @@ def is_process_running(process_name: str) -> bool:
     except (OSError, subprocess.SubprocessError):
         return False
     return process_name.casefold() in _subprocess_stdout_text(result).casefold()
-
-
-class BridgeBackend(Protocol):
-    """Runnable external bridge backend compatibility contract."""
-
-    def run(self, session: KH3BridgeSession, status_writer: "BridgeRuntimeStatusWriter | None" = None) -> int: ...
 
 
 class BridgeReporter(Protocol):
@@ -123,7 +113,6 @@ class BridgeRuntimeStatusWriter:
         self._kh3_process_status: dict[str, Any] = {"running": False}
         self._kh3_process_status_checked_at: datetime | None = None
         self._last_write_signature: str | None = None
-        self._last_write_monotonic = 0.0
 
     def _get_cached_kh3_process_status(self) -> dict[str, Any]:
         now = datetime.now(timezone.utc)
@@ -162,12 +151,7 @@ class BridgeRuntimeStatusWriter:
             sort_keys=True,
             separators=(",", ":"),
         )
-        now = time.monotonic()
-        if (
-            not force
-            and signature == self._last_write_signature
-            and now - self._last_write_monotonic < KH3_BRIDGE_STATUS_HEARTBEAT_INTERVAL_SECONDS
-        ):
+        if not force and signature == self._last_write_signature:
             return
         atomic_write_json(
             self.path,
@@ -191,7 +175,6 @@ class BridgeRuntimeStatusWriter:
             },
         )
         self._last_write_signature = signature
-        self._last_write_monotonic = now
 
     def mark_starting(self) -> None:
         self._write("starting", force=True)
@@ -200,6 +183,7 @@ class BridgeRuntimeStatusWriter:
         self._write("running", force=True)
 
     def heartbeat(self, message: str | None = None) -> None:
+        """Observe current process and bridge state and publish any change."""
         self._write("running", message)
 
     def mark_stopped(self) -> None:
@@ -426,8 +410,9 @@ class SaveFilesBackend:
                     if status_writer is not None:
                         status_writer.heartbeat("watching_native_channels")
                     status = load_optional_json_view(session.bridge_dir / BRIDGE_RUNTIME_STATUS_FILE) or {}
-                    binding = (status.get("kh3_process_pid"), file_signature(session.bridge_dir / SLOT_DATA_FILE))
-                    consume("runtime_receipt_ack_event.json", self._apply_runtime_item_apply_event_if_present, binding)
+                    binding = (native_process_pid(status), file_signature(session.bridge_dir / SLOT_DATA_FILE))
+                    consume("runtime_receipt_ack_event.json", self._apply_runtime_item_apply_event_if_present, binding,
+                            "runtime_reconciliation_state.json")
                     consume("runtime_ap_message_result.json", self._consume_runtime_ap_message_result_if_present, binding)
                     consume("runtime_loot_event.json", self._apply_runtime_loot_event_if_present, binding)
                     consume("runtime_notification_event.json", self._apply_native_notification_if_present, binding)
@@ -539,6 +524,8 @@ class SaveFilesBackend:
             return None
         session.runtime_item_apply_event_key(payload)
         result = session.apply_runtime_item_apply_event(payload)
+        if result.get("status") == "awaiting_native_context":
+            return result
         if result.get("status") == "duplicate_event":
             acknowledge_pipe_event(runtime_item_apply_path, payload)
             return result
@@ -569,6 +556,8 @@ class RuntimeSavepointBackend:
         self.reporter = reporter or _default_reporter()
 
     def run(self, session: KH3BridgeSession, status_writer: BridgeRuntimeStatusWriter | None = None) -> int:
+        from .RuntimeReader import KH3RuntimeSavepointReader
+
         reader = KH3RuntimeSavepointReader(
             save_dir=self.save_dir,
             process_name=self.process_name,

@@ -15,8 +15,20 @@ import uuid
 from pathlib import Path
 
 MAGIC = b"K3W1"
-HEADER = 36
+DIGEST_BYTES = hashlib.sha256().digest_size
+HEADER = len(MAGIC) + DIGEST_BYTES
+RECORD_LENGTH = struct.Struct("<I")
+DELTA_BOUNDS = struct.Struct("<II")
+MIN_RECORD_BODY_BYTES = DIGEST_BYTES + DELTA_BOUNDS.size
 MAX_WAL = 4 * 1024 * 1024
+GENERATION_ID_HEX_CHARS = 32
+DELTA_SCAN_CHUNK_BYTES = 64 * 1024
+MIN_JOURNAL_SNAPSHOT_BYTES = 64 * 1024
+MAX_JOURNAL_DELTA_RATIO = 0.75
+MAX_JOURNAL_RECORDS = 64
+REPLACE_ATTEMPTS = 10
+REPLACE_RETRY_STEP_SECONDS = 0.05
+REPLACE_RETRY_MAX_SECONDS = 0.5
 INCREMENTAL = frozenset({"ap_items.json"})
 GENERATION_PREFIX = b'{"_kh3_checkpoint_id":"'
 
@@ -31,7 +43,7 @@ def snapshot_bytes(path: Path, value: bytes) -> bytes:
 
 
 def payload_bytes(base: bytes) -> bytes:
-    offset = len(GENERATION_PREFIX) + 32
+    offset = len(GENERATION_PREFIX) + GENERATION_ID_HEX_CHARS
     if base.startswith(GENERATION_PREFIX) and base[offset:offset + 1] == b'"':
         if base[offset + 1:offset + 2] == b",":
             return b"{" + base[offset + 2:]
@@ -53,7 +65,7 @@ def byte_delta(old: bytes, new: bytes) -> bytes:
     def edge(limit, reverse=False):
         matched = 0
         while matched < limit:
-            size = min(65536, limit - matched)
+            size = min(DELTA_SCAN_CHUNK_BYTES, limit - matched)
             if reverse:
                 left = old[len(old) - matched - size:len(old) - matched]
                 right = new[len(new) - matched - size:len(new) - matched]
@@ -74,16 +86,16 @@ def byte_delta(old: bytes, new: bytes) -> bytes:
         return matched
     prefix = edge(min(len(old), len(new)))
     suffix = edge(min(len(old), len(new)) - prefix, reverse=True)
-    return struct.pack("<II", prefix, suffix) + new[prefix:len(new) - suffix if suffix else len(new)]
+    return DELTA_BOUNDS.pack(prefix, suffix) + new[prefix:len(new) - suffix if suffix else len(new)]
 
 
 def apply_delta(old: bytes, delta: bytes) -> bytes:
-    if len(delta) < 8:
+    if len(delta) < DELTA_BOUNDS.size:
         raise ValueError("Truncated KH3 checkpoint delta")
-    prefix, suffix = struct.unpack_from("<II", delta)
+    prefix, suffix = DELTA_BOUNDS.unpack_from(delta)
     if prefix + suffix > len(old):
         raise ValueError("Invalid KH3 checkpoint delta bounds")
-    return old[:prefix] + delta[8:] + (old[-suffix:] if suffix else b"")
+    return old[:prefix] + delta[DELTA_BOUNDS.size:] + (old[-suffix:] if suffix else b"")
 
 
 def replace_bytes(path: Path, data: bytes) -> None:
@@ -94,14 +106,14 @@ def replace_bytes(path: Path, data: bytes) -> None:
             output.write(data)
             output.flush()
             os.fsync(output.fileno())
-        for attempt in range(10):
+        for attempt in range(REPLACE_ATTEMPTS):
             try:
                 os.replace(temporary, path)
                 return
             except PermissionError:
-                if attempt == 9:
+                if attempt == REPLACE_ATTEMPTS - 1:
                     raise
-                time.sleep(min(.5, .05 * (attempt + 1)))
+                time.sleep(min(REPLACE_RETRY_MAX_SECONDS, REPLACE_RETRY_STEP_SECONDS * (attempt + 1)))
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -148,16 +160,18 @@ class Checkpoint:
         if data[:HEADER] != MAGIC + self.digest:
             return  # checkpoint won the atomic replacement race, or external reset
         self.active = True
-        while self.end + 4 <= len(data):
-            size, = struct.unpack_from("<I", data, self.end)
-            if size < 40 or size > MAX_WAL:
+        while self.end + RECORD_LENGTH.size <= len(data):
+            size, = RECORD_LENGTH.unpack_from(data, self.end)
+            if size < MIN_RECORD_BODY_BYTES or size > MAX_WAL:
                 raise JournalError(f"Invalid KH3 checkpoint journal: {self.wal}")
-            end = self.end + 4 + size
+            digest_start = self.end + RECORD_LENGTH.size
+            body_start = digest_start + DIGEST_BYTES
+            end = digest_start + size
             if end > len(data):
                 break  # only an incomplete final append may be discarded
-            expected = data[self.end + 4:self.end + 36]
+            expected = data[digest_start:body_start]
             try:
-                body = data[self.end + 36:end]
+                body = data[body_start:end]
                 value = apply_delta(self.value, body)
                 if hashlib.sha256(value).digest() != expected:
                     raise ValueError("Checksum mismatch")
@@ -170,18 +184,18 @@ class Checkpoint:
     def write(self, value: bytes) -> None:
         if value == self.value:
             return
-        delta = byte_delta(self.value, value) if len(value) >= 65536 else b""
-        size = 32 + len(delta)
-        if (self.path.name not in INCREMENTAL or not delta or size > len(value) * .75
-                or self.count >= 64 or self.end + size + 4 > MAX_WAL):
+        delta = byte_delta(self.value, value) if len(value) >= MIN_JOURNAL_SNAPSHOT_BYTES else b""
+        size = DIGEST_BYTES + len(delta)
+        if (self.path.name not in INCREMENTAL or not delta or size > len(value) * MAX_JOURNAL_DELTA_RATIO
+                or self.count >= MAX_JOURNAL_RECORDS or self.end + size + RECORD_LENGTH.size > MAX_WAL):
             self.compact(value)
             return
         # truncate any uncommitted tail before appending. ACK/publication occurs
         # only after this fsync returns successfully.
-        self._append(struct.pack("<I", size) + hashlib.sha256(value).digest() + delta)
+        self._append(RECORD_LENGTH.pack(size) + hashlib.sha256(value).digest() + delta)
         self.value = value
         self.count += 1
-        self.end += 4 + size
+        self.end += RECORD_LENGTH.size + size
         self.active = True
 
 

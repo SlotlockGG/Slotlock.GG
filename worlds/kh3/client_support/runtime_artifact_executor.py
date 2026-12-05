@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from ..kh02.host_runtime import provision_host
 from ..platform_support.game_discovery import kh3_win64_dir_from_root
 from ..platform_support.runtime_install import install_kh3_runtime_files, write_probe_config
 from .runtime_artifact_service import (
@@ -95,6 +96,12 @@ class RuntimeArtifactExecutor:
         try:
             write_probe_config(action.path, action.bridge_dir)
             self._client.invalidate_runtime()
+            from ..installer_support.paths import probe_config_path, path_specific_probe_config_path
+            root = self._client.root()
+            if action.path == probe_config_path(root):
+                active = path_specific_probe_config_path(root)
+                if active is not None and active != action.path:
+                    write_probe_config(active, action.bridge_dir)
             logger.info("Updated KH3APProbeCpp config for bridge directory: %s", action.bridge_dir)
         except OSError as exc:
             logger.warning("Could not update KH3APProbeCpp config at %s: %s", action.path, exc)
@@ -111,6 +118,7 @@ class RuntimeArtifactExecutor:
         try:
             result = install_kh3_runtime_files(self._client.root(), self._client.bridge())
             if result.get("status") not in {"missing_kh3", "error"}:
+                provision_host(self._client.root())
                 self._install_uobject_config()
         finally:
             self._client.invalidate_runtime()
@@ -123,8 +131,7 @@ class RuntimeArtifactExecutor:
         try:
             pool_config = install_uobject_config(self._client.saves())
             logger.info(
-                "KH3 UObject capacity configured to %s in %s. "
-                "Applies on next game start; use Read UObjects in KH3 Debug to verify.",
+                "KH3 UObject capacity configured to %s in %s. Applies on the next game start.",
                 f"{pool_config['configured_capacity']:,}",
                 pool_config["path"],
             )

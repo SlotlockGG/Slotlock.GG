@@ -14,73 +14,100 @@ from Options import (
 )
 
 from .BossCatalog import BOSS_BLACKLIST_CATALOG_KEYS, BOSS_BLACKLIST_KEYS, BOSS_BLACKLIST_LABELS
+from .MoMSongCatalog import MOM_SELECTOR_KEYS, MOM_SONG_CATALOG
 
 from .Data import (
     ALL_GOAL_KEY_ITEM_NAMES,
-    SEVEN_HEART_PIECES_GOAL,
-    THREE_PROOFS_GOAL,
+    CHARACTER_STYLE_ITEM_NAMES,
+    KEYBLADE_STYLE_ITEM_NAMES,
+    PORTAL_KEYBLADE_ITEM_NAMES,
+    PORTAL_KEYBLADE_REGION_LOCKS,
+    PORTAL_PARTY_ITEM_NAMES,
+    PORTAL_PARTY_REGION_LOCKS,
     VANILLA_LOCATION_POOL_VALUE,
     goal_key_item_counts,
 )
 
 
-RANDOMIZER_POOL_OPTION_NAMES = (
-    "olympus_pool",
-    "twilight_town_pool",
-    "toy_box_pool",
-    "kingdom_of_corona_pool",
-    "monstropolis_pool",
-    "hundred_acre_wood_pool",
-    "arendelle_pool",
-    "san_fransokyo_pool",
-    "the_caribbean_pool",
-    "keyblade_graveyard_pool",
-    "remind_pool",
-    "dark_world_pool",
-    "unreality_pool",
-    "equipment_abilities_pool",
-    "data_battle_rewards_pool",
+RUNTIME_SLOT_OPTION_NAMES = (
+    "portal_unlocks",
+    "ally_characters",
+    "gate_opener_count",
+    "include_space",
+    "include_grindy_space_missions",
+    "include_space_superbosses",
     "synthesis_pool",
     "photo_missions_pool",
     "keyblade_upgrade_rewards_pool",
-    "fullcourse_abilities_pool",
-    "lucky_emblems_pool",
-    "flantastic_flans_pool",
-    "verum_rex_pool",
-    "festival_dance_pool",
-    "frozen_slider_pool",
-    "flash_tracer_course_a_pool",
-    "flash_tracer_course_b_pool",
-    "battlegates_pool",
-    "base_sora_stats_pool",
-    "level_up_stats_pool",
-    "keyblade_enhance_stats_pool",
-    "equipment_stats_pool",
-    "food_effect_stats_pool",
-    "enemies_pool",
-    "bosses_pool",
-    "party_members_pool",
-)
-
-RANDOMIZER_EXCEPTION_OPTION_NAMES = (
-    "default_base_abilities",
-    "junk_classic_kingdom_reward",
-    "junk_golden_herc_rewards",
-    "allow_all_stats",
-    "allow_negative_stats",
-    "default_data_battles",
-    "default_end_game_battles",
-    "default_yozora_battle",
-    "enemy_chaos",
-    "party_chaos",
-)
-
-RANDOMIZER_LIMITER_OPTION_NAMES = (
-    "level_up_limit",
-    "lucky_emblem_limit",
     "moogle_synthesis_limit",
-    "exp_multiplier",
+    "heart_piece_count",
+    "worlds_required",
+    "battle_level_mode",
+    "lucky_emblems_per_check",
+    "classic_kingdom_checks",
+    "kh02_enabled",
+    "kh02_challenges",
+    "festival_dance_max_rank",
+    "verum_rex_max_rank",
+    "frozen_slider_max_rank",
+    "flash_tracer_course_a_max_rank",
+    "flash_tracer_course_b_max_rank",
+    "ingredients",
+    "exclude_caribbean_ingredients",
+    "olympus_coliseum_pool",
+    "music_chest_count",
+    "music_chest_vanilla_conversion",
+    "melody_of_memory_song_whitelist",
+    "melody_of_memory_song_blacklist",
+    "chestsanity",
+    "roxas_chestsanity",
+    "junk_san_fransokyo_chests",
+    "junk_the_caribbean_chests",
+    "melody_of_memory_difficulty",
+    "melody_of_memory_party",
+    "melody_of_memory_play_style",
+    "melody_of_memory_starting_item",
+    "battle_level_offset",
+    "ultima_weapon_mode",
+    "ultima_weapon_shard_count",
+    "moogle_shop_checks",
+    "moogle_shop_price",
+    "trap_percentage",
+    "auto_skip_cutscenes",
+    "auto_equip_essential_abilities",
+    "color_randomization",
+    "music_shuffle",
+    "include_custom_music",
+    "form_themes",
+    "map_overlay_keybinds",
+    "map_overlay_enabled",
+    "song_display",
+    "hide_locked_chest_icons",
+    "map_chest_icons",
+    "map_emblem_icons",
+    "map_ingredient_icons",
+    "minimap_icons",
+    "large_map_icons",
+    "skip_guardians_and_mickey_walk",
+    "skip_collecting_kairi_heart_pieces",
+    "faster_sora_collection",
+    "faster_lich_sequence",
+    "fast_union_cross",
+    "fast_dance_minigame",
+    "fast_beat_of_lead",
+    "fun_10k_heartless",
+    "dark_baymax_phase_1_skip",
+    "max_level_ship",
+    "death_link",
+    "death_link_amnesty",
+    "fast_death_link",
+    "wall_run_mode",
+    "stylesanity",
+    "start_with_magic",
+    "start_with_links",
+    "start_with_attraction_flow",
 )
+
 
 RANDOMIZER_POOL_NAMES = {
     "olympus_pool": "Olympus",
@@ -134,11 +161,9 @@ RANDOMIZER_LIMITER_NAMES = {
 RANDOMIZER_QOL_NAMES = {
     "easier_mini_ufo": ("Bosses", "Easier Mini-UFO"),
     "faster_raging_vulture": ("Bosses", "Faster Raging Vulture"),
-    "faster_lich_sequence": ("Bosses", "Faster Lich Sequence"),
     "dark_baymax_phase_1_skip": ("Bosses", "Dark Baymax Phase 1 Skip"),
     "frozen_chase_skip": ("Events", "Frozen Chase Skip"),
     "faster_crab_collection": ("Events", "Faster Crab Collection"),
-    "faster_sora_collection": ("Events", "Faster Sora Collection"),
     "guardians_of_light_skip": ("Events", "Guardians of Light Skip"),
     "max_level_ship": ("Items", "Max Level Ship"),
 }
@@ -175,6 +200,13 @@ DEFAULT_HINT_CHECKS = (
     "Ability: Second Chance",
     "Ability: Withstand Combo",
     "Ability: Doubleflight",
+    *sorted(PORTAL_KEYBLADE_ITEM_NAMES),
+    *sorted(PORTAL_PARTY_ITEM_NAMES),
+    *(
+        name for name in KEYBLADE_STYLE_ITEM_NAMES
+        if name.removeprefix("Unlock Style: ") in PORTAL_KEYBLADE_ITEM_NAMES
+    ),
+    *CHARACTER_STYLE_ITEM_NAMES,
 )
 
 GOAL_MANAGED_HINT_CHECKS = frozenset(ALL_GOAL_KEY_ITEM_NAMES)
@@ -194,17 +226,26 @@ HINT_CHECK_KEYS = tuple(sorted(
 ))
 
 
-class Goal(Choice):
+class HeartPieceCount(Range):
+    """Number of Heart Pieces in the pool. Collect all of them to open Portal 1.
+    Victory requires defeating Master Xehanort.
     """
-    Selects the key items that open the final door. Victory is reported only
-    after defeating Master Xehanort and reaching the post-fight ending
-    cutscene.
-    """
+    display_name = "Heart Pieces Required"
+    range_start = 3
+    range_end = 30
+    default = 7
 
-    display_name = "Goal"
-    option_three_proofs = 0
-    option_seven_heart_pieces = 1
-    default = option_three_proofs
+
+class WorldsRequired(Range):
+    """Completed worlds required alongside all Heart Pieces to open the Goal Portal.
+    Counts Olympus, Twilight Town, Toy Box, Kingdom of Corona, Monstropolis,
+    Arendelle, The Caribbean, San Fransokyo, and the KH3 Dark Aqua fight.
+    Zero disables the world completion requirement.
+    """
+    display_name = "Worlds Required"
+    range_start = 0
+    range_end = 7
+    default = 0
 
 
 class LuckyEmblemsPerCheck(NamedRange):
@@ -247,17 +288,15 @@ class KeybladeLevels(Choice):
         return cls.display_names.get(value, super().get_option_name(value))
 
 
-class Stylesanity(Choice):
+class Stylesanity(DefaultOnToggle):
     """
-    On: each Keyblade requires its own style unlock item.
+    On: each Keyblade requires its own style unlock item. Available KH3 Combat
+    Allies also shuffle Spellweaver for Aqua and Seven Wishes for Kairi.
     Off: Sora starts with Style Change owned and equipped, enabling styles for
-    every Keyblade.
+    every Keyblade and both Combat Allies.
     """
 
     display_name = "Stylesanity"
-    option_off = 0
-    option_on = 1
-    default = option_on
 
 
 class UltimaWeaponMode(Choice):
@@ -291,16 +330,24 @@ class UltimaWeaponShardCount(Range):
 
 
 class Chestsanity(Toggle):
-    """Assign a random Keyblade requirement to every chest in randomized worlds.
-    Melody chests take priority and never require a Keyblade. Junk world pools
-    are excluded. Chests use the required blade's colors.
+    """Assign a random Keyblade requirement to every chest.
+    Melody chests do not require a Keyblade.
     With Keyblade portal unlocks, chest keys are Classic Tone, Grand Chef, and
     Hunny Spout. With character portal unlocks, chest keys are the Keyblades
-    normally used for world doors. Pandora's Power and Ultima Weapon are excluded.
-    Ownership is sufficient; map icons appear only for owned chest keys.
+    normally used for world doors. With mixed portal unlocks, chest keys are
+    Classic Tone, Grand Chef, Hunny Spout, and any world Keyblade whose portal
+    opens with a party member.
     """
 
     display_name = "Chestsanity"
+
+
+class RoxasChestsanity(Toggle):
+    """With Chestsanity enabled, playing as Roxas can open Oathkeeper and
+    Oblivion locked chests without owning their required Keyblade. Off by default.
+    """
+
+    display_name = "Roxas Chestsanity"
 
 
 class JunkSanFransokyoChests(Toggle):
@@ -322,7 +369,7 @@ class JunkTheCaribbeanChests(Toggle):
 class TrapPercentage(Range):
     """
     Percentage of remaining filler items replaced by KH3 traps. Trap types are
-    selected with equal probability between Sneeze Trap and Burn Trap.
+    selected with equal probability between Sneeze Trap, Burn Trap, Stun Trap, King Mickey Trap, and Betrayal Trap.
     """
 
     display_name = "Trap Percentage"
@@ -336,8 +383,8 @@ class KH3LocationPoolMode(Choice):
     Controls how a KH3 randomizer item pool participates in item placement.
 
     `randomize` uses these checks normally. `junk` allows only filler or traps.
-    Excess KH3 useful and progression items are granted in starting inventory
-    when the normal checks run out.
+    Generation can fail if the room has too few checks for its useful and
+    progression items.
     """
 
     option_randomize = 2
@@ -346,9 +393,7 @@ class KH3LocationPoolMode(Choice):
     default = option_randomize
     choice_descriptions = {
         "randomize": "Shuffle this pool's rewards into the randomized KH3/AP item placement.",
-        "junk": (
-            "Allow only filler or traps; grant excess KH3 items in starting inventory."
-        ),
+        "junk": "Allow only filler or traps. Keep enough normal checks for the room's other rewards.",
     }
 
 
@@ -463,8 +508,7 @@ class EquipmentAbilitiesPool(KH3LocationPoolMode):
     """
     Vanilla keeps the original abilities attached to each piece of equipment.
     Randomize shuffles existing abilities between equipment ability slots.
-    Junk replaces them with utility abilities. Abilities remain attached to
-    equipment; this does not add AP checks or change stats or upgrade rewards.
+    Junk replaces them with utility abilities.
     """
 
     display_name = "Equipment Abilities Pool"
@@ -485,8 +529,7 @@ class DataBattleRewardsPool(KH3LocationPoolMode):
 class SynthesisPool(KH3LocationPoolMode):
     """Vanilla keeps normal synthesis. Randomize adds a one-time AP reward for
     the first successful craft of each ordinary recipe. Crafted items remain
-    available normally. Junk allows only filler or traps, never progression or
-    useful items, even when other pools need extra placement slots.
+    available normally.
     """
 
     display_name = "Synthesis Pool"
@@ -498,9 +541,7 @@ class PhotoMissionsPool(SynthesisPool):
     """Vanilla keeps normal photo missions. Randomize adds one AP reward when
     each included photo mission is completed. Photos requiring a world set to
     Junk are omitted, including the teammate photo if any of its required worlds
-    is Junk. Junk allows only filler or traps,
-    never progression or useful items, even
-    when other pools need extra placement slots.
+    is Junk.
     """
 
     display_name = "Photo Missions Pool"
@@ -509,7 +550,7 @@ class PhotoMissionsPool(SynthesisPool):
 class KeybladeUpgradeRewardsPool(SynthesisPool):
     """Vanilla keeps Keyblade upgrade abilities. Randomize replaces each
     upgrade ability with an AP check requiring that Keyblade and its level.
-    Junk allows only filler or traps.
+    
     """
 
     display_name = "Keyblade Upgrade Rewards Pool"
@@ -518,7 +559,7 @@ class KeybladeUpgradeRewardsPool(SynthesisPool):
 class FullcourseAbilitiesPool(KH3LocationPoolMode):
     """Vanilla keeps the original full-course meal abilities. Randomize shuffles
     them between full-course entries. Junk replaces them with utility abilities.
-    These remain meal bonuses; this does not add AP checks or change food stats.
+    These remain meal bonuses.
     """
 
     display_name = "Fullcourse Abilities Pool"
@@ -532,9 +573,7 @@ class FullcourseAbilitiesPool(KH3LocationPoolMode):
 
 
 class LuckyEmblemsPool(KH3LocationPoolMode):
-    """Randomize allows normal Lucky Emblem rewards. Junk allows only filler
-    or traps, never progression or useful items, even when other pools need
-    extra placement slots.
+    """Randomize allows normal Lucky Emblem rewards.
     """
 
     display_name = "Lucky Emblems Pool"
@@ -547,7 +586,7 @@ class LuckyEmblemsPool(KH3LocationPoolMode):
 
 class FlantasticFlansPool(KH3LocationPoolMode):
     """Seven AP checks for the Flantastic Seven's one-time high-score rewards.
-    Fruit rewards remain native. Junk allows only filler or traps.
+    Fruit rewards remain native. 
     """
 
     display_name = "Flantastic Flans Pool"
@@ -556,7 +595,7 @@ class FlantasticFlansPool(KH3LocationPoolMode):
 
 class VerumRexPool(KH3LocationPoolMode):
     """Controls the one-time AP ability and item rewards from Verum Rex.
-    Randomize allows normal placements; junk allows only filler or traps.
+    Randomize allows normal placements; 
     The maximum AP rank is set separately.
     """
 
@@ -566,7 +605,7 @@ class VerumRexPool(KH3LocationPoolMode):
 
 class FestivalDancePool(KH3LocationPoolMode):
     """Controls the one-time AP ability and item rewards from Festival Dance.
-    Randomize allows normal placements; junk allows only filler or traps.
+    Randomize allows normal placements; 
     The maximum AP rank is set separately.
     """
 
@@ -576,7 +615,7 @@ class FestivalDancePool(KH3LocationPoolMode):
 
 class FrozenSliderPool(KH3LocationPoolMode):
     """Controls the one-time AP ability and item rewards from Frozen Slider.
-    Randomize allows normal placements; junk allows only filler or traps.
+    Randomize allows normal placements; 
     The maximum AP rank is set separately.
     Also controls both all-treasures rewards, which have no rank cap.
     """
@@ -587,7 +626,7 @@ class FrozenSliderPool(KH3LocationPoolMode):
 
 class FlashTracerCourseAPool(KH3LocationPoolMode):
     """Controls the one-time AP ability and item rewards from Flash Tracer Course A.
-    Randomize allows normal placements; junk allows only filler or traps.
+    Randomize allows normal placements; 
     The maximum AP rank is set separately.
     """
 
@@ -597,7 +636,7 @@ class FlashTracerCourseAPool(KH3LocationPoolMode):
 
 class FlashTracerCourseBPool(KH3LocationPoolMode):
     """Controls the one-time AP ability and item rewards from Flash Tracer Course B.
-    Randomize allows normal placements; junk allows only filler or traps.
+    Randomize allows normal placements; 
     The maximum AP rank is set separately.
     """
 
@@ -608,9 +647,9 @@ class FlashTracerCourseBPool(KH3LocationPoolMode):
 class FestivalDanceMaxRank(Choice):
     """Highest Festival Dance rank eligible for normal AP rewards.
     Ranks above this are restricted to filler or traps, including the A-rank
-    ability and first-A bonus. Junk restricts every dance reward. Ranks at or
+    ability and first-A bonus. Ranks at or
     below the limit still follow Festival Dance Pool. Higher scores also clear all
-    lower tiers. Festival Dance has no S rank.
+    lower tiers.
     """
 
     display_name = "Festival Dance Maximum AP Rank"
@@ -629,9 +668,9 @@ class FestivalDanceMaxRank(Choice):
 class VerumRexMaxRank(FestivalDanceMaxRank):
     """Highest Verum Rex rank eligible for normal AP rewards.
     Ranks above this are restricted to filler or traps, including the A-rank
-    ability and first-A bonus. Junk restricts every Verum Rex reward. Ranks at
+    ability and first-A bonus. Ranks at
     or below the limit still follow Verum Rex Pool. Higher scores also clear
-    all lower tiers. Verum Rex has no S rank.
+    all lower tiers.
     """
 
     display_name = "Verum Rex Maximum AP Rank"
@@ -640,9 +679,9 @@ class VerumRexMaxRank(FestivalDanceMaxRank):
 class FrozenSliderMaxRank(FestivalDanceMaxRank):
     """Highest Frozen Slider rank eligible for normal AP rewards.
     Higher ranks are restricted to filler or traps, including the A-rank
-    ability and first-A bonus. Junk restricts all ranked rewards. Ranks at or
+    ability and first-A bonus. Ranks at or
     below the limit follow Frozen Slider Pool. Higher scores clear all lower tiers.
-    Treasure collection rewards are unaffected. There is no S-rank prize.
+    Treasure collection rewards are unaffected.
     """
 
     display_name = "Frozen Slider Maximum AP Rank"
@@ -651,9 +690,9 @@ class FrozenSliderMaxRank(FestivalDanceMaxRank):
 class FlashTracerCourseAMaxRank(FestivalDanceMaxRank):
     """Highest Flash Tracer Course A rank eligible for normal AP rewards.
     Higher ranks are restricted to filler or traps, including the A-rank
-    ability and first-A bonus. Junk restricts all ranked rewards. Ranks at or
+    ability and first-A bonus. Ranks at or
     below the limit follow Flash Tracer Course A Pool. Higher scores clear all lower tiers.
-    Course B is configured separately. There is no S-rank prize.
+    Course B is configured separately.
     """
 
     display_name = "Flash Tracer Course A Maximum AP Rank"
@@ -662,12 +701,38 @@ class FlashTracerCourseAMaxRank(FestivalDanceMaxRank):
 class FlashTracerCourseBMaxRank(FestivalDanceMaxRank):
     """Highest Flash Tracer Course B rank eligible for normal AP rewards.
     Higher ranks are restricted to filler or traps, including the A-rank
-    ability and first-A bonus. Junk restricts all ranked rewards. Ranks at or
+    ability and first-A bonus. Ranks at or
     below the limit follow Flash Tracer Course B Pool. Higher scores clear all lower tiers.
-    Course A is configured separately. There is no S-rank prize.
+    Course A is configured separately.
     """
 
     display_name = "Flash Tracer Course B Maximum AP Rank"
+
+
+class AllyCharacters(DefaultOnToggle):
+    """Award playable Roxas after Keyblade Graveyard with Oblivion and Oathkeeper
+    owned, Kairi after Re Mind,
+    Riku after all Data battles, and Aqua after 0.2 (when enabled).
+    Off disables Combat Allies and
+    removes their completion rewards and dedicated style items.
+    """
+    display_name = "Ally Characters"
+
+
+class KH02Enabled(Toggle):
+    """Enable the 0.2 chapter, including its 40 chest and 8 boss checks.
+    Requires 0.2 from Kingdom Hearts 2.8 on Steam or Epic Games Store.
+    Off disables all 0.2 content, including challenges, and keeps the normal
+    Dark World route.
+    """
+    display_name = "0.2 Enabled (Experimental)"
+
+
+class KH02Challenges(DefaultOnToggle):
+    """Add 51 0.2 challenges as checks when 0.2 Enabled is on.
+    Off keeps the 0.2 chapter's chest and boss checks.
+    """
+    display_name = "0.2 Challenges (Experimental)"
 
 
 class AdversaryChecks(Toggle):
@@ -675,7 +740,7 @@ class AdversaryChecks(Toggle):
     Only filler and useful items can be placed here, including foreign items.
     Boss-only enemies and unverified Sniper are excluded. Journal variants share
     a check. Counts follow the actual defeated enemy under enemy randomization;
-    randomized encounters may make some optional checks unavailable.
+    randomized encounters may make some optional checks unavailable. (Only junk atm)
     """
     display_name = "Adversary Checks"
 
@@ -685,8 +750,6 @@ class Ingredients(Choice):
     first field acquisition of each ingredient. Ingredientsanity+ instead adds
     checks for individual pickup spots, excluding one-time tutorial pickups.
     Known chance % spots contain junk only. Defaults to Off.
-    IF YOU RUN THIS IN A SYNC AND YOU DONT KNOW WHAT YOU'RE DOING, YOU WILL FEEL 
-    MY WRATH AS THIS ADDS 300 CHECKS.
     """
     display_name = "Ingredients"
     option_off = 0
@@ -703,12 +766,16 @@ class Ingredients(Choice):
         return {0: "Off", 1: "Ingredientsanity", 2: "Ingredientsanity+"}[value]
 
 
+class ExcludeCaribbeanIngredients(Toggle):
+    """Exclude The Caribbean's ingredient pickups from Ingredientsanity and Ingredientsanity+."""
+    display_name = "Exclude Caribbean Ingredients"
+
+
 class ClassicKingdomChecks(Choice):
     """
     High Score adds one check per Classic Kingdom game (23 total). Record a
     score during this seed to earn each check; no minimum score is required.
-    Quitting before a result is recorded does not count. The Classic Tone
-    reward remains a separate randomized check in every mode.
+    Quitting before a result is recorded does not count.
     """
 
     display_name = "Classic Kingdom Checks"
@@ -722,8 +789,7 @@ class OlympusColiseumPool(KH3LocationPoolMode):
     Controls Archipelago integration for the third-party Olympus Coliseum mod.
     Off disables this integration: the mod is optional. If installed, it keeps its native cup rewards.
     Randomize and Junk require the supported Coliseum mod. 
-    These modes replace each cup's native reward with one AP check; Junk
-    allows only filler or traps.
+    These modes replace each cup's native reward with one AP check.
     Set the mod's Settings > Unlock Features to Series.
     """
 
@@ -747,8 +813,7 @@ class OlympusColiseumPool(KH3LocationPoolMode):
 
 
 class BattlegatesPool(KH3LocationPoolMode):
-    """Choose how the reports and rewards from Battlegates 1–14 are randomized.
-    Each Battlegate requires completing its world's story in logic.
+    """Choose how the rewards from Battlegates 1–14 are randomized.
     """
 
     display_name = "Battlegates Pool"
@@ -801,7 +866,7 @@ class EnemiesPool(KH3EnemyPoolMode):
     """
     Experimental: controls whether the enemy randomization starts
     enabled. Every AP seed includes the remap, which can also be toggled from
-    the Garden of Assemblage settings menu.
+    the in-game settings menu.
     This can cause softlocks or unusual fight behavior.
     """
 
@@ -809,11 +874,11 @@ class EnemiesPool(KH3EnemyPoolMode):
     choice_descriptions = {
         "vanilla": (
             "Start Enemy Randomization disabled. "
-            "It can be enabled later from the Garden of Assemblage settings menu."
+            "It can be enabled later from the in-game settings menu."
         ),
         "randomize": (
             "Start Enemy Randomization enabled. "
-            "It can be disabled later from the Garden of Assemblage settings menu."
+            "It can be disabled later from the in-game settings menu."
         ),
     }
 
@@ -821,8 +886,8 @@ class EnemiesPool(KH3EnemyPoolMode):
 class BossesPool(KH3EnemyPoolMode):
     """
     Experimental: controls whether the boss randomization starts enabled.
-    Every AP seed includes the remap, which can also be toggled from the Garden
-    of Assemblage settings menu. Victory bonus checks should remain tied to the
+    Every AP seed includes the remap, which can also be toggled from the in-game
+    settings menu. Victory bonus checks should remain tied to the
     original fight scripts, but boss swaps can still crash or break scripted
     fight completion.
     """
@@ -831,34 +896,44 @@ class BossesPool(KH3EnemyPoolMode):
     choice_descriptions = {
         "vanilla": (
             "Start Boss Randomization disabled. "
-            "It can be enabled later from the Garden of Assemblage settings menu."
+            "It can be enabled later from the in-game settings menu."
         ),
         "randomize": (
             "Start Boss Randomization enabled. "
-            "It can be disabled later from the Garden of Assemblage settings menu."
+            "It can be disabled later from the in-game settings menu."
         ),
     }
 
 
 class PartyMembersPool(KH3EnemyPoolMode):
     """
-    Sets the initial state of Randomize Party Members in the Garden of
-    Assemblage runtime settings menu. Vanilla starts Friend 1 and Friend 2
+    Sets the initial state of Randomize Party Members in the in-game
+    settings menu. Vanilla starts Friend 1 and Friend 2
     on Vanilla, using the game's party choices. These can be changed in-game.
     """
 
     display_name = "Randomize Party Members"
     choice_descriptions = {
         "vanilla": (
-            "Start runtime party randomization disabled with Friend 1 and Friend 2 "
+            "Start party randomization disabled with Friend 1 and Friend 2 "
             "set to Vanilla, using the game's party choices. You can select "
-            "received Party Member items or None later in GoA Options."
+            "received Party Member items or None later in the in-game settings menu."
         ),
         "randomize": (
-            "Start runtime party randomization enabled. The runtime chooses from "
-            "received Party Member items; it can be disabled in GoA Options."
+            "Start party randomization enabled. The runtime chooses from "
+            "received Party Member items; it can be disabled in the in-game settings menu."
         ),
     }
+
+
+class AutoEquipEssentialAbilities(DefaultOnToggle):
+    """Automatically equip Glide, Air Slide, High Jump, Doubleflight,
+    Superjump, Superslide, Dodge Roll, Pole Spin, Pole Swing, Block, Aerial Recovery,
+    Scan, Second Chance, Withstand Combo, and Leaf Bracer when received, if enough
+    AP is available.
+    """
+
+    display_name = "Auto Equip Essential Abilities"
 
 
 class DefaultBaseAbilities(Toggle):
@@ -871,13 +946,16 @@ class DefaultBaseAbilities(Toggle):
     display_name = "Default Base Abilities"
 
 
-class StartWithWallRun(Toggle):
-    """
-    Start with the Wall Run unlock item so Archipelago delivers it at the
-    start of the game.
+class WallRunMode(Choice):
+    """Starting gives Wall Run immediately. Shared shuffles one unlock.
+    Split shuffles separately equippable world unlocks.
     """
 
-    display_name = "Start With Wall Run"
+    display_name = "Wall Run"
+    option_starting = 0
+    option_shared = 1
+    option_split = 2
+    default = option_shared
 
 
 class StartWithMagic(Toggle):
@@ -908,8 +986,9 @@ class StartWithLinks(Toggle):
 
 class JunkClassicKingdomReward(DefaultOnToggle):
     """Allow only filler or traps in the reward for completing all Classic Kingdom games.
-    Game unlocks become useful when high-score checks are off. Enabling high-score
-    checks keeps them progression because those checks can contain progression rewards.
+    Game unlocks count as progression for the all-games check. When high-score
+    checks are off, these unlocks are deprioritized for priority locations and
+    skipped by progression balancing.
     """
 
     display_name = "Junk Classic Kingdom Reward"
@@ -939,7 +1018,7 @@ class AllowNegativeStats(Toggle):
 
 class BossBlacklist(OptionSet):
     """Bosses excluded from randomized replacements. Accepts boss names or exact
-    boss IDs (see the setup guide). Named story bosses include Re Mind variants;
+    boss IDs. Named story bosses include Re Mind variants;
     Data bosses are separate names such as Data Ansem. Remaining bosses may repeat.
     Does not remove original fights protected by Keep Vanilla settings or safety
     restrictions, and has no effect while boss randomization is disabled.
@@ -1024,15 +1103,15 @@ class LuckyEmblemLimit(KH3NumericChoice):
     """
 
     display_name = "Lucky Emblem Limit"
-    option_emblems_10 = 10
-    option_emblems_20 = 20
-    option_emblems_30 = 30
-    option_emblems_40 = 40
-    option_emblems_50 = 50
-    option_emblems_60 = 60
-    option_emblems_70 = 70
-    option_emblems_80 = 80
-    option_emblems_90 = 90
+    option_10 = 10
+    option_20 = 20
+    option_30 = 30
+    option_40 = 40
+    option_50 = 50
+    option_60 = 60
+    option_70 = 70
+    option_80 = 80
+    option_90 = 90
     default = 50
 
 
@@ -1164,6 +1243,16 @@ class SkipGuardiansAndMickeyWalk(DefaultOnToggle):
     display_name = "Skip Guardians and Mickey Walk"
 
 
+class SkipCollectingKairiHeartPieces(Toggle):
+    """
+    Skip collecting Kairi's heart pieces in Re:Mind Scala ad Caelum.
+    Start with the four pre-Darkside fragments collected and the Darkside
+    encounter available.
+    """
+
+    display_name = "Skip Collecting Kairi Heart Pieces"
+
+
 class FastUnionCross(DefaultOnToggle):
     """End the mandatory Union Cross sequence as soon as its ride begins."""
 
@@ -1188,19 +1277,9 @@ class MaxLevelShip(DefaultOnToggle):
     display_name = "Max Level Ship"
 
 
-class SkipWorldIntroCutscenes(Toggle):
-    """
-    Start supported worlds after their opening cutscenes.
-    Disabled starts world intros normally, retaining required Olympus/End of World setup.
-    This is separate from the experimental automatic cutscene skipper.
-    """
-
-    display_name = "Skip World Intro Cutscenes"
-
-
 class AutoSkipCutscenes(Toggle):
     """
-    Enables the experimental automatic cutscene skipper. Doesn't work on 99% of cutscenes.
+    Automatically selects Skip when the game offers it, including during world openings.
     """
 
     display_name = "Auto Skip Cutscenes (Experimental)"
@@ -1433,9 +1512,9 @@ class BattleLevelOffset(NamedRange):
 
 
 class MusicChestCount(Range):
-    """Number of additional music chests, each bound to a distinct MoM song.
+    """Number of additional music chests, each requiring its own MoM song clear.
     Choose 0-8 authored chest locations across the KH3 worlds. Requires Melody
-    of Memory and MoMController. Songs are reserved before vanilla conversion.
+    of Memory and MoMController. Songs repeat only after the eligible pool is used.
     Opening each music chest also awards an additional randomized AP item.
     """
 
@@ -1448,10 +1527,10 @@ class MusicChestCount(Range):
 class MusicChestVanillaConversion(Range):
     """Number of vanilla chests to randomly convert to blue/gold music chests.
     Choose 1–128, or 0 to disable conversion.
-    Each requires a distinct song clear before Open becomes available. Original
+    Each requires its own song clear before Open becomes available. Original
     chest locations and rewards remain intact, and opening each music chest
     also awards an additional randomized AP item. The count is capped by available
-    chests and remaining songs after reserving music_chest_count songs.
+    chests. Eligible songs are reused in shuffled passes when necessary.
     """
 
     display_name = "Convert Vanilla Chests to Music Chests"
@@ -1464,6 +1543,30 @@ class MusicChestVanillaConversion(Range):
         if isinstance(data, bool):
             raise TypeError("music_chest_vanilla_conversion requires a number from 0 to 128.")
         return super().from_any(data)
+
+
+class MelodyOfMemorySongWhitelist(OptionSet):
+    """Only these songs may be selected when nonempty; empty allows all songs
+    except blacklisted songs. Accepts individual songs with their exact source
+    in parentheses, or Theme:, World:, and Source: categories. Whitelist always
+    overrides blacklist, including overlapping categories. Songs are selected
+    without replacement before repeating; each chest still needs its own clear.
+    """
+
+    display_name = "Melody of Memory Song Whitelist"
+    valid_keys = MOM_SELECTOR_KEYS
+    song_catalog = MOM_SONG_CATALOG
+
+
+class MelodyOfMemorySongBlacklist(OptionSet):
+    """Exclude individual songs or Theme:, World:, and Source: categories.
+    Whitelisted songs always remain eligible. An empty whitelist uses all
+    non-blacklisted songs. Songs repeat when the eligible pool is too small.
+    """
+
+    display_name = "Melody of Memory Song Blacklist"
+    valid_keys = MOM_SELECTOR_KEYS
+    song_catalog = MOM_SONG_CATALOG
 
 
 class MelodyOfMemoryDifficulty(Choice):
@@ -1520,22 +1623,20 @@ class DeathLinkAmnesty(Range):
     default = 0
 
 
+class FastDeathLink(Toggle):
+    """Shorten the animation before Game Over when you receive a DeathLink on
+    Epic Games Store. Can be changed during play under AP Options > DeathLink.
+    """
+
+    display_name = "Fast DeathLink"
+
+
 class IncludeSpace(Toggle):
-    """Randomize Gummi missions, battles, and treasure spheres. Boss clears award
-    three checks. Adds Gummi parts, blueprints, and special weapons to the pool.
-    Grindy missions and space superbosses have separate include options.
-    Excludes the native starter Highwind from the pool and zone unlocks.
+    """Randomize Gummi missions, battles, and treasure spheres.
     Each space zone has one blueprint that unlocks that zone:
     Starlight Way: Bomb and one completed main world.
     Misty Stream: Galleon and two completed main worlds.
     The Eclipse: Submarine and three completed main worlds.
-    Any of Olympus, Twilight Town, Toy Box, Kingdom of Corona, Monstropolis,
-    Arendelle, The Caribbean, and San Fransokyo counts, including Junk worlds.
-    Other ship blueprints remain useful rewards and do not unlock zones.
-    Endymion is progression when space superbosses are enabled, for Schwarzgeist.
-    Ship blueprints and other Gummi items use normal placement.
-    When disabled, space rewards remain vanilla.
-    Requires a new seed.
     """
     display_name = "Include Space"
 
@@ -1545,47 +1646,83 @@ class IncludeGrindySpaceMissions(Toggle):
     and Special Weapon Authority (13 special weapons) as randomized checks.
     Requires Include Space. Gummi Ship Completionist is included only when
     both this option and Include Space Superbosses are enabled.
-    Requires a new seed.
     """
     display_name = "Include Grindy Space Missions"
 
 
 class IncludeSpaceSuperbosses(Toggle):
     """Include all three randomized rewards from each of Schwarzgeist and
-    Omega Machina. Requires Include Space. Gummi Ship Completionist is included
-    only when both this option and Include Grindy Space Missions are enabled.
-    Requires a new seed.
+    Omega Machina. Requires Include Space.
     """
     display_name = "Include Space Superbosses"
 
 
+class GateOpenerCount(Range):
+    """Adds Gate Openers to the pool. Spend one from the Gummiphone to permanently
+    open one locked Garden of Assemblage world door. Never opens the final portal.
+    This deliberately bypasses access logic; generation never relies on these items.
+    """
+    display_name = "Gate Opener Count"
+    range_start = 0
+    range_end = 7
+    default = 0
+
+
 class PortalUnlocks(Choice):
     """Open worlds with their Keyblade, or with their designated party-member item.
-    Party-member mode shows dimmed character portraits on locked portals.
-    Open portals retain their normal world icons. Characters do not need to be equipped.
+    Mixed gives each world an independent 50/50 chance to require either one.
+    The seed fixes each world's requirement for the entire run.
     """
     display_name = "Portal Unlocks"
     option_keyblades = 0
     option_party_members = 1
+    option_mixed = 2
     default = 0
+
+
+def roll_mixed_portal_unlocks(rng) -> dict[str, str]:
+    unlocks = {
+        region: rng.choice((blade, *PORTAL_PARTY_REGION_LOCKS[region]))
+        for region, blade in PORTAL_KEYBLADE_REGION_LOCKS.items() if region != "Data Battles"
+    }
+    unlocks["Data Battles"] = unlocks["Radiant Garden"]
+    return unlocks
+
+
+def resolve_portal_unlocks(mode: int, mixed_unlocks: dict | None = None) -> dict[str, str]:
+    if mode == PortalUnlocks.option_keyblades:
+        return PORTAL_KEYBLADE_REGION_LOCKS.copy()
+    if mode == PortalUnlocks.option_party_members:
+        return {region: member for region, (member,) in PORTAL_PARTY_REGION_LOCKS.items()}
+    if (mode != PortalUnlocks.option_mixed or not isinstance(mixed_unlocks, dict)
+            or mixed_unlocks.keys() != PORTAL_KEYBLADE_REGION_LOCKS.keys()
+            or any(mixed_unlocks[region] not in (blade, *PORTAL_PARTY_REGION_LOCKS[region])
+                   for region, blade in PORTAL_KEYBLADE_REGION_LOCKS.items())
+            or mixed_unlocks["Data Battles"] != mixed_unlocks["Radiant Garden"]):
+        raise ValueError("Invalid KH3 mixed portal unlock assignments.")
+    return mixed_unlocks.copy()
 
 
 @dataclass
 class KH3Options(PerGameCommonOptions):
     portal_unlocks: PortalUnlocks
+    gate_opener_count: GateOpenerCount
     include_space: IncludeSpace
     include_grindy_space_missions: IncludeGrindySpaceMissions
     include_space_superbosses: IncludeSpaceSuperbosses
     start_inventory_from_pool: StartInventoryPool
     death_link: DeathLink
     death_link_amnesty: DeathLinkAmnesty
+    fast_death_link: FastDeathLink
     battle_level_mode: BattleLevelMode
     battle_level_offset: BattleLevelOffset
-    goal: Goal
+    heart_piece_count: HeartPieceCount
+    worlds_required: WorldsRequired
     lucky_emblems_per_check: LuckyEmblemsPerCheck
     keyblade_levels: KeybladeLevels
     stylesanity: Stylesanity
     chestsanity: Chestsanity
+    roxas_chestsanity: RoxasChestsanity
     junk_san_fransokyo_chests: JunkSanFransokyoChests
     junk_the_caribbean_chests: JunkTheCaribbeanChests
     ultima_weapon_mode: UltimaWeaponMode
@@ -1624,10 +1761,16 @@ class KH3Options(PerGameCommonOptions):
     flash_tracer_course_b_max_rank: FlashTracerCourseBMaxRank
     classic_kingdom_checks: ClassicKingdomChecks
     ingredients: Ingredients
+    exclude_caribbean_ingredients: ExcludeCaribbeanIngredients
     adversary_checks: AdversaryChecks
+    ally_characters: AllyCharacters
+    kh02_enabled: KH02Enabled
+    kh02_challenges: KH02Challenges
     olympus_coliseum_pool: OlympusColiseumPool
     music_chest_count: MusicChestCount
     music_chest_vanilla_conversion: MusicChestVanillaConversion
+    melody_of_memory_song_whitelist: MelodyOfMemorySongWhitelist
+    melody_of_memory_song_blacklist: MelodyOfMemorySongBlacklist
     melody_of_memory_difficulty: MelodyOfMemoryDifficulty
     melody_of_memory_party: MelodyOfMemoryParty
     melody_of_memory_play_style: MelodyOfMemoryPlayStyle
@@ -1643,7 +1786,8 @@ class KH3Options(PerGameCommonOptions):
     boss_blacklist: BossBlacklist
     party_members_pool: PartyMembersPool
     default_base_abilities: DefaultBaseAbilities
-    start_with_wall_run: StartWithWallRun
+    auto_equip_essential_abilities: AutoEquipEssentialAbilities
+    wall_run_mode: WallRunMode
     start_with_magic: StartWithMagic
     start_with_links: StartWithLinks
     start_with_attraction_flow: StartWithAttractionFlow
@@ -1672,12 +1816,12 @@ class KH3Options(PerGameCommonOptions):
     guardians_of_light_skip: GuardiansOfLightSkip
     fun_10k_heartless: Fun10kHeartless
     skip_guardians_and_mickey_walk: SkipGuardiansAndMickeyWalk
+    skip_collecting_kairi_heart_pieces: SkipCollectingKairiHeartPieces
     fast_union_cross: FastUnionCross
     fast_dance_minigame: FastDanceMinigame
     fast_beat_of_lead: FastBeatOfLead
     max_level_ship: MaxLevelShip
     auto_skip_cutscenes: AutoSkipCutscenes
-    skip_world_intro_cutscenes: SkipWorldIntroCutscenes
     color_randomization: ColorRandomization
     music_shuffle: MusicShuffle
     include_custom_music: IncludeCustomMusic
@@ -1749,6 +1893,9 @@ def build_randomizer_runtime_config(options: KH3Options) -> dict[str, bool]:
     return {
         "auto_skip_cutscenes": bool(options.auto_skip_cutscenes.value),
         "skip_guardians_and_mickey_walk": bool(options.skip_guardians_and_mickey_walk.value),
+        "skip_collecting_kairi_heart_pieces": bool(options.skip_collecting_kairi_heart_pieces.value),
+        "faster_sora_collection": bool(options.faster_sora_collection.value),
+        "faster_lich_sequence": bool(options.faster_lich_sequence.value),
         "fast_union_cross": bool(options.fast_union_cross.value),
         "fast_dance_minigame": bool(options.fast_dance_minigame.value),
         "fast_beat_of_lead": bool(options.fast_beat_of_lead.value),
@@ -1756,10 +1903,12 @@ def build_randomizer_runtime_config(options: KH3Options) -> dict[str, bool]:
     }
 
 
-def build_randomizer_hint_config(options: KH3Options) -> dict[str, object]:
+def build_randomizer_hint_config(options: KH3Options, mixed_unlocks: dict | None = None) -> dict[str, object]:
     checks = set(options.important_hint_checks.value)
     checks.difference_update(GOAL_MANAGED_HINT_CHECKS)
-    checks.update(goal_key_item_counts(options.goal.current_key))
+    selected = resolve_portal_unlocks(options.portal_unlocks.value, mixed_unlocks)
+    checks.difference_update((PORTAL_KEYBLADE_ITEM_NAMES | PORTAL_PARTY_ITEM_NAMES).difference(selected.values()))
+    checks.update(goal_key_item_counts(int(options.heart_piece_count.value)))
     return {
         "type": HintSelectionType.get_option_name(int(options.hint_selection_type.value)),
         "checks": sorted(checks),
@@ -1767,28 +1916,14 @@ def build_randomizer_hint_config(options: KH3Options) -> dict[str, object]:
 
 
 def build_randomizer_clear_condition_config(options: KH3Options) -> dict[str, object]:
-    if options.goal.current_key == THREE_PROOFS_GOAL:
-        return {
-            "type": "3 Proofs",
-            "conditions": {
-                "KEY_ITEM15\u0000": 1,
-                "KEY_ITEM16\u0000": 1,
-                "KEY_ITEM14\u0000": 1,
-            },
-        }
-
-    if options.goal.current_key == SEVEN_HEART_PIECES_GOAL:
-        return {
-            "type": "7 Heart Pieces",
-            "conditions": {
-                "KEY_ITEM17\u0000": 7,
-            },
-        }
-
-    raise ValueError(f"Unsupported KH3 goal {options.goal.current_key!r}.")
+    return {
+        "type": "Heart Pieces",
+        "conditions": {"KEY_ITEM17\u0000": int(options.heart_piece_count.value)},
+        "worlds_required": int(options.worlds_required.value),
+    }
 
 
-def build_randomizer_generation_config(options: KH3Options) -> dict[str, object]:
+def build_randomizer_generation_config(options: KH3Options, mixed_unlocks: dict | None = None) -> dict[str, object]:
     return {
         "pools": build_randomizer_pool_config(options),
         "boss_blacklist": sorted(options.boss_blacklist.value),
@@ -1796,33 +1931,38 @@ def build_randomizer_generation_config(options: KH3Options) -> dict[str, object]
         "limiters": build_randomizer_limiter_config(options),
         "lucky_emblems_per_check": int(options.lucky_emblems_per_check.value),
         "battle_level_sync": int(options.battle_level_mode.value) != BattleLevelMode.option_off,
-        "skip_world_intro_cutscenes": bool(options.skip_world_intro_cutscenes.value),
         "exp_multiplier": int(options.exp_multiplier.value) / 2,
         "qol": build_randomizer_qol_config(options),
         "runtime": build_randomizer_runtime_config(options),
-        "hint": build_randomizer_hint_config(options),
+        "hint": build_randomizer_hint_config(options, mixed_unlocks),
         "clear_condition": build_randomizer_clear_condition_config(options),
     }
 
 
 option_groups = [
     OptionGroup("Generation", [
-        Goal,
+        HeartPieceCount,
+        WorldsRequired,
         DeathLink,
         DeathLinkAmnesty,
+        FastDeathLink,
         BattleLevelMode,
         BattleLevelOffset,
         KeybladeLevels,
         Stylesanity,
+        WallRunMode,
         Chestsanity,
+        RoxasChestsanity,
         UltimaWeaponMode,
         UltimaWeaponShardCount,
         TrapPercentage,
     ]),
     OptionGroup("KH3 Randomizer Rules", [
         PortalUnlocks,
+        AllyCharacters,
+        GateOpenerCount,
         DefaultBaseAbilities,
-        StartWithWallRun,
+        AutoEquipEssentialAbilities,
         StartWithMagic,
         StartWithLinks,
         StartWithAttractionFlow,
@@ -1864,6 +2004,7 @@ option_groups = [
         DataBattleRewardsPool,
         FullcourseAbilitiesPool,
         Ingredients,
+        ExcludeCaribbeanIngredients,
         AdversaryChecks,
         BattlegatesPool,
     ]),
@@ -1896,9 +2037,13 @@ option_groups = [
         MoogleShopPrice,
     ]),
     OptionGroup("Third Party Mods", [
+        KH02Enabled,
+        KH02Challenges,
         OlympusColiseumPool,
         MusicChestCount,
         MusicChestVanillaConversion,
+        MelodyOfMemorySongWhitelist,
+        MelodyOfMemorySongBlacklist,
         MelodyOfMemoryDifficulty,
         MelodyOfMemoryParty,
         MelodyOfMemoryPlayStyle,
@@ -1932,12 +2077,12 @@ option_groups = [
         GuardiansOfLightSkip,
         Fun10kHeartless,
         SkipGuardiansAndMickeyWalk,
+        SkipCollectingKairiHeartPieces,
         FastUnionCross,
         FastBeatOfLead,
         FastDanceMinigame,
         MaxLevelShip,
         AutoSkipCutscenes,
-        SkipWorldIntroCutscenes,
     ], start_collapsed=True),
     OptionGroup("Map Options", [
         MapOverlayEnabled, MapOverlayKeybinds, HideLockedChestIcons, SongDisplay,

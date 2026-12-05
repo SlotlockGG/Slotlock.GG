@@ -23,7 +23,7 @@ def slot_payload(payload: dict) -> dict:
     identity = result.get("kh3_seed")
     if isinstance(identity, dict):
         result["kh3_seed"] = {key: value for key, value in identity.items()
-                              if key not in {"remote_hint_placements", "all_players"}}
+                              if key not in {"secret_reports", "all_players"}}
     return result
 
 
@@ -97,8 +97,11 @@ def expand_document(filename: str, payload):
 
 
 def encode_document(filename: str, payload: dict) -> bytes:
-    """Use the same UTF-8 byte and nesting bounds as the native readers."""
-    payload = storage_payload(filename, payload)
+    """Encode a runtime document within the native UTF-8 byte and depth bounds."""
+    # The pak's native slot record carries resolved locations. The metadata
+    # record remains compact for the Python client, as do loose bridge copies.
+    if filename == "kh3_ap_seed_metadata.json":
+        payload = storage_payload(filename, payload)
     def depth(value, level=0):
         if isinstance(value, (dict, list, tuple)):
             if level >= LIMITS["document_depth"]:
@@ -114,20 +117,26 @@ def encode_document(filename: str, payload: dict) -> bytes:
     return encoded
 
 
-def runtime_documents(metadata: dict) -> dict[str, dict]:
+def project_runtime_documents(metadata: dict) -> dict[str, dict]:
+    """Select the slot data, native settings and hint records for a seed."""
     slot_data = slot_payload(metadata.get("slot_data", {}))
     identity = slot_data.get("kh3_seed", {})
     settings = {key: value for key, value in metadata.items() if key in {
-        "seed", "slot", "slot_name", "enemy_runtime_remap", "boss_runtime_remap",
+        "seed", "slot", "slot_name", "native_randomization",
         "enemy_randomization_initially_enabled", "boss_randomization_initially_enabled",
         "party_randomization_initially_enabled", "party_randomize_on_room_change"}}
     # Settings consumers need options, not the location catalog.
     settings["slot_data"] = {key: value for key, value in slot_data.items()
-                             if key not in {"bridge", "universal_tracker"}}
+                             if key not in {"bridge", "universal_tracker", "runtime_reward_bundles"}}
     settings.update(schema="kh3ap.seed_settings.v1", seed_name=identity.get("seed_name", ""))
     hints = dict(schema="kh3ap.seed_hints.v1", seed_name=identity.get("seed_name", ""),
                  slot=metadata.get("slot", identity.get("slot")), reports=hint_reports(metadata))
-    documents = {"slot_data.json": slot_data, SETTINGS_FILE: settings, HINTS_FILE: hints}
+    return {"slot_data.json": slot_data, SETTINGS_FILE: settings, HINTS_FILE: hints}
+
+
+def runtime_documents(metadata: dict) -> dict[str, dict]:
+    """Return runtime records after validating their encoded size and depth."""
+    documents = project_runtime_documents(metadata)
     for filename, payload in documents.items():
         encode_document(filename, payload)
     return documents

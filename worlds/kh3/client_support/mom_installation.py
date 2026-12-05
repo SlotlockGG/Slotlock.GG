@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import sys
 import tempfile
-import time
 import urllib.parse
 import zipfile
 from contextlib import contextmanager
@@ -17,11 +17,13 @@ from ..bridge_support.files import atomic_write_json
 from .mom_release import MANAGED_FILES, download_mod
 
 MOM_EXE = "KINGDOM HEARTS Melody of Memory.exe"
+SONG_REQUEST = "UserData/MoMSongLaunch-request.json"
 LOADER_VERSION = "0.7.3"
 LOADER_URL = f"https://github.com/LavaGang/MelonLoader/releases/download/v{LOADER_VERSION}/MelonLoader.x64.zip"
 LOADER_SHA256 = "5b2b2f3d1cd42b59ec886c5bdc2663edae87a0097a4f4a8f58c0965a99dda416"
 MOD_PATH = "Mods/MoMController.dll"
 STATE_DIR = ".kh3ap-mom"
+logger = logging.getLogger("Client")
 
 
 def digest(data: bytes) -> str:
@@ -42,7 +44,8 @@ def safe_path(root: Path, name: str) -> Path:
 def validate_game(path: Path) -> Path:
     root = Path(os.path.abspath(path.expanduser()))
     if not safe_path(root, MOM_EXE).is_file() or not safe_path(root, "GameAssembly.dll").is_file():
-        raise ValueError("Select the MoM folder containing KINGDOM HEARTS Melody of Memory.exe and GameAssembly.dll.")
+        raise ValueError(f"MoM folder '{root}' must contain {MOM_EXE} and GameAssembly.dll. "
+                         "Use Detect beside MoM Dir in KH3 Config.")
     return root
 
 
@@ -52,17 +55,54 @@ def discover_installs(manifest_root: Path | None = None) -> list[tuple[Path, str
         return [(Path(row["game_dir"]), "kh3ap-linux-mom") for row in discover()]
     root = manifest_root or Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData")) / "Epic/EpicGamesLauncher/Data/Manifests"
     found = {}
+    rejected = []
     for path in sorted(root.glob("*.item")):
         try:
             item = json.loads(path.read_text(encoding="utf-8-sig"))
-            if item.get("LaunchExecutable") != MOM_EXE:
-                continue
-            game = validate_game(Path(item["InstallLocation"]))
-            app = urllib.parse.quote(item["AppName"], safe="")
-            found[str(game).casefold()] = (game, f"com.epicgames.launcher://apps/{app}?action=launch&silent=true")
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, ValueError) as exc:
+            logger.debug("Could not read Epic manifest %s: %s", path, exc)
             continue
+        try:
+            if not isinstance(item, dict):
+                continue
+            launch = item.get("LaunchExecutable")
+            if not isinstance(launch, str) or Path(launch.strip().replace("\\", "/")).name.casefold() != MOM_EXE.casefold():
+                if "melody of memory" not in str(item.get("DisplayName", "")).casefold():
+                    continue
+                raise ValueError(f"invalid LaunchExecutable {launch!r}")
+            location = item.get("InstallLocation")
+            app_name = item.get("AppName")
+            executable = Path(launch.strip().replace("\\", "/"))
+            if not isinstance(location, str) or not Path(location.strip()).is_absolute():
+                raise ValueError(f"invalid InstallLocation {location!r}")
+            if not isinstance(app_name, str) or not app_name.strip():
+                raise ValueError("AppName is missing")
+            install_root = Path(location.strip())
+            # Epic records a launch path, not necessarily a bare filename. Use
+            # its executable's folder so nested installations match the user's
+            # MoM Dir and the same folder used by the mod installer.
+            game = validate_game((install_root / executable).parent)
+            app = urllib.parse.quote(app_name.strip(), safe="")
+            found[str(game).casefold()] = (game, f"com.epicgames.launcher://apps/{app}?action=launch&silent=true")
+        except (OSError, ValueError) as exc:
+            rejected.append((path.name, str(exc)))
+    for name, reason in rejected:
+        logger.warning("Skipped MoM Epic manifest %s: %s", root / name, reason)
+    if not found:
+        logger.info("No launchable MoM registration found in %s", root)
     return list(found.values())
+
+
+def _registered_install(game: Path, installs: list[tuple[Path, str]]) -> tuple[Path, str]:
+    for root, uri in installs:
+        if root == game:
+            return root, uri
+    detected = "; ".join(str(root) for root, _ in installs) or "none"
+    raise RuntimeError(
+        f"The KH3 client could not match MoM folder '{game}' to an Epic launch record. "
+        f"Detected MoM folders: {detected}. Use Detect beside MoM Dir in KH3 Config. "
+        "If this folder launches from Epic, share the client log and MoM Epic manifest for diagnosis."
+    )
 
 
 def selected_install() -> tuple[Path, str]:
@@ -71,12 +111,10 @@ def selected_install() -> tuple[Path, str]:
     installs = discover_installs()
     if selected:
         game = validate_game(Path(selected))
-        for root, uri in installs:
-            if root == game:
-                return root, uri
-        raise RuntimeError("The selected MoM folder is not registered with Epic. Locate or repair it in Epic first.")
+        return _registered_install(game, installs)
     if len(installs) != 1:
-        raise RuntimeError("Select your MoM installation in the KH3 Config tab.")
+        detected = "; ".join(str(root) for root, _ in installs) or "none"
+        raise RuntimeError(f"Select MoM Dir in KH3 Config and use Detect. Detected MoM folders: {detected}.")
     return installs[0]
 
 
@@ -171,10 +209,13 @@ def install_lock(root: Path):
             try:
                 msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
             except OSError as exc:
-                raise RuntimeError("Another client is changing this MoM installation.") from exc
+                raise RuntimeError("Another client is preparing a MoM launch or changing its installation. Retry shortly.") from exc
         else:
             import fcntl
-            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            try:
+                fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise RuntimeError("Another client is preparing a MoM launch or changing its installation. Retry shortly.") from exc
         try:
             yield
         finally:
@@ -206,6 +247,7 @@ def install_integration(root: Path, kh3_root: Path, progress=lambda message: Non
     if sys.platform == "linux":
         from .mom_linux_setup import setup
         return setup(root, kh3_root, progress)
+    root, _ = _registered_install(validate_game(root), discover_installs())
     return install(root, progress)
 
 
@@ -329,40 +371,4 @@ def status(root: Path) -> InstallationStatus:
     if any(not safe_path(root, name).is_file() or digest(safe_path(root, name).read_bytes()) != entry["sha256"]
            for name, entry in state["files"].items()):
         return InstallationStatus(False, "Managed installation files are missing or changed — Install / Repair.")
-    return InstallationStatus(True, f"MoM integration {state['mod_version']} installed. Install / Repair checks for updates.")
-
-
-
-def test_launch(root: Path, progress=lambda message: None, timeout: float = 180) -> str:
-    import psutil
-    root = validate_game(root)
-    require_closed(root)
-    state = read_state(root)
-    if not state or not status(root).ok:
-        raise RuntimeError("Install / Repair the MoM integration before testing it.")
-    version = state["mod_version"]
-    match = next((uri for game, uri in discover_installs() if game == root), None)
-    if not match:
-        raise RuntimeError("This MoM folder is not registered with Epic. Locate or repair it in Epic first.")
-    if not safe_path(root, MOD_PATH).is_file():
-        raise RuntimeError("Install the integration first.")
-    pending = safe_path(root, "UserData/MoMSongLaunch-request.json")
-    if pending.exists():
-        raise RuntimeError("A song launch is pending. Finish that launch before testing installation.")
-    started = time.time()
-    os.startfile(match)
-    progress("MoM is starting through Epic. First-launch setup can take a few minutes…")
-    ready = safe_path(root, "UserData/MoMInstallReady.json")
-    while time.time() - started < timeout:
-        try:
-            if ready.stat().st_mtime >= started:
-                record = json.loads(ready.read_text(encoding="utf-8-sig"))
-                process = psutil.Process(record["process_id"])
-                if (record.get("schema") == 1 and record.get("version") == version
-                        and process.create_time() >= started - 3
-                        and Path(process.exe()).resolve() == (root / MOM_EXE).resolve()):
-                    return "Test passed: our mod loaded successfully. MoM is open for controller testing."
-        except (OSError, ValueError, KeyError, psutil.Error):
-            pass
-        time.sleep(.5)
-    raise RuntimeError("MoM did not report ready within three minutes. Open Logs for details; first-launch setup may still be running.")
+    return InstallationStatus(True, f"MoM integration {state['mod_version']} installed. Install / Repair verifies this client's pinned release.")

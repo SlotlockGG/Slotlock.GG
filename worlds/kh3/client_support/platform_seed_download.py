@@ -1,4 +1,4 @@
-"""Download a connected KH3 player's hosted seed artifact from ArchipelagoMine."""
+"""Download a connected KH3 player's hosted seed artifact from the hosting platform."""
 
 from __future__ import annotations
 

@@ -1,4 +1,7 @@
-import hashlib
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Aesais and contributors.
+# See LICENSE and COPYRIGHT.txt for scope and separate component licenses.
+
 import json
 import os
 import zipfile
@@ -7,6 +10,7 @@ from threading import Lock
 from typing import Any, ClassVar, Dict, Type
 
 from BaseClasses import DEFAULT_COLLECTION_RULE, CollectionState, Item, ItemClassification, Tutorial
+from Options import OptionError
 from rule_builder.rules import Has
 from worlds.AutoWorld import WebWorld, World
 from worlds.Files import APPlayerContainer
@@ -23,10 +27,13 @@ from worlds.LauncherComponents import (
     launch as launch_component,
 )
 
-from .Bridge import BRIDGE_PROTOCOL_NAME, BRIDGE_PROTOCOL_VERSION, KH3_WORLD_VERSION, build_bridge_slot_data
-from .ClassicKingdomLogic import record_useful_game
+from .Bridge import (
+    BRIDGE_PROTOCOL_NAME, BRIDGE_PROTOCOL_VERSION, KH3_WORLD_VERSION, build_bridge_slot_data, shop_token_namespace,
+)
+from .CharacterUnlocks import CHARACTER_UNLOCK_ITEM_ALIASES, CHARACTER_UNLOCK_ITEM_NAMES
+from .WallRun import WALL_RUN, WORLD_WALL_RUN_ITEMS
 from .Data import (
-    BAD_STATUS_TRAP_ITEM_NAMES,
+    TRAP_ITEM_NAMES,
     CHEST_LOGIC_REQUIREMENTS,
     CLASSIC_KINGDOM_ALL_GAMES_SOURCE_ID,
     CLASSIC_KINGDOM_UNLOCK_ITEM_NAMES,
@@ -44,7 +51,6 @@ from .Data import (
     KEYBLADE_STYLE_ITEM_NAMES,
     LARGE_MUNNY_POUCH_ITEM_NAME,
     LARGE_MUNNY_POUCH_MUNNY_AMOUNT,
-    LOCATION_LOGIC_DEPENDENCIES,
     LUCKY_EMBLEM_LOGIC_REQUIREMENTS_BY_WORLD,
     MUNNY_POUCH_ITEM_NAMES,
     MUNNY_POUCH_MUNNY_AMOUNT_BY_NAME,
@@ -52,7 +58,6 @@ from .Data import (
     PORTAL_KEYBLADE_ITEM_NAMES,
     PORTAL_KEYBLADE_REGION_LOCKS,
     PORTAL_PARTY_ITEM_NAMES,
-    PORTAL_PARTY_REGION_LOCKS,
     PROGRESSIVE_KEYBLADE_LEVEL_ITEM_COUNT,
     PROGRESSIVE_KEYBLADE_LEVEL_ITEM_NAME,
     PROGRESSIVE_KEYBLADE_LEVEL_ITEM_NAME_BY_KEYBLADE,
@@ -60,11 +65,14 @@ from .Data import (
     RANDOMIZED_ITEM_POOL_EXCLUSIONS,
     RANDOMIZED_KEYBLADE_ITEM_NAMES,
     SECRET_REPORT_ITEM_NAMES,
-    SEVEN_HEART_PIECES_GOAL,
     STARTING_PORTAL_KEYBLADE_ITEM_NAMES,
     STATIC_KEYBLADE_UPGRADE_SANITY_KEYBLADE_NAMES,
     STYLE_CHANGE_UNLOCK_ITEM,
+    SPELLWEAVER_UNLOCK_ITEM,
+    SEVEN_WISHES_UNLOCK_ITEM,
+    CHARACTER_STYLE_ITEM_NAMES,
     ULTIMA_WEAPON_ITEM_NAME,
+    YOZORA_REWARD_SOURCE_KEY,
     ULTIMA_WEAPON_SHARD_ITEM_NAME,
     VICTORY_BONUS_LOGIC_REQUIREMENTS,
     build_item_counts,
@@ -74,7 +82,7 @@ from .Data import (
     is_always_on_location,
     load_extracted_data,
     local_seeded_reward_requires_bridge_delivery,
-    non_goal_key_item_names,
+    location_logic_dependencies_for_options,
     normalize_locations,
     resolve_item_runtime_token,
     uses_replace_location_pool,
@@ -86,49 +94,51 @@ from .Data import (
 from .Data import (
     PROOF_ITEMS as PROOF_ITEMS,
 )
-from .Data import (
-    THREE_PROOFS_GOAL as THREE_PROOFS_GOAL,
-)
 from .ExtraVictoryBonuses import (
     extra_vbonus_locations,
     set_extra_vbonus_rules,
 )
 from .Items import (
-    ABILITY_GROUP_EXCLUSIONS, ABILITY_ITEM_NAMES, CONSUMABLE_ITEM_NAMES, MAGIC_ITEM_NAMES,
+    ABILITY_ITEM_NAMES, CONSUMABLE_ITEM_NAMES, MAGIC_ITEM_NAMES,
     HEARTBINDER_ITEM_NAMES, KH3Item, classify_item, item_name_to_id,
 )
 from .Locations import (
     COMPLETION_LOCATION_NAME,
-    ROCK_TITAN_NO_WALL_RUN_BONUS_LOCATION_ID,
-    ROCK_TITAN_NO_WALL_RUN_BONUS_LOCATION_NAME,
-    ROCK_TITAN_VBONUS_BRIDGE_KEY,
-    ROCK_TITAN_VBONUS_SOURCE_KEY,
     location_name_groups,
     location_name_to_id,
+    location_id_to_alias,
 )
 from .Locations import (
     KH3Location as KH3Location,
 )
-from .Logic import LOGIC_REQUIREMENT_ITEM_ALIASES, inactive_location_dependency_records
+from .Logic import LOGIC_REQUIREMENT_ITEM_ALIASES, LocationDependency, SourceKey, inactive_location_dependency_records
 from .Options import (
     KeybladeLevels,
     KH3Options,
+    RUNTIME_SLOT_OPTION_NAMES,
+    PortalUnlocks,
     UltimaWeaponMode,
     build_randomizer_generation_config,
     effective_keyblade_levels,
     option_groups,
+    resolve_portal_unlocks,
+    roll_mixed_portal_unlocks,
 )
-from .PackageResources import read_package_text
+from .PackageResources import read_package_text, safe_file_fragment
 from .Regions import create_regions
 from .Rules import set_rules
+from .rule_helpers import cache_reachable_rule_construction
 from .ShopEconomy import (
     MoogleShopFundingPlan,
     build_moogle_shop_funding_plan,
     build_moogle_shop_price_tiers,
     moogle_shop_price_for_classification,
 )
-from .SlotData import decode_slot_data, encode_slot_data
-from .Space import ENDYMION
+from .SlotData import (
+    SERVER_SEED_FORMAT_VERSION, decode_slot_data, encode_slot_data, seed_reward_assignment,
+    seed_reward_fingerprint, server_slot_data,
+)
+from .Space import ENDYMION, set_space_rules
 from .universal_tracker import (
     KH3_UNIVERSAL_TRACKER_SLOT_DATA_KEY,
     build_universal_tracker_slot_data,
@@ -196,7 +206,6 @@ SECONDARY_VBONUS_ITEM_POOL_REWARDS = frozenset({
     HEART_PIECE_ITEM_NAME,
     "Magic: Water",
 })
-YOZORA_REWARD_SOURCE_KEY = ("Event", "EVENT_YOZORA_001")
 KH3_WORLD_LOAD_PATHS_ENV = "AP_WORLD_LOAD_PATHS"
 
 
@@ -262,6 +271,27 @@ def generate_player_paks(*args: str) -> None:
     Utils.open_file(output_dir)
 
 
+def launch_yaml_creator(*args: str) -> None:
+    """Use a separate Tk process so the creator cannot block a connected client."""
+    import subprocess
+    import Utils
+    from worlds.LauncherComponents import launch_subprocess
+    from .gui.yaml_creator import launch
+
+    previous = os.environ.get(KH3_WORLD_LOAD_PATHS_ENV)
+    os.environ[KH3_WORLD_LOAD_PATHS_ENV] = _kh3_world_load_paths_value()
+    try:
+        if Utils.is_kivy_running() and os.environ.get("APPIMAGE"):
+            subprocess.Popen([os.environ.get("ARGV0") or os.environ["APPIMAGE"], "KH3 YAML Creator", *args])
+        else:
+            launch_subprocess(launch, name="KH3YamlCreator", args=args)
+    finally:
+        if previous is None:
+            os.environ.pop(KH3_WORLD_LOAD_PATHS_ENV, None)
+        else:
+            os.environ[KH3_WORLD_LOAD_PATHS_ENV] = previous
+
+
 KH3_CONTAINER_PAYLOAD = "kh3_seed.json"
 
 
@@ -289,6 +319,8 @@ KH3_HOST_ONLY = json.loads(read_package_text("archipelago.json", module_file=__f
 if not KH3_HOST_ONLY:
     icon_paths["kh3"] = f"ap:{__name__}/gui/assets/kh3-icon.png"
     components.append(Component("KH3 Client", func=launch_client, component_type=ComponentType.CLIENT, icon="kh3"))
+    components.append(Component("KH3 YAML Creator", func=launch_yaml_creator, component_type=ComponentType.TOOL,
+                                icon="kh3", description="Create, import and export KH3 player options with a native editor."))
     components.append(Component("KH3 Pak Generator", func=generate_player_paks, component_type=ComponentType.TOOL,
                                 file_identifier=SuffixIdentifier(KH3Container.patch_file_ending),
                                 description="Generate KH3 player .pak files from a KH3 seed file or generated AP zip."))
@@ -330,6 +362,7 @@ class KH3World(World):
     item_name_to_id = item_name_to_id
     item_name_aliases = {
         **LOGIC_REQUIREMENT_ITEM_ALIASES,
+        **CHARACTER_UNLOCK_ITEM_ALIASES,
         **{
             item_name.removeprefix("Party Member: "): item_name
             for item_name in PARTY_MEMBER_UNLOCK_ITEM_NAMES
@@ -340,19 +373,23 @@ class KH3World(World):
         "Heartbinders": HEARTBINDER_ITEM_NAMES,
         "Reports": frozenset(SECRET_REPORT_ITEM_NAMES),
         "Consumables": CONSUMABLE_ITEM_NAMES,
-        "Abilities": ABILITY_ITEM_NAMES - ABILITY_GROUP_EXCLUSIONS,
+        "Abilities": ABILITY_ITEM_NAMES,
         "Controller Unlocks": CONTROLLER_UNLOCK_ITEM_NAMES,
         "Keyblade Styles": KEYBLADE_STYLE_ITEM_NAMES,
         "Party Member Unlocks": PARTY_MEMBER_UNLOCK_ITEM_NAMES,
         "Keyblade Upgrades": PROGRESSIVE_KEYBLADE_LEVEL_ITEM_NAMES,
-        "Traps": BAD_STATUS_TRAP_ITEM_NAMES,
+        "Traps": TRAP_ITEM_NAMES,
     }
     location_name_to_id = location_name_to_id
     location_name_groups = location_name_groups
+    location_id_to_alias = location_id_to_alias
 
     extracted_data: dict
     active_locations: list[dict]
+    portal_unlock_items: dict[str, str]
+    portal_party_items: frozenset[str] = frozenset()
     logic_reference_locations: list[dict]
+    location_logic_dependencies: dict[SourceKey, LocationDependency]
     starting_inventory_locations: list[dict]
     kh3_starting_inventory_items: list[str]
     extra_vbonus_locations: list[dict]
@@ -372,17 +409,25 @@ class KH3World(World):
         slot_data = passthrough[self.game]
         if not isinstance(slot_data, dict):
             raise ValueError("KH3 Universal Tracker passthrough data must be an object.")
-        self._tracker_runtime_slot_data = decode_slot_data(slot_data)
+        if KH3_UNIVERSAL_TRACKER_SLOT_DATA_KEY not in slot_data:
+            raise ValueError("KH3 slot data is missing the universal_tracker payload.")
+        self._tracker_runtime_slot_data = decode_slot_data(slot_data, include_reports=False)
         restore_universal_tracker_options(self.options, self._tracker_runtime_slot_data)
 
     def create_regions(self) -> None:
+        if not self.location_name_to_id:
+            raise RuntimeError("KH3 extracted location data is empty.")
         create_regions(self.multiworld, self.player, self.active_locations, self.logic_reference_locations)
-        # Shared access regions depend on these predicates. Build both during
-        # the region stage, before AP records the finished graph's size.
-        self._create_access_rules_and_regions()
+        # create_items uses access and item rules to choose a viable starting portal.
+        with cache_reachable_rule_construction(self):
+            set_rules(self)
+            set_space_rules(self)
+            set_extra_vbonus_rules(self)
+        self.set_completion_rule(Has("Victory"))
 
     def generate_early(self) -> None:
         self._restore_universal_tracker_options()
+        self._validate_combat_ally_starting_inventory()
         self.extracted_data = load_extracted_data()
         normalized_locations = normalize_locations(self.extracted_data)
         self.starting_inventory_locations = [
@@ -390,7 +435,15 @@ class KH3World(World):
             for location in normalized_locations
             if is_always_on_location(location)
         ]
+        self.location_logic_dependencies = location_logic_dependencies_for_options(self.options)
         self.active_locations = filter_locations_for_options(normalized_locations, self.options)
+        from .kh02.locations import kh02_locations
+        kh02_checks = kh02_locations(
+            chests=bool(self.options.kh02_enabled.value),
+            bosses=bool(self.options.kh02_enabled.value),
+            challenges=bool(self.options.kh02_enabled.value and self.options.kh02_challenges.value),
+        )
+        self.active_locations.extend(kh02_checks)
         from .Space import space_locations
         space_checks = space_locations(
             bool(self.options.include_space.value),
@@ -400,15 +453,25 @@ class KH3World(World):
         self.active_locations.extend(space_checks)
         from .MelodyOfMemory import music_chest_bonus_locations, select_music_chests
         tracker_slot_data = getattr(self, "_tracker_runtime_slot_data", None)
+        mode = self.options.portal_unlocks.value
+        if mode == PortalUnlocks.option_mixed and tracker_slot_data is None:
+            self.portal_unlock_items = roll_mixed_portal_unlocks(self.random)
+        else:
+            self.portal_unlock_items = resolve_portal_unlocks(
+                mode, (tracker_slot_data or {}).get("mixed_portal_unlocks"))
+        self.portal_party_items = PORTAL_PARTY_ITEM_NAMES.intersection(self.portal_unlock_items.values())
         mom_locations = select_music_chests(
             self.random, self.active_locations,
             int(self.options.music_chest_count.value),
             int(self.options.music_chest_vanilla_conversion.value),
             int(self.options.melody_of_memory_difficulty.value), tracker_slot_data,
+            whitelist=self.options.melody_of_memory_song_whitelist.value,
+            blacklist=self.options.melody_of_memory_song_blacklist.value,
         )
         self.active_locations.extend(mom_locations)
         from .KeybladeChests import assign_keyblade_chests
-        assign_keyblade_chests(self.random, self.active_locations, self.options, tracker_slot_data)
+        assign_keyblade_chests(self.random, self.active_locations, self.options, tracker_slot_data,
+                               portal_unlock_items=self.portal_unlock_items)
         self.keyblade_chest_required_items = frozenset(
             row["keyblade_chest_keyblade"] for row in self.active_locations
             if row.get("keyblade_chest_keyblade") and not row["keyblade_chest_native"]
@@ -423,13 +486,24 @@ class KH3World(World):
                 for location in normalized_locations
                 if (location["source_table"], location["source_id"]) == YOZORA_REWARD_SOURCE_KEY
             )
+            if yozora_location["name"] in self.options.exclude_locations.value:
+                raise OptionError(
+                    f"ultima_weapon_mode=yozora fixes Ultima Weapon at {yozora_location['name']}. "
+                    "Remove that check from exclude_locations or choose another Ultima Weapon mode."
+                )
             if yozora_location not in self.active_locations:
                 self.active_locations.append(yozora_location)
         validate_locations(self.active_locations)
         self.logic_reference_locations = inactive_location_dependency_records(
-            self.active_locations, normalized_locations + mom_locations + bonus_locations + space_checks, LOCATION_LOGIC_DEPENDENCIES)
+            self.active_locations, normalized_locations + mom_locations + bonus_locations + space_checks + kh02_checks,
+            self.location_logic_dependencies,
+        )
         self.extra_vbonus_locations = extra_vbonus_locations(self.active_locations, tracker_slot_data)
         self.active_locations.extend(self.extra_vbonus_locations)
+        from .CharacterUnlocks import character_unlock_locations
+        if self.options.ally_characters:
+            self.active_locations.extend(character_unlock_locations(
+                kh02_enabled=bool(self.options.kh02_enabled.value)))
         validate_locations(self.active_locations)
 
     def create_items(self) -> None:
@@ -437,7 +511,8 @@ class KH3World(World):
 
         source_locations = []
         for location in self.active_locations + self.starting_inventory_locations:
-            reward = (INGREDIENT_FIXED_REWARDS.get(location["source_id"])
+            reward = (location["fixed_character_reward"] if "fixed_character_reward" in location else
+                      INGREDIENT_FIXED_REWARDS.get(location["source_id"])
                       if location["source_table"] == "IngredientSpot" else None)
             if reward is not None:
                 self.multiworld.get_location(location["name"], self.player).place_locked_item(
@@ -456,7 +531,7 @@ class KH3World(World):
         )
         filler_item_count += sum(
             item_counts.pop(item_name, 0)
-            for item_name in non_goal_key_item_names(self.options.goal.current_key)
+            for item_name in {*PROOF_ITEMS, HEART_PIECE_ITEM_NAME}
         )
         filler_item_count += sum(
             item_counts.pop(item_name, 0)
@@ -483,9 +558,10 @@ class KH3World(World):
         self._add_retired_growth_path_ability_items_to_pool(item_pool)
         self._ensure_required_logic_items_in_pool(item_pool)
         self._add_progressive_keyblade_level_items(item_pool)
-        if self.options.portal_unlocks.value == 1:
+        self._place_fixed_rewards()
+        if self.portal_party_items:
             self._add_party_member_unlock_item_pool_items(item_pool)
-        self._move_starting_portal_keyblade_from_pool(item_pool)
+        self._move_starting_portal_unlock_from_pool(item_pool)
         self._move_starting_inventory_items_from_pool(item_pool)
         self._add_controller_unlock_item_pool_items(item_pool)
         self._add_keyblade_style_item_pool_items(item_pool)
@@ -507,8 +583,12 @@ class KH3World(World):
                 item_pool, SPACE_POOL_ITEMS, "Gummi space rewards",
                 set(MUNNY_POUCH_ITEM_NAMES) if self._moogle_shop_funding_plan.shop_check_count > 0 else set(),
             )
+        self._replace_removable_item_pool_items(
+            item_pool, ["Gate Opener"] * self.options.gate_opener_count.value,
+            "Gate Openers",
+            set(MUNNY_POUCH_ITEM_NAMES) if self._moogle_shop_funding_plan.shop_check_count > 0 else set(),
+        )
         self.multiworld.itempool.extend(item_pool)
-        self._place_fixed_rewards()
 
     def _place_fixed_rewards(self) -> None:
         victory_location = self.multiworld.get_location(COMPLETION_LOCATION_NAME, self.player)
@@ -520,10 +600,6 @@ class KH3World(World):
                 if (location["source_table"], location["source_id"]) == YOZORA_REWARD_SOURCE_KEY
             )
             yozora_location.place_locked_item(self.create_item(ULTIMA_WEAPON_ITEM_NAME))
-        if self._rock_titan_sequence_break_bonus_enabled():
-            self.multiworld.get_location(
-                ROCK_TITAN_NO_WALL_RUN_BONUS_LOCATION_NAME, self.player,
-            ).place_locked_item(self.create_item(ULTIMA_WEAPON_ITEM_NAME))
 
     def _add_ultima_weapon_mode_items(self, item_pool: list[Item]) -> None:
         mode = int(self.options.ultima_weapon_mode.value)
@@ -593,7 +669,7 @@ class KH3World(World):
             return
 
         for index in self.random.sample(filler_indices, trap_count):
-            item_pool[index] = self.create_item(self.random.choice(BAD_STATUS_TRAP_ITEM_NAMES))
+            item_pool[index] = self.create_item(self.random.choice(TRAP_ITEM_NAMES))
 
     def _add_moogle_shop_funding_items(self, item_pool: list[Item]) -> None:
         shop_check_count = sum(
@@ -642,9 +718,14 @@ class KH3World(World):
     def _ensure_required_goal_items_in_pool(self, item_pool: list[Item]) -> None:
         existing_counts = Counter(item.name for item in item_pool
                                   + self.multiworld.precollected_items[self.player])
+        # Archipelago has already precollected these items, but removes their
+        # pool copies after create_items. Reserve those copies until that pass.
+        precollected_counts = Counter(item.name for item in self.multiworld.precollected_items[self.player])
+        for name, count in self.options.start_inventory_from_pool.value.items():
+            existing_counts[name] -= min(count, precollected_counts[name])
         missing_items = [
             name
-            for name, count in sorted(goal_required_item_counts(self.options.goal.current_key).items())
+            for name, count in sorted(goal_required_item_counts(int(self.options.heart_piece_count.value)).items())
             for _ in range(max(0, count - existing_counts[name]))
         ]
         self._replace_removable_item_pool_items(
@@ -742,6 +823,8 @@ class KH3World(World):
                     if requirement_routes:
                         add_requirement_item_names(requirement_routes)
 
+        if self.options.wall_run_mode == "split":
+            required_item_names.discard(WALL_RUN)
         required_item_names.difference_update(self._starting_controller_unlock_item_names())
         required_item_names.difference_update(self._starting_default_base_ability_item_names())
         required_item_names.difference_update(FIXED_SORA_CHRINIT_ABILITY_ITEM_NAMES)
@@ -750,15 +833,14 @@ class KH3World(World):
     def _move_starting_inventory_items_from_pool(self, item_pool: list[Item]) -> None:
         starting_item_count = len(self.starting_inventory_locations)
         protected_item_names = (
-            set(goal_required_item_names(self.options.goal.current_key))
+            set(goal_required_item_names(int(self.options.heart_piece_count.value)))
             | PORTAL_KEYBLADE_ITEM_NAMES
+            | self.portal_party_items
             | set(CONTROLLER_UNLOCK_ITEM_NAMES)
             | set(KEYBLADE_STYLE_ITEM_NAMES)
             | self._required_logic_item_names()
             | self._default_base_ability_item_names_to_add()
         )
-        if self.options.portal_unlocks.value == 1:
-            protected_item_names |= PORTAL_PARTY_ITEM_NAMES
         for _ in range(min(starting_item_count, len(item_pool))):
             eligible_indices = [
                 index
@@ -772,45 +854,52 @@ class KH3World(World):
             self.multiworld.push_precollected(item)
             self.kh3_starting_inventory_items.append(item.name)
 
-    def _move_starting_portal_keyblade_from_pool(self, item_pool: list[Item]) -> None:
+    def _move_starting_portal_unlock_from_pool(self, item_pool: list[Item]) -> None:
         self.kh3_starting_inventory_items = []
         randomized_starting_worlds = {
             str(location.get("world") or "")
             for location in self.active_locations
             if not uses_replace_location_pool(location, self.options)
         }
-        eligible_keyblade_names = {
-            keyblade_name
-            for region_name, keyblade_name in PORTAL_KEYBLADE_REGION_LOCKS.items()
-            if region_name in randomized_starting_worlds
+        eligible_names = {
+            item for region, item in self.portal_unlock_items.items() if region in randomized_starting_worlds
         }
-        starting_names = STARTING_PORTAL_KEYBLADE_ITEM_NAMES
-        if self.options.portal_unlocks.value == 1:
-            starting_names = frozenset(
-                name for region, names in PORTAL_PARTY_REGION_LOCKS.items()
-                if PORTAL_KEYBLADE_REGION_LOCKS.get(region) in STARTING_PORTAL_KEYBLADE_ITEM_NAMES
-                for name in names
-            )
-            eligible_keyblade_names = {
-                name for region, names in PORTAL_PARTY_REGION_LOCKS.items()
-                if region in randomized_starting_worlds for name in names
-            }
-        candidate_indices = [
-            index
-            for index, item in enumerate(item_pool)
-            if item.name in starting_names
-            and item.name in eligible_keyblade_names
-        ]
-        if not candidate_indices:
-            candidate_indices = [
-                index
-                for index, item in enumerate(item_pool)
-                if item.name in starting_names
-            ]
-        if not candidate_indices:
+        starting_names = {
+            self.portal_unlock_items[region] for region, blade in PORTAL_KEYBLADE_REGION_LOCKS.items()
+            if blade in STARTING_PORTAL_KEYBLADE_ITEM_NAMES
+        }
+        candidates = [i for i, item in enumerate(item_pool) if item.name in starting_names]
+        if not candidates:
             return
+        preferred = [i for i in candidates if item_pool[i].name in eligible_names]
+        item_index = self.random.choice(preferred or candidates)
+        # A randomized row can still be unreachable, locked, or unable to hold
+        # progression. Try the rolled opening first to preserve viable starts.
+        portal_names = set(self.portal_unlock_items.values())
+        next_portals = {item.name: item for item in item_pool if item.name in portal_names
+                        and item.name not in self.options.non_local_items.value}
+        excluded = self.options.exclude_locations.value
+        checks = [loc for loc in self.multiworld.get_unfilled_locations(self.player)
+                  if loc.address is not None and not loc.filler_only and loc.name not in excluded]
+        starting_state = self.multiworld.state.copy()
+        for name in sorted(self._starting_controller_unlock_item_names()):
+            if not starting_state.has(name, self.player):
+                starting_state.collect(self.create_item(name), True)
 
-        item_index = self.random.choice(candidate_indices)
+        def can_place_next_portal(index):
+            starter = item_pool[index]
+            state = starting_state.copy()
+            state.collect(starter, True)
+            # A check already open in the hub (such as 100 Acre Wood) says
+            # nothing about whether this portal opens a way forward.
+            return any(loc.can_reach(state) and not loc.can_reach(starting_state) and any(
+                name != starter.name and loc.item_rule(item) for name, item in next_portals.items()
+            ) for loc in checks)
+
+        if not can_place_next_portal(item_index):
+            alternatives = [i for i in candidates if item_pool[i].name != item_pool[item_index].name]
+            self.random.shuffle(alternatives)
+            item_index = next((i for i in alternatives if can_place_next_portal(i)), item_index)
         item = item_pool.pop(item_index)
         self.multiworld.push_precollected(item)
         self.kh3_starting_inventory_items.append(item.name)
@@ -829,8 +918,7 @@ class KH3World(World):
     def _secondary_vbonus_item_pool_item_names(self) -> list[str]:
         item_names: list[str] = []
         excluded_item_names = set(FIXED_SORA_CHRINIT_ABILITY_ITEM_NAMES)
-        if self.options.goal.current_key != SEVEN_HEART_PIECES_GOAL:
-            excluded_item_names.add(HEART_PIECE_ITEM_NAME)
+        excluded_item_names.update({*PROOF_ITEMS, HEART_PIECE_ITEM_NAME})
         for location in self.active_locations:
             if location.get("type") != "vbonus":
                 continue
@@ -859,10 +947,13 @@ class KH3World(World):
             self.multiworld.push_precollected(self.create_item(item_name))
             self.kh3_starting_inventory_items.append(item_name)
         existing_item_names.update(starting_unlock_items)
+        excluded_wall_runs = ({WALL_RUN} if self.options.wall_run_mode == "split"
+                              else set(WORLD_WALL_RUN_ITEMS.values()))
         controller_unlock_items = [
             item_name
             for item_name in CONTROLLER_UNLOCK_EXTRA_ITEM_POOL_ITEMS
-            if item_name != STYLE_CHANGE_UNLOCK_ITEM
+            if item_name not in excluded_wall_runs
+            if item_name not in {STYLE_CHANGE_UNLOCK_ITEM, *CHARACTER_STYLE_ITEM_NAMES}
             if item_name not in starting_unlock_items and item_name not in existing_item_names
         ]
         if not controller_unlock_items:
@@ -882,7 +973,7 @@ class KH3World(World):
         }
         style_items = [
             item_name
-            for item_name in KEYBLADE_STYLE_EXTRA_ITEM_POOL_ITEMS
+            for item_name in (*KEYBLADE_STYLE_EXTRA_ITEM_POOL_ITEMS, *self._character_style_pool_items())
             if item_name not in existing_item_names
         ]
         if not style_items:
@@ -950,12 +1041,39 @@ class KH3World(World):
             protected_item_names,
         )
 
+    def _validate_combat_ally_starting_inventory(self) -> None:
+        if self.options.ally_characters.value:
+            return
+        disabled_items = {*CHARACTER_UNLOCK_ITEM_NAMES, *CHARACTER_STYLE_ITEM_NAMES}
+        for option in ("start_inventory", "start_inventory_from_pool"):
+            conflicts = sorted(name for name, count in getattr(self.options, option).value.items()
+                               if count > 0 and name in disabled_items)
+            if conflicts:
+                raise ValueError(f"{option} includes disabled Combat Ally items: {', '.join(conflicts)}. "
+                                 "Enable ally_characters, "
+                                 "or remove these starting items.")
+
+    def _character_style_pool_items(self) -> tuple[str, ...]:
+        if not self.options.ally_characters.value:
+            return ()
+        # Aqua's normal unlock is the 0.2 completion reward. A KH3-only player
+        # can instead explicitly start with her; do not shuffle an unusable style.
+        starting_aqua = any(
+            getattr(self.options, option).value.get("Playable Character: Aqua", 0) > 0
+            for option in ("start_inventory", "start_inventory_from_pool")
+        )
+        if self.options.kh02_enabled.value or starting_aqua:
+            return (SPELLWEAVER_UNLOCK_ITEM, SEVEN_WISHES_UNLOCK_ITEM)
+        return (SEVEN_WISHES_UNLOCK_ITEM,)
+
     def _starting_controller_unlock_item_names(self) -> set[str]:
         item_names = {
             item_name
             for option_name, item_name in CONTROLLER_UNLOCK_ITEM_NAMES_BY_OPTION.items()
             if bool(getattr(self.options, option_name).value)
         }
+        if self.options.wall_run_mode == "starting":
+            item_names.add(WALL_RUN)
         item_names.add("Unlock: Airstep")
         if not self.options.stylesanity.value:
             # Mirror the equipped CharInit ability in AP's starting state.
@@ -982,13 +1100,11 @@ class KH3World(World):
         if not item_names:
             return
         protected_item_names = set(protected_item_names or ())
-        # Useful Classic Kingdom games still gate optional checks. Later pool
-        # additions must retain them even after filler has become traps.
-        protected_item_names.update(CLASSIC_KINGDOM_UNLOCK_ITEM_NAMES)
         # Preserve every report and style unlock when extra rewards need to
         # replace useful items after the pool has run out of filler.
         protected_item_names.update(SECRET_REPORT_ITEM_NAMES)
         protected_item_names.update(KEYBLADE_STYLE_ITEM_NAMES)
+        protected_item_names.update(CHARACTER_STYLE_ITEM_NAMES)
         # Extra rewards must not consume upgrade items or the keyblades those
         # upgrades were generated for, even when a small pool runs out of filler.
         protected_item_names.update(PROGRESSIVE_KEYBLADE_LEVEL_ITEM_NAMES)
@@ -1026,11 +1142,13 @@ class KH3World(World):
             raise ValueError("Vanilla Orichalcum+ cannot be randomized; use Ultima Weapon Shard instead.")
         code = self.item_name_to_id.get(name)
         classification = classify_item(name)
+        if name == "Playable Character: Roxas" and self.options.chestsanity and self.options.roxas_chestsanity:
+            classification = ItemClassification.progression
         if (name == ENDYMION and self.options.include_space.value
                 and self.options.include_space_superbosses.value):
             # Schwarzgeist still needs its 200-speed ship, independently of zone access.
             classification = ItemClassification.progression
-        if self.options.portal_unlocks.value == 1 and name in PORTAL_PARTY_ITEM_NAMES:
+        if name in self.portal_party_items:
             classification = ItemClassification.progression
         if name in getattr(self, "keyblade_chest_required_items", ()):
             classification |= ItemClassification.progression
@@ -1040,10 +1158,10 @@ class KH3World(World):
             classification |= ItemClassification.progression
         if name in CLASSIC_KINGDOM_UNLOCK_ITEM_NAMES:
             # High-score checks can hold progression independently of the all-games reward.
-            junk_only = (bool(self.options.junk_classic_kingdom_reward.value)
-                         and not self.options.classic_kingdom_checks.value)
-            classification = ItemClassification.useful if junk_only else ItemClassification.progression
-        if name == HEART_PIECE_ITEM_NAME and self.options.goal.current_key == SEVEN_HEART_PIECES_GOAL:
+            classification = ItemClassification.progression
+            if self.options.junk_classic_kingdom_reward.value and not self.options.classic_kingdom_checks.value:
+                classification = ItemClassification.progression_deprioritized_skip_balancing
+        if name == HEART_PIECE_ITEM_NAME:
             classification = ItemClassification.progression
         return KH3Item(name, classification, code, self.player)
 
@@ -1062,9 +1180,6 @@ class KH3World(World):
         except AttributeError:
             name = self.collect_item(state, item)
         if not name:
-            if item.useful and item.name in CLASSIC_KINGDOM_UNLOCK_ITEM_NAMES:
-                record_useful_game(state, self.player, item.name)
-            # Optional receipts do not grow AP progression or trigger its sweep.
             return False
         state.add_item(name, self.player)
         totals = getattr(state, "_kh3_reachable_counts", None)
@@ -1075,8 +1190,6 @@ class KH3World(World):
     def remove(self, state: CollectionState, item: Item) -> bool:
         name = self.collect_item(state, item, True)
         if not name:
-            if item.useful and item.name in CLASSIC_KINGDOM_UNLOCK_ITEM_NAMES:
-                return record_useful_game(state, self.player, item.name, remove=True)
             return False
         state.remove_item(name, self.player)
         totals = getattr(state, "_kh3_reachable_counts", None)
@@ -1088,9 +1201,6 @@ class KH3World(World):
         return self.random.choice(FILLER_ITEM_NAMES)
 
     def set_rule(self, spot, rule) -> None:
-        pending = getattr(self, "_pending_region_rules", None)
-        if pending is not None:
-            pending[spot] = rule
         super().set_rule(spot, rule)
         # Keep the default AP predicate for checks whose compiled rule is
         # unconditional. Avoid a Rule Builder call on every reachability sweep.
@@ -1100,70 +1210,24 @@ class KH3World(World):
     def create_event_item(self, name: str) -> Item:
         return KH3Item(name, ItemClassification.progression, None, self.player)
 
-    def set_rules(self) -> None:
-        # Access predicates are built with their shared regions in create_regions.
-        pass
-
-    def _create_access_rules_and_regions(self) -> None:
-        if not self.location_name_to_id:
-            raise RuntimeError("KH3 extracted location data is empty.")
-        from .rule_helpers import cache_reachable_rule_construction
-
-        self._pending_region_rules = {}
-        with cache_reachable_rule_construction(self):
-            set_rules(self)
-            from .Space import set_space_rules
-            set_space_rules(self)
-            if self._rock_titan_sequence_break_bonus_enabled():
-                rock_titan_location = next(
-                    self.multiworld.get_location(location["name"], self.player)
-                    for location in self.active_locations
-                    if (location["source_table"], location["source_id"]) == ROCK_TITAN_VBONUS_SOURCE_KEY
-                )
-                bonus_location = self.multiworld.get_location(
-                    ROCK_TITAN_NO_WALL_RUN_BONUS_LOCATION_NAME,
-                    self.player,
-                )
-                bonus_location.access_rule = rock_titan_location.access_rule
-                bonus_location.item_rule = rock_titan_location.item_rule
-                bonus_location.filler_only = rock_titan_location.filler_only
-                bonus_location.progress_type = rock_titan_location.progress_type
-            set_extra_vbonus_rules(self)
-        from .LogicRegions import create_logic_regions
-        pending = self._pending_region_rules
-        del self._pending_region_rules
-        # Moving checks changes CanReachLocation's parent-region dependencies.
-        # Resolve against the final layout with a fresh construction cache.
-        with cache_reachable_rule_construction(self):
-            create_logic_regions(self, pending)
-        self.set_completion_rule(Has("Victory"))
-
-    def _rock_titan_sequence_break_bonus_enabled(self) -> bool:
-        return any(
-            (location["source_table"], location["source_id"]) == ROCK_TITAN_VBONUS_SOURCE_KEY
-            for location in self.active_locations
-        )
-
     @classmethod
     def stage_pre_fill(cls, multiworld):
-        from .Balancing import mark_optional_balancing_items
-        from .StartingInventory import (
-            register_post_fill_classifications,
-            precollect_overflow,
-            precollect_restrictive_starts,
-            reserve_all_local_locations,
-        )
+        from .PreFill import reserve_all_local_locations, validate_fixed_junk_rewards
 
         # LocalItems forbids exports. A saturated local pool also needs to
         # reserve its own checks before AP places other players' early items.
-        register_post_fill_classifications(multiworld)
         reserve_all_local_locations(multiworld)
-        precollect_overflow(multiworld)
-        precollect_restrictive_starts(multiworld)
-        mark_optional_balancing_items(multiworld)
+        validate_fixed_junk_rewards(multiworld)
+
+    @classmethod
+    def stage_fill_hook(cls, multiworld, progitempool, usefulitempool, filleritempool, fill_locations):
+        from .PreFill import prepare_solo_progression_fill, validate_junk_capacity
+
+        validate_junk_capacity(multiworld, fill_locations, len(filleritempool))
+        prepare_solo_progression_fill(multiworld, fill_locations, progitempool)
 
     def build_seed_container_data(self) -> dict[str, Any]:
-        slot_data = self.fill_slot_data()
+        slot_data, _ = self._seed_output_data()
         seed_data = slot_data["kh3_seed"]
 
         return {
@@ -1176,7 +1240,6 @@ class KH3World(World):
             "all_players": seed_data["all_players"],
             "pak_seed": seed_data["pak_seed"],
             "randomizer_config": slot_data["kh3_randomizer"],
-            "remote_hint_placements": seed_data["remote_hint_placements"],
             "slot_data": slot_data,
         }
 
@@ -1196,55 +1259,35 @@ class KH3World(World):
             world._output_slot_data = None
             world._output_slot_data_lock = Lock()
 
-    def build_remote_hint_placements(self) -> list[dict[str, Any]]:
-        if self.multiworld.is_race:
-            return []
-        placements: list[dict[str, Any]] = []
-        recipient_name = self.multiworld.get_player_name(self.player)
+    def _build_secret_reports(self, seed, settings, bridge_locations, report_refs):
+        from .seedgen.localization import select_secret_reports
 
+        placements = [
+            dict(row, item_name=row["assigned_item_name"], location_player_slot=self.player)
+            for row in bridge_locations if row.get("assigned_item_player") == self.player
+        ]
         locations = getattr(self, "_output_remote_hint_locations", None)
         if locations is None:
-            locations = self.multiworld.get_locations()
-        for location in locations:
-            item = location.item
-            if (
-                item is None
-                or item.player != self.player
-                or item.code is None
-                or location.player == self.player
-                or location.address is None
-            ):
-                continue
-
-            location_game = self.multiworld.game[location.player]
-            placements.append({
-                "ap_location_id": int(location.address),
-                "ap_location_name": location.name,
-                "location_type": "archipelago",
-                "source_table": "Archipelago",
-                "source_id": str(location.address),
-                "world": location_game,
-                "location_description": location.name,
-                "location_game": location_game,
-                "location_player_slot": location.player,
-                "location_player_name": self.multiworld.get_player_name(location.player),
-                "is_remote_location": True,
-                "item_id": item.code,
-                "item_name": item.name,
-                "item_display_name": item.name,
-                "item_game": "Kingdom Hearts III",
-                "recipient_slot": self.player,
-                "recipient_name": recipient_name,
-                "is_foreign_item": False,
-            })
-
-        return sorted(
-            placements,
-            key=lambda placement: (
-                int(placement["location_player_slot"]),
-                int(placement["ap_location_id"]),
-            ),
+            locations = [loc for loc in self.multiworld.get_locations()
+                         if loc.item is not None and loc.item.player == self.player and loc.item.code is not None
+                         and loc.address is not None and loc.player != self.player]
+        # Keep local checks in bridge order and remote checks in slot/address order.
+        placements.extend({
+            "ap_location_id": location.address,
+            "ap_location_name": location.name,
+            "location_game": self.multiworld.game[location.player],
+            "location_player_slot": location.player,
+            "location_player_name": self.multiworld.get_player_name(location.player),
+            "item_name": location.item.name,
+            "assigned_item_id": location.item.code,
+        } for location in sorted(locations, key=lambda loc: (loc.player, loc.address)))
+        text, reports = select_secret_reports(
+            safe_file_fragment(seed), settings, placements, self.player, wire_reports=report_refs,
         )
+        return {"text": text, "reports": {
+            report: [{"player": row["player"], "location": row["location"]} for row in rows]
+            for report, rows in reports.items()
+        }}
 
     def generate_output(self, output_directory: str) -> None:
         container = KH3Container(
@@ -1259,17 +1302,26 @@ class KH3World(World):
         container.write()
 
     def fill_slot_data(self) -> Dict[str, Any]:
+        full, report_refs = self._seed_output_data()
+        return server_slot_data(full, report_refs)
+
+    def _seed_output_data(self) -> tuple[dict, list]:
+        def build():
+            report_refs = []
+            full = encode_slot_data(self.build_runtime_slot_data(report_refs=report_refs))
+            return full, report_refs
+
         output_lock = getattr(self, "_output_slot_data_lock", None)
         if output_lock is None:
             # Tests and tracker callers may request data before placements are final.
-            return encode_slot_data(self.build_runtime_slot_data())
+            return build()
         with output_lock:
             if self._output_slot_data is None:
-                self._output_slot_data = encode_slot_data(self.build_runtime_slot_data())
-            # AP's patch/server serializers only read this finalized payload.
+                self._output_slot_data = build()
+            # Both output paths share the finalized catalog and Secret Reports.
             return self._output_slot_data
 
-    def build_runtime_slot_data(self) -> Dict[str, Any]:
+    def build_runtime_slot_data(self, *, report_refs=None) -> Dict[str, Any]:
         funding_plan = getattr(self, "_moogle_shop_funding_plan", None)
         price_tiers = (
             funding_plan.price_tiers
@@ -1278,23 +1330,11 @@ class KH3World(World):
         )
         bridge_data = build_bridge_slot_data(
             self.active_locations,
-            self.options.goal.current_key,
+            int(self.options.heart_piece_count.value),
+            worlds_required=int(self.options.worlds_required.value),
             moogle_shop_price=price_tiers.filler,
-            moogle_shop_token_namespace=hashlib.sha256(
-                f"{self.multiworld.seed_name}\0{self.player}".encode("utf-8")
-            ).hexdigest()[:10].upper(),
+            moogle_shop_token_namespace=shop_token_namespace(self.multiworld.seed_name, self.player),
         )
-        if self._rock_titan_sequence_break_bonus_enabled():
-            from .Locations import ROCK_TITAN_BONUS_BRIDGE_LOCATION
-            bridge_data["locations"].append(dict(ROCK_TITAN_BONUS_BRIDGE_LOCATION))
-            bridge_data.setdefault("conditional_checks", []).append({
-                "trigger_bridge_key": ROCK_TITAN_VBONUS_BRIDGE_KEY,
-                "ap_location_id": ROCK_TITAN_NO_WALL_RUN_BONUS_LOCATION_ID,
-                "ap_location_name": ROCK_TITAN_NO_WALL_RUN_BONUS_LOCATION_NAME,
-                "unless_item_id": self.item_name_to_id["Unlock: Wall Run"],
-                "unless_item_name": "Unlock: Wall Run",
-                "unless_start_option": "start_with_wall_run",
-            })
         bridge_data["chest_persistence_version"] = 1
         bridge_data["space_version"] = 1 if self.options.include_space.value else 0
         for bridge_location in bridge_data["locations"]:
@@ -1304,15 +1344,10 @@ class KH3World(World):
             if location.item is None:
                 continue
             item = location.item
-            bridge_location.update({
-                "assigned_item_id": item.code,
-                "assigned_item_name": item.name,
-                "assigned_item_player": item.player,
-                "assigned_item_player_name": self.multiworld.get_player_name(item.player),
-                "assigned_item_game": self.multiworld.game[item.player],
-                "assigned_item_classification": int(item.classification),
-                "is_foreign_item": item.player != self.player,
-            })
+            bridge_location.update(seed_reward_assignment(
+                item.code, item.player, item.flags, self.player, self.multiworld.get_player_name(item.player),
+                self.multiworld.game[item.player], item.name,
+            ))
             if bridge_location.get("type") == "shop":
                 bridge_location["shop_price"] = moogle_shop_price_for_classification(
                     item.classification,
@@ -1354,70 +1389,7 @@ class KH3World(World):
         })
         bridge_data["moogle_shop_economy"] = economy_summary
 
-        slot_data = self.options.as_dict(
-            "portal_unlocks",
-            "include_space",
-            "include_grindy_space_missions",
-            "include_space_superbosses",
-            "synthesis_pool",
-            "photo_missions_pool",
-            "keyblade_upgrade_rewards_pool",
-            "moogle_synthesis_limit",
-            "goal",
-            "battle_level_mode",
-            "lucky_emblems_per_check",
-            "classic_kingdom_checks",
-            "festival_dance_max_rank",
-            "verum_rex_max_rank",
-            "frozen_slider_max_rank",
-            "flash_tracer_course_a_max_rank",
-            "flash_tracer_course_b_max_rank",
-            "ingredients",
-            "olympus_coliseum_pool",
-            "music_chest_count",
-            "music_chest_vanilla_conversion",
-            "chestsanity",
-            "junk_san_fransokyo_chests",
-            "junk_the_caribbean_chests",
-            "melody_of_memory_difficulty",
-            "melody_of_memory_party",
-            "melody_of_memory_play_style",
-            "melody_of_memory_starting_item",
-            "battle_level_offset",
-            "ultima_weapon_mode",
-            "ultima_weapon_shard_count",
-            "moogle_shop_checks",
-            "moogle_shop_price",
-            "trap_percentage",
-            "auto_skip_cutscenes",
-            "color_randomization",
-            "music_shuffle",
-            "include_custom_music",
-            "form_themes",
-            "map_overlay_keybinds",
-            "map_overlay_enabled",
-            "song_display",
-            "hide_locked_chest_icons",
-            "map_chest_icons",
-            "map_emblem_icons",
-            "map_ingredient_icons",
-            "minimap_icons",
-            "large_map_icons",
-            "skip_guardians_and_mickey_walk",
-            "fast_union_cross",
-            "fast_dance_minigame",
-            "fast_beat_of_lead",
-            "fun_10k_heartless",
-            "dark_baymax_phase_1_skip",
-            "max_level_ship",
-            "death_link",
-            "death_link_amnesty",
-            "start_with_wall_run",
-            "stylesanity",
-            "start_with_magic",
-            "start_with_links",
-            "start_with_attraction_flow",
-        )
+        slot_data = self.options.as_dict(*RUNTIME_SLOT_OPTION_NAMES)
         # Airstep is baseline movement, not a YAML setting.
         slot_data["start_with_airstep"] = 1
         # Every music chest awards a bonus item; this is not a YAML setting.
@@ -1425,6 +1397,8 @@ class KH3World(World):
         # Keep the native/client wire key compatible with the installed probe.
         slot_data["ingredient_checks"] = int(self.options.ingredients.value == 1)
         slot_data["adversary_checks"] = int(self.options.adversary_checks.value)
+        if self.options.portal_unlocks.value == PortalUnlocks.option_mixed:
+            slot_data["mixed_portal_unlocks"] = self.portal_unlock_items.copy()
         slot_data["keyblade_levels"] = effective_keyblade_levels(self.options)
         slot_data["ultima_weapon_shop_required_keyblades"] = (
             self._ultima_weapon_shop_required_keyblades()
@@ -1433,12 +1407,16 @@ class KH3World(World):
             "protocol_name": BRIDGE_PROTOCOL_NAME,
             "protocol_version": BRIDGE_PROTOCOL_VERSION,
             "bridge": bridge_data,
+            "location_id_to_alias": {
+                str(row["ap_location_id"]): self.location_id_to_alias[row["ap_location_id"]]
+                for row in bridge_data["locations"] if row["ap_location_id"] in self.location_id_to_alias
+            },
             "moogle_shop_price_tiers": price_tiers.as_dict(),
             "moogle_shop_economy": economy_summary,
-            "kh3_randomizer": build_randomizer_generation_config(self.options),
+            "kh3_randomizer": build_randomizer_generation_config(self.options, self.portal_unlock_items),
             "kh3_seed": {
                 "format": "kh3_server_seed",
-                "format_version": 1,
+                "format_version": SERVER_SEED_FORMAT_VERSION,
                 "seed_creation_version": KH3_WORLD_VERSION,
                 "seed_name": self.multiworld.seed_name,
                 "archive_name": f"AP_{self.multiworld.seed_name}.zip",
@@ -1449,7 +1427,6 @@ class KH3World(World):
                     for player in self.multiworld.player_ids
                 ],
                 "pak_seed": self.multiworld.get_out_file_name_base(self.player),
-                "remote_hint_placements": self.build_remote_hint_placements(),
             },
         })
         slot_data[KH3_UNIVERSAL_TRACKER_SLOT_DATA_KEY] = (
@@ -1462,10 +1439,9 @@ class KH3World(World):
         if slot_data["race_mode"]:
             from .RaceMode import race_slot_data
             return race_slot_data(slot_data)
+        seed_data = slot_data["kh3_seed"]
+        seed_data["reward_sha256"] = seed_reward_fingerprint(bridge_data["locations"])
+        seed_data["secret_reports"] = self._build_secret_reports(
+            seed_data["pak_seed"], slot_data["kh3_randomizer"]["hint"], bridge_data["locations"], report_refs,
+        )
         return slot_data
-
-
-# AutoWorld supplies catch-all groups after class creation. Keep KH3 location
-# selection explicit and apply the ability exclusions to its item catch-all.
-KH3World.location_name_groups.pop("Everywhere", None)
-KH3World.item_name_groups["Everything"] -= ABILITY_GROUP_EXCLUSIONS

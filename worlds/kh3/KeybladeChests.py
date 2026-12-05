@@ -1,51 +1,53 @@
-"""Seed-owned chest requirements and fixed Keyblade palettes."""
+"""Seed-owned Keyblade chest requirements."""
 
 from __future__ import annotations
 
-import json
-from importlib.resources import files
-
 from .Data import (
     PORTAL_KEYBLADE_ITEM_NAMES,
-    PORTAL_KEYBLADE_REGION_LOCKS,
     RANDOMIZED_KEYBLADE_ITEM_NAMES,
     WORLD_LOCATION_POOL_OPTIONS,
+    chest_source_key,
+    randomized_skein_worlds,
     resolve_item_runtime_token,
 )
+from .LogicData import SHARED_SKEIN_CHESTS
+from .Options import KH3LocationPoolMode, PortalUnlocks, resolve_portal_unlocks
 
 KEYBLADE_CHEST_FIELDS = (
     "keyblade_chest_keyblade", "keyblade_chest_token", "keyblade_chest_native",
 )
-KEYBLADE_CHEST_PALETTES = json.loads(
-    files(__package__).joinpath("data/keyblade_chest_palettes.json").read_text(encoding="utf-8")
-)
 
 
-def native_chest_keyblade(row: dict) -> str | None:
-    world = row.get("world")
-    if world == "The Final World":
-        world = "Keyblade Graveyard"
-    return PORTAL_KEYBLADE_REGION_LOCKS.get(world)
-
-
-def assign_keyblade_chests(rng, locations: list[dict], options, slot_data: dict | None = None) -> None:
+def assign_keyblade_chests(rng, locations: list[dict], options, slot_data: dict | None = None,
+                           *, portal_unlock_items: dict[str, str] | None = None) -> None:
     """Melody selection runs first, so converted chests override Chestsanity."""
     enabled = bool(options.chestsanity.value)
     candidates = {}
     for row in locations:
         for field in KEYBLADE_CHEST_FIELDS:
             row.pop(field, None)
-        world_option = WORLD_LOCATION_POOL_OPTIONS.get(row.get("world"))
-        if (enabled and row.get("type") == "treasure" and "mom_song_id" not in row
-                and world_option and int(getattr(options, world_option).value) == 2):
-            candidates[(row["source_table"], row["source_id"])] = row
-    if set(RANDOMIZED_KEYBLADE_ITEM_NAMES) != set(KEYBLADE_CHEST_PALETTES):
-        raise ValueError("Chestsanity palettes must cover every randomized Keyblade.")
+        if not enabled or row.get("type") != "treasure" or "mom_song_id" in row:
+            continue
+        source_key = chest_source_key(row)
+        if source_key in SHARED_SKEIN_CHESTS:
+            randomized = bool(randomized_skein_worlds(options))
+        else:
+            world_option = WORLD_LOCATION_POOL_OPTIONS.get(row.get("world"))
+            randomized = (
+                world_option is not None
+                and int(getattr(options, world_option).value) == KH3LocationPoolMode.option_randomize
+            )
+        if randomized:
+            candidates[source_key] = row
     # Keep chest keys separate from the active world-door keys. In character
     # mode those same door Keyblades instead become the chest requirements.
-    party_portals = int(options.portal_unlocks.value) == 1
-    pool = (RANDOMIZED_KEYBLADE_ITEM_NAMES & PORTAL_KEYBLADE_ITEM_NAMES if party_portals
-            else RANDOMIZED_KEYBLADE_ITEM_NAMES - PORTAL_KEYBLADE_ITEM_NAMES)
+    mode = options.portal_unlocks.value
+    if portal_unlock_items is None:
+        portal_unlock_items = resolve_portal_unlocks(mode, (slot_data or {}).get("mixed_portal_unlocks"))
+    if mode == PortalUnlocks.option_party_members:
+        pool = RANDOMIZED_KEYBLADE_ITEM_NAMES & PORTAL_KEYBLADE_ITEM_NAMES
+    else:
+        pool = RANDOMIZED_KEYBLADE_ITEM_NAMES.difference(portal_unlock_items.values())
     blades = sorted(pool - {"Pandora's Power", "Ultima Weapon"})
     saved = None
     if slot_data is not None:
@@ -58,10 +60,9 @@ def assign_keyblade_chests(rng, locations: list[dict], options, slot_data: dict 
         blade = saved[source_key].get("keyblade_chest_keyblade") if saved is not None else rng.choice(blades)
         if blade not in blades:
             raise ValueError("Invalid Chestsanity Keyblade.")
-        expected = dict(zip(KEYBLADE_CHEST_FIELDS, (
-            blade, resolve_item_runtime_token(blade),
-            not party_portals and blade == native_chest_keyblade(row),
-        )))
+        # No eligible chest key is required to open its world, so even its
+        # native Keyblade needs an explicit chest lock.
+        expected = dict(zip(KEYBLADE_CHEST_FIELDS, (blade, resolve_item_runtime_token(blade), False)))
         if saved is not None and (any(saved[source_key].get(k) != v for k, v in expected.items())
                                  or type(saved[source_key].get("keyblade_chest_native")) is not bool):
             raise ValueError("Invalid Chestsanity Keyblade identity in tracker slot data.")

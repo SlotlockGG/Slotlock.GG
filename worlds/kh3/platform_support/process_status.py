@@ -134,10 +134,12 @@ def _get_process_status_linux_proc(
         if not entry.name.isdigit():
             continue
         try:
-            cmdline = (entry / "cmdline").read_bytes().replace(b"\x00", b" ").decode("utf-8", errors="replace")
+            executable = (entry / "cmdline").read_bytes().split(b"\x00", 1)[0].decode("utf-8", errors="replace")
         except OSError:
             continue
-        if process_name_lower not in cmdline.casefold():
+        # Proton/Legendary wrappers also contain the game path in their arguments.
+        # Only Wine's actual PE process owns the game's lifetime and PID.
+        if executable.replace("\\", "/").rsplit("/", 1)[-1].casefold() != process_name_lower:
             continue
         pid = int(entry.name)
         return {

@@ -1,4 +1,19 @@
-"""Physical worlds and story milestones for Battlegates 1 through 14."""
+"""Physical worlds and story milestones for Battlegates 0 through 14."""
+
+BATTLEGATE_ZERO_SOURCE_ID = "EVENT_REPORT_000"
+BATTLEGATE_ZERO_LOCATION = {
+    "name": "Keyblade Graveyard - Battlegate 0",
+    "type": "event",
+    "world": "Battlegate Rewards",
+    "source_table": "Event",
+    "source_id": BATTLEGATE_ZERO_SOURCE_ID,
+    "location_description": "Keyblade Graveyard - Battlegate 0",
+    "vanilla_item": "ITEM_POTION",
+    "vanilla_item_name": "Potion",
+}
+# BG0 has no native prize row. Its real cleared flag supplies the AP check,
+# and the AP receipt supplies its single assigned reward.
+BRIDGE_ONLY_BATTLEGATE_EVENT_IDS = frozenset({BATTLEGATE_ZERO_SOURCE_ID})
 
 BATTLEGATE_WORLDS_BY_NUMBER = {
     1: "Olympus",
@@ -36,3 +51,4 @@ BATTLEGATE_SOURCE_ID_REGION_LOCKS = {
     for number, world in BATTLEGATE_WORLDS_BY_NUMBER.items()
     for suffix in (("a", "b") if number < 14 else ("",))
 }
+BATTLEGATE_SOURCE_ID_REGION_LOCKS[BATTLEGATE_ZERO_SOURCE_ID] = "Keyblade Graveyard"

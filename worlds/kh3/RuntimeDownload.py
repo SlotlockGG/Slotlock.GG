@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import logging
 import os
@@ -10,17 +11,20 @@ import re
 import threading
 import time
 import urllib.request
+import zipfile
 from pathlib import Path
 from typing import Any
 
 from .bridge_support.files import atomic_write_json, load_optional_json_file
+from .installer_support.release_archive import verified_archive
 from .platform_support.download_tls import create_download_ssl_context
 
 logger = logging.getLogger("Client")
 REPOSITORY = "ashandarei/ue4ss-goa"
-LATEST_RELEASE_URL = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
+RELEASE_API_URL = f"https://api.github.com/repos/{REPOSITORY}/releases/tags/"
 RELEASE_CONFIG_NAME = "ue4ss-release.json"
 DLL_NAMES = ("UE4SS.dll", "dwmapi.dll")
+NOTICE_FILES = ("KH3AP-Licenses/manifest.json", "KH3AP-Licenses/THIRD_PARTY_NOTICES.txt")
 MAX_DLL_SIZE = 128 * 1024 * 1024
 _CACHE_LOCK = threading.RLock()
 
@@ -31,12 +35,14 @@ def runtime_cache_path() -> Path:
 
 
 def _load_cache(config: dict[str, Any]) -> dict[str, Any]:
-    expected = {"format": "kh3_ue4ss_status_cache", "version": 1,
+    expected = {"format": "kh3_ue4ss_status_cache", "version": 2,
                 "repository": REPOSITORY, "proxy_sha256": config.get("proxy_sha256"),
+                "release_tag": config.get("release_tag"), "ue4ss_sha256": config.get("ue4ss_sha256"),
                 "manifest_checked_at": 0, "manifest": None, "file_hashes": {}}
     cache = load_optional_json_file(runtime_cache_path())
     if not isinstance(cache, dict) or any(cache.get(key) != expected[key] for key in
-                                         ("format", "version", "repository", "proxy_sha256")):
+                                         ("format", "version", "repository", "proxy_sha256",
+                                          "release_tag", "ue4ss_sha256")):
         return expected
     if not isinstance(cache.get("file_hashes"), dict):
         cache["file_hashes"] = {}
@@ -116,7 +122,7 @@ def record_installed(config: dict[str, Any], win64: Path, release: dict[str, Any
 def _read_url(url: str, limit: int) -> bytes:
     request = urllib.request.Request(url, headers={
         "User-Agent": "KH3-Archipelago-Runtime",
-        "Accept": "application/vnd.github+json" if url == LATEST_RELEASE_URL else "application/octet-stream",
+        "Accept": "application/vnd.github+json" if url.startswith(RELEASE_API_URL) else "application/octet-stream",
     })
     context = create_download_ssl_context()
     with urllib.request.urlopen(request, timeout=60, context=context) as response:
@@ -126,18 +132,31 @@ def _read_url(url: str, limit: int) -> bytes:
     return data
 
 
-def latest_release(config: dict[str, Any]) -> dict[str, Any]:
-    """Require all assets and GitHub SHA-256 digests; support DLLs stay pinned."""
-    release = json.loads(_read_url(LATEST_RELEASE_URL, 1024 * 1024))
+def release_url(config: dict[str, Any]) -> str:
+    """Resolve only the release explicitly selected by this APWorld."""
+    tag = config.get("release_tag")
+    if config.get("repository") != REPOSITORY:
+        raise ValueError("UE4SS release configuration has an unexpected repository")
+    if not isinstance(tag, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", tag):
+        raise ValueError("UE4SS release configuration has no valid pinned tag")
+    return RELEASE_API_URL + tag
+
+
+def pinned_release(config: dict[str, Any]) -> dict[str, Any]:
+    """Require the pinned release and independently pinned SHA-256 for every DLL."""
+    release = json.loads(_read_url(release_url(config), 1024 * 1024))
     return _normalize_release(release, config)
 
 
 def _normalize_release(release: Any, config: dict[str, Any]) -> dict[str, Any]:
+    release_url(config)
     if not isinstance(release, dict) or release.get("draft") or release.get("prerelease"):
-        raise ValueError("UE4SS latest release is not a published stable release")
+        raise ValueError("UE4SS pinned release is not a published stable release")
     tag = release.get("tag_name")
     if not isinstance(tag, str) or not tag:
         raise ValueError("UE4SS release is missing its tag")
+    if tag != config["release_tag"]:
+        raise ValueError("UE4SS release differs from this APWorld's pinned tag")
     assets = release.get("assets")
     if not isinstance(assets, list):
         raise ValueError("UE4SS release is missing its assets")
@@ -154,15 +173,24 @@ def _normalize_release(release: Any, config: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(f"UE4SS release asset {name} has no valid SHA-256 digest")
         if type(size) is not int or not 0 < size <= MAX_DLL_SIZE:
             raise ValueError(f"UE4SS release asset {name} has an invalid size")
-        if not isinstance(url, str) or not url.startswith(f"https://github.com/{REPOSITORY}/releases/download/"):
+        if url != f"https://github.com/{REPOSITORY}/releases/download/{tag}/{name}":
             raise ValueError(f"UE4SS release asset {name} has an unexpected download URL")
         sha256 = digest.split(":", 1)[1].lower()
-        if name != "UE4SS.dll":
-            pin = config.get("proxy_sha256", {}).get(name)
-            if not isinstance(pin, str) or sha256 != pin.lower():
-                raise ValueError(f"UE4SS release {tag}: {name} differs from this APWorld's pinned support DLL")
+        pin = config.get("ue4ss_sha256") if name == "UE4SS.dll" else config.get("proxy_sha256", {}).get(name)
+        if not isinstance(pin, str) or sha256 != pin.lower():
+            raise ValueError(f"UE4SS release {tag}: {name} differs from this APWorld's pinned DLL")
         selected[name] = {"sha256": sha256, "size": size, "url": url}
     return {"tag": tag, "files": selected, "manifest": release}
+
+
+def release_notices(config: dict[str, Any]) -> dict[str, bytes]:
+    release_url(config)
+    tag = config["release_tag"]
+    url = f"https://github.com/{REPOSITORY}/releases/download/{tag}/KH3AP-Licenses-{tag}.zip"
+    data = verified_archive(url, config.get("notices_size"), config.get("notices_sha256"),
+                            _read_url, runtime_cache_path().parent)
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        return {name: archive.read(name) for name in NOTICE_FILES}
 
 
 def stage_runtime(config: dict[str, Any], win64: Path, staging: Path) -> dict[str, Any]:
@@ -170,9 +198,9 @@ def stage_runtime(config: dict[str, Any], win64: Path, staging: Path) -> dict[st
     with _CACHE_LOCK:
         cache = _load_cache(config)
     try:
-        # Like GoA's explicit download action, Patch Game refreshes once. No
+        # Patch Game refreshes the pinned UE4SS release once. No
         # background/status caller enters this network path.
-        release = latest_release(config)
+        release = pinned_release(config)
     except OSError as exc:
         release = _cached_release(config, cache)
         if release is None:

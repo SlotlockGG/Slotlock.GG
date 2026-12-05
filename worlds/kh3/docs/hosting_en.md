@@ -1,38 +1,44 @@
-# Kingdom Hearts III hosting
+# Hosting Kingdom Hearts III
 
-The website offers two downloads for the same Kingdom Hearts III world version:
+You can host a KH3 room without owning or installing KH3. Players who join
+with KH3 need their own copy of the game and the KH3 player download.
 
-- **Player APWorld**: the standard package, including the KH3 client, pak generator,
-  game assets, and runtime mod needed to play.
-- **Host APWorld**: generation rules, options, item/location data, and player seed
-  output. It contains no game DLLs, client, pak generator, or cooked game assets.
+## Choose your download
 
-Install the host download as `kh3.apworld` in Archipelago's `custom_worlds` folder.
-Install only one KH3 APWorld at a time. The host package and player package share
-the same world identity, so the host package replaces the full package there.
-Hosts who also play KH3 should use the player package, which supports both roles.
+| Download | Choose this if… |
+| --- | --- |
+| **Player APWorld** | You will play KH3. It also includes everything needed to generate and host rooms. |
+| **Host APWorld** | You only need to generate or host rooms. It leaves out the files needed to play KH3. |
 
-Generate and host rooms normally using the `Kingdom Hearts III` game name. The
-host package generates each player's `.apkh3` seed file and the room's server
-data without needing KH3 installed. Give each player their `.apkh3` download;
-players use the player APWorld of the same version to build their game pak and
-connect to the room. The host package cannot patch or launch the game.
+Install your chosen `kh3.apworld` through **Install APWorld** in the
+Archipelago Launcher, then restart the launcher. Install one KH3 package at
+a time. Hosts and players should use the same KH3 world version.
 
-## Race Generation
+## Create and host the room
 
-Enable Archipelago's race setting when generating the room. For local CLI
-generation, use `--race --spoiler 0`; the spoiler setting is separate from the
-race flag. This is a generation setting, not a KH3 player YAML option.
+1. Collect each player's settings file (their `.yaml` download).
+2. Generate the room as usual, using **Kingdom Hearts III** for KH3 players.
+3. Host the generated room through your usual Archipelago hosting method.
+4. Give each player the server address, their exact player name, and the
+   password if you set one.
 
-KH3 race player files contain check locations and gameplay settings without
-the hidden item assignments or remote hint placements. The client can still
-build its pak locally. Every race reward uses a generic AP placeholder until
-the server sends the actual item, so players should keep the client connected.
-Secret Report hints are disabled in race seeds. Standard AP hints remain
-subject to the room's hint settings, and logic tracking remains available.
+KH3 players follow the [setup guide](setup_en.md) and connect with KH3 closed.
+Their client normally gets the player file and prepares the game automatically.
+If a player needs a file directly, give them their own `.apkh3` download and
+have them use **Import Seed Pak** in Save Manager.
 
-Local race builds do not export spoiler logs or full generation metadata.
-Organizers must keep the full generated archive and `.archipelago` server data
-private; distribute individual player `.apkh3` or `.pak` files instead. This
-protects the distributed player data, not against modified clients or access to
-the organizer's server files.
+The Host APWorld cannot patch or launch KH3. Use the Player APWorld if you
+also want to play.
+
+## Race rooms
+
+When generating a race, enable Archipelago's **Race** setting and turn off
+spoiler output. These are room-generation settings, separate from each
+player's KH3 settings.
+
+In a race, rewards stay hidden until the server sends the item. Players
+should keep their KH3 client connected. Secret Report hints are disabled;
+other Archipelago hints follow the room's hint settings.
+
+Keep the full room download and server files private. Share only each
+player's own file, never the organizer's complete archive or spoiler files.

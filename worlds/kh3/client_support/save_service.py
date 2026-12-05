@@ -8,6 +8,7 @@ from typing import Any, Callable, Protocol
 
 from CommonClient import logger
 
+from .save_file_policy import checked_root
 from .save_management import (
     backup_vanilla_save_files as backup_vanilla_saves,
 )
@@ -26,6 +27,7 @@ from .save_management import (
 from .save_management import (
     summarize_save_directory as summarize_save_files,
 )
+from .seed_guard import SeedGuardService
 
 
 class SaveManagementSource(Protocol):
@@ -110,7 +112,7 @@ class SaveManagementService:
 
     @staticmethod
     def steam_sibling_save_dirs(save_dir: Path) -> list[Path]:
-        save_dir = save_dir.expanduser().resolve()
+        save_dir = checked_root(save_dir)
         steam_root: Path | None = None
         if save_dir.name.casefold() == "savegames" and save_dir.parent.parent.name.casefold() == "steam":
             steam_root = save_dir.parent.parent
@@ -123,7 +125,7 @@ class SaveManagementService:
         for account_dir in sorted(steam_root.iterdir(), key=lambda path: path.name.casefold()):
             candidate = account_dir / "SaveGames"
             if account_dir.is_dir() and candidate.is_dir():
-                targets.append(candidate.resolve())
+                targets.append(checked_root(candidate))
         return targets or [save_dir]
 
     def should_clean_steam_sibling_save_dirs(self) -> bool:
@@ -134,7 +136,7 @@ class SaveManagementService:
         )
 
     def save_cleanup_targets(self, *, include_steam_siblings: bool = False) -> list[Path]:
-        primary = self.source.bridge_save_dir.expanduser().resolve()
+        primary = checked_root(self.source.bridge_save_dir)
         targets = (
             self.steam_sibling_save_dirs(primary)
             if include_steam_siblings and self.should_clean_steam_sibling_save_dirs()
@@ -151,6 +153,18 @@ class SaveManagementService:
         return unique
 
     def backup_vanilla_saves_before_ap_install(self) -> None:
+        save_dir = self.source.bridge_save_dir.expanduser().resolve()
+        associated_seed, _guard_version = SeedGuardService(self.source).save_seed_association_for_dir(save_dir)
+        if associated_seed:
+            # A first-time player may have had no vanilla saves to back up.
+            # Reinstalling the runtime must not move their first AP saves into
+            # the still-absent vanilla backup and leave the live folder empty.
+            logger.info(
+                "Keeping active KH3 saves associated with AP seed %s in %s during runtime installation.",
+                associated_seed,
+                save_dir,
+            )
+            return
         result = self.backup_vanilla_save_files()
         errors = result.get("errors") if isinstance(result.get("errors"), list) else []
         if result.get("status") == "exists":
@@ -180,7 +194,7 @@ class SaveManagementService:
     def preserve_unidentified_saves_before_ap_install(self, save_dir: Path) -> dict[str, Any]:
         """Safely clear unassociated saves before the first managed AP run."""
 
-        save_dir = save_dir.expanduser().resolve()
+        save_dir = checked_root(save_dir)
         if self.process_running():
             return {
                 "status": "game_running",

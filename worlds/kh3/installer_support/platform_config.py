@@ -163,7 +163,8 @@ def proton_dwmapi_override_status(kh3_root_dir: Path) -> dict[str, Any]:
     return _proton_override_status(kh3_root_dir, KH3_PROTON_DWMAPI_OVERRIDE_NAME, KH3_PROTON_DWMAPI_OVERRIDE_VALUE)
 
 
-def _ensure_proton_overrides(kh3_root_dir: Path, timestamp: str, overrides: dict[str, str]) -> dict[str, Any]:
+def _ensure_proton_overrides(kh3_root_dir: Path, timestamp: str, overrides: dict[str, str], *,
+                            section: str = KH3_PROTON_APPDEFAULTS_DLL_OVERRIDE_SECTION) -> dict[str, Any]:
     if os.name == "nt":
         return {
             "applicable": False,
@@ -213,7 +214,7 @@ def _ensure_proton_overrides(kh3_root_dir: Path, timestamp: str, overrides: dict
         for name, value in overrides.items():
             updated_text, value_changed = _replace_or_add_wine_registry_value(
                 updated_text,
-                KH3_PROTON_APPDEFAULTS_DLL_OVERRIDE_SECTION,
+                section,
                 name,
                 value,
                 str(int(datetime.now().timestamp())),
@@ -244,6 +245,16 @@ def ensure_proton_dwmapi_override(kh3_root_dir: Path, timestamp: str) -> dict[st
         {
             KH3_PROTON_DWMAPI_OVERRIDE_NAME: KH3_PROTON_DWMAPI_OVERRIDE_VALUE,
         },
+    )
+
+
+def ensure_proton_kh02_dwmapi_override(kh3_root_dir: Path, timestamp: str) -> dict[str, Any]:
+    """The owned KH0.2 child uses KH3's prefix and its own executable defaults."""
+    return _ensure_proton_overrides(
+        kh3_root_dir,
+        timestamp,
+        {KH3_PROTON_DWMAPI_OVERRIDE_NAME: KH3_PROTON_DWMAPI_OVERRIDE_VALUE},
+        section=r"[Software\\Wine\\AppDefaults\\KINGDOM HEARTS 0.2 Birth by Sleep.exe\\DllOverrides]",
     )
 
 

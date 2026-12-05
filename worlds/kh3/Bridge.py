@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+import hashlib
 from typing import Any
+from .Battlegates import BRIDGE_ONLY_BATTLEGATE_EVENT_IDS
 
 from .Data import goal_required_item_counts, validate_locations
 from .Locations import COMPLETION_LOCATION_NAME, location_name_to_id
+from .Items import item_name_to_id
 
 BRIDGE_PROTOCOL_VERSION = 1
 BRIDGE_PROTOCOL_NAME = "kh3_ap_file_bridge"
-KH3_WORLD_VERSION = "1.0.2"
+KH3_WORLD_VERSION = "2.0.2"
 MOOGLE_SHOP_NATIVE_ITEM_CATEGORY = 7
 MOOGLE_SHOP_NATIVE_ITEM_ROW_MIN = 61
 MOOGLE_SHOP_NATIVE_ITEM_ROW_MAX = 80
@@ -54,6 +57,15 @@ def make_bridge_key(location: dict) -> str:
     return f"{location['source_table']}:{location['source_id']}"
 
 
+def shop_token_namespace(seed_name: str, slot: int) -> str:
+    return hashlib.sha256(f"{seed_name}\0{slot}".encode("utf-8")).hexdigest()[:10].upper()
+
+
+def shop_item_token(row_name: str, location_id: int, namespace: str) -> str:
+    suffix = f"_{namespace}" if namespace else ""
+    return f"ITEM_AP_{row_name}_{location_id}{suffix}"
+
+
 def moogle_shop_native_item_row_name(location: dict) -> str:
     """Return the reserved MATERIAL row used by KH3's native Buy-menu item id."""
     try:
@@ -74,15 +86,26 @@ def moogle_shop_native_item_row_name(location: dict) -> str:
     return f"I{MOOGLE_SHOP_NATIVE_ITEM_CATEGORY:02d}{row_index:03d}"
 
 
+def build_conditional_checks(bridge_locations: list[dict]) -> list[dict]:
+    return [{
+        "trigger_bridge_key": row["trigger_bridge_key"],
+        "ap_location_id": row["ap_location_id"],
+        "ap_location_name": row["ap_location_name"],
+        **({"required_item_ids": row["required_item_ids"]} if "required_item_ids" in row else {}),
+    } for row in bridge_locations if "trigger_bridge_key" in row
+        and row.get("type") in {"music_chest_bonus", "vbonus_extra", "character_unlock"}]
+
+
 def build_bridge_slot_data(
     locations: list[dict],
-    goal: str,
+    heart_piece_count: int,
     *,
+    worlds_required: int = 0,
     moogle_shop_price: int = 0,
     moogle_shop_token_namespace: str = "",
 ) -> dict[str, Any]:
     validate_locations(locations)
-    required_item_counts = goal_required_item_counts(goal)
+    required_item_counts = goal_required_item_counts(heart_piece_count)
     bridge_locations = []
     for location in locations:
         bridge_location = {
@@ -94,11 +117,21 @@ def build_bridge_slot_data(
             "world": location["world"],
             "type": location["type"],
         }
-        if location["type"] in {"space", "olympus_coliseum", "level_up", "ingredient", "adversary", "melody_of_memory", "kh02_objective", "music_chest_bonus", "vbonus_extra", "minigame_reward", "synthesis", "photo_mission", "keyblade_upgrade"}:
+        if location["source_table"] == "Event" and location["source_id"] in BRIDGE_ONLY_BATTLEGATE_EVENT_IDS:
+            bridge_location["bridge_delivery_required"] = True
+        if location["type"] == "character_unlock":
+            bridge_location["bridge_delivery_required"] = True
+            if location.get("required_item_names"):
+                bridge_location["required_item_ids"] = [
+                    item_name_to_id[name] for name in location["required_item_names"]
+                ]
+        if location["type"] in {"space", "olympus_coliseum", "level_up", "ingredient", "adversary", "melody_of_memory", "kh02_chest", "kh02_boss", "kh02_objective", "music_chest_bonus", "vbonus_extra", "minigame_reward", "synthesis", "photo_mission", "keyblade_upgrade"}:
             # These checks have no native item reward in the generated pak.
             # Every local assignment therefore has to use the runtime bridge.
             bridge_location["bridge_delivery_required"] = True
         for optional_key in (
+            "kh02_flag",
+            "kh02_challenge",
             "workshop_flag",
             "synthesis_order",
             "keyblade_name",
@@ -140,7 +173,6 @@ def build_bridge_slot_data(
             if optional_key in location:
                 bridge_location[optional_key] = location[optional_key]
         if location["type"] == "shop":
-            token_suffix = f"_{moogle_shop_token_namespace}" if moogle_shop_token_namespace else ""
             native_row_name = moogle_shop_native_item_row_name(location)
             bridge_location.update({
                 # KH3 derives the native item category and id from the numeric
@@ -149,8 +181,8 @@ def build_bridge_slot_data(
                 # both vanilla rows (1-60) and out-of-range CAMPITEM markers.
                 # Encoding that row in the token lets the native AP resolver
                 # map inventory checks to the same id.
-                "shop_item_token": (
-                    f"ITEM_AP_{native_row_name}_{bridge_location['ap_location_id']}{token_suffix}"
+                "shop_item_token": shop_item_token(
+                    native_row_name, bridge_location["ap_location_id"], moogle_shop_token_namespace,
                 ),
                 "shop_item_row_name": native_row_name,
                 "shop_price": max(0, int(moogle_shop_price)),
@@ -161,17 +193,13 @@ def build_bridge_slot_data(
     result = {
         "protocol_name": BRIDGE_PROTOCOL_NAME,
         "protocol_version": BRIDGE_PROTOCOL_VERSION,
-        "goal": goal,
+        "heart_piece_count": heart_piece_count,
+        "worlds_required": worlds_required,
         "goal_required_item_counts": dict(sorted(required_item_counts.items())),
         "completion_location_name": COMPLETION_LOCATION_NAME,
         "completion_location_id": None,
         "locations": bridge_locations,
     }
-    bonuses = [row for row in bridge_locations if row["type"] in {"music_chest_bonus", "vbonus_extra"}]
-    if bonuses:
-        result["conditional_checks"] = [{
-            "trigger_bridge_key": row["trigger_bridge_key"],
-            "ap_location_id": row["ap_location_id"],
-            "ap_location_name": row["ap_location_name"],
-        } for row in bonuses]
+    if conditional_checks := build_conditional_checks(bridge_locations):
+        result["conditional_checks"] = conditional_checks
     return result

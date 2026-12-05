@@ -117,7 +117,8 @@ def build_presentation(tables, items, metadata, hints):
         name_id, help_id = text_ids(token)
         if get(row, "m_NameTextID").value != name_id or get(row, "m_HelpTextID").value != help_id:
             raise ValueError(f"Goal item {token} requires its dedicated localization")
-    for token in ("KEY_ITEM18", "KEY_ITEM19"):
+    get(row_for("KEY_ITEM17"), "m_MaxNum").set(99)
+    for token in ("KEY_ITEM18", "KEY_ITEM19", "KEY_ITEM20"):
         row = copy.deepcopy(row_for("KEY_ITEM17"))
         row_name = "I090" + token[8:]
         for name, existing in list(asset.rows.items()):
@@ -126,9 +127,9 @@ def build_presentation(tables, items, metadata, hints):
         asset.rows[row_name] = row
         for field, value in {
             "m_KeyName": token,
-            "m_UIPriority": 5106 if token == "KEY_ITEM18" else 5107,
+            "m_UIPriority": 5106 + int(token[8:]) - 18,
             "m_Comment": SPECIAL_NAMES[token],
-            "m_IconAsset": icon("ap_munny_pouch"),
+            "m_IconAsset": icon("ap_archipelago_useful" if token == "KEY_ITEM20" else "ap_munny_pouch"),
             "m_NameTextID": text_ids(token)[0],
             "m_HelpTextID": text_ids(token)[1],
             "m_BuyPrice": 0,
@@ -146,7 +147,7 @@ def build_presentation(tables, items, metadata, hints):
     if isinstance(ultima_mode, str) and not ultima_mode.isdecimal():
         ultima_mode = {"shards": 0, "shop": 1, "yozora": 2, "randomized_pool": 3, "banished": 4}[ultima_mode]
     ultima_mode = int(ultima_mode)
-    presentation_tokens = tokens | set(GOALS) | {"KEY_ITEM18", "KEY_ITEM19"}
+    presentation_tokens = tokens | set(GOALS) | {"KEY_ITEM18", "KEY_ITEM19", "KEY_ITEM20"}
     if ultima_mode in (0, 1):
         row = row_for("MAT_ITEM57" if ultima_mode == 0 else "WEP_KEYBLADE_SO_015")
         values = {
@@ -231,9 +232,6 @@ def build_presentation(tables, items, metadata, hints):
             asset.rows[token] = copy.deepcopy(row)
     mobile = Locres((tables.root / "Content/Locres/kh3_mobile.locres").read_bytes())
     mobile.reports(hints)
-    if any(p.get("source_table") == "LuckyMark" and p.get("is_foreign_item") for p in locations):
-        presentation_tokens.add("ITEM_APUP")
-        names["ITEM_APUP"] = "AP Item"
     mobile.item_labels(presentation_tokens, names, details)
     for placement in locations:
         if placement.get("source_table") == "LuckyMark" and placement.get("is_foreign_item"):

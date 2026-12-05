@@ -43,8 +43,11 @@ DATA_BATTLE_COMMON_COMBAT = (
 )
 DATA_BATTLE_MARLUXIA_COMBAT = f"{DATA_BATTLE_COMMON_COMBAT} + Fire"
 KEYBLADE_GRAVEYARD_COMMON_COMBAT = f"{COMMON_COMBAT} + Attraction Flow"
+SHARED_SKEIN_CHESTS = treasures("TreasureKG", (
+    "KG_LBOX_002", "KG_SBOX_001", "KG_SBOX_002", "KG_SBOX_003",
+))
 SAN_FRANSOKYO_POLE_SPIN_MAGIC = (
-    "Pole Spin + Fire/Thunder + Water/Blizzard + Thunder/Aero"
+    "Pole Spin + Fire + Blizzard/Water + Thunder"
 )
 LINK_HEARTBINDER_ITEM_NAMES = (
     "Dream Heartbinder",
@@ -56,16 +59,6 @@ LINK_HEARTBINDER_ITEM_NAMES = (
 MONSTROPOLIS_FINAL_COMBAT = (
     "AnyOf2(Block/Air Slide/Dodge Roll) + Unlock: Magic"
 )
-
-
-LEVEL_UP_XP_SOURCE_LOGIC_REQUIREMENT_SUMMARIES = {
-    "Olympus": "Wall Run OR Super Jump + Wall Kick + Air Slide + Wall Run + Double Flight",
-}
-
-LEVEL_UP_XP_SOURCE_LOGIC_REQUIREMENTS = {
-    region_name: parse_requirement_summary(summary)
-    for region_name, summary in LEVEL_UP_XP_SOURCE_LOGIC_REQUIREMENT_SUMMARIES.items()
-}
 
 
 CHEST_LOGIC_RULES = (
@@ -311,13 +304,8 @@ CHEST_LOGIC_RULES = (
     ),
     logic_rule(
         "Keyblade Graveyard and Re Mind shared combat chests",
-        treasures("TreasureKG", (
-            "KG_LBOX_002",
-            "KG_SBOX_001",
-            "KG_SBOX_002",
-            "KG_SBOX_003",
-        )),
-        f"{COMMON_COMBAT} + Attraction Flow",
+        SHARED_SKEIN_CHESTS,
+        KEYBLADE_GRAVEYARD_COMMON_COMBAT,
     ),
 )
 
@@ -439,8 +427,7 @@ VICTORY_BONUS_LOGIC_RULES = (
 
 
 BLOCK_AIR_SLIDE_CURE_EVENT_SOURCE_IDS = (
-    "EVENT_KEYITEM_005",
-    "EVENT_YOZORA_001",
+    "EVENT_REPORT_000",
     "EVENT_REPORT_001a",
     "EVENT_REPORT_002a",
     "EVENT_REPORT_003a",
@@ -513,6 +500,11 @@ EVENT_LOGIC_RULES = (
     logic_rule(
         "Data Battle common combat events",
         events(DATA_BATTLE_COMMON_COMBAT_EVENT_SOURCE_IDS),
+        DATA_BATTLE_COMMON_COMBAT,
+    ),
+    logic_rule(
+        "Unreality combat events",
+        events(("EVENT_KEYITEM_005", "EVENT_YOZORA_001")),
         DATA_BATTLE_COMMON_COMBAT,
     ),
     logic_rule(
@@ -733,7 +725,7 @@ LOCATION_LOGIC_DEPENDENCIES = {
         ("VBonus", "Vbonus_047"),  # Marshmallow
     ),
     ("VBonus", "Vbonus_049"): require_all_locations(
-        ("VBonus", "Vbonus_048"),  # Story Frozen Slider Frost Serpents
+        ("VBonus", "Vbonus_048"),  # Story Frozen Slider (Story) Frost Serpents
     ),
     ("VBonus", "Vbonus_050"): require_all_locations(
         ("VBonus", "Vbonus_049"),  # Valley of Ice Heartless
@@ -784,8 +776,9 @@ LOCATION_LOGIC_DEPENDENCIES = {
     ),
 }
 # Approximate physical anchors are editable independently of their item rules.
-# A one-anchor spot relies on that check; authored aliases offer alternative
-# anchors. Ingredient types accept ANY of their catalogued field sources.
+# Chest anchors share their area, movement and story access, not their
+# Chestsanity opening locks. Authored aliases offer alternative anchors.
+# Ingredient types accept ANY of their catalogued field sources.
 _ingredient_dependencies = json.loads(read_package_text(
     "data/ingredient_logic_dependencies.json", module_file=__file__))
 for _spot_id, _anchors in _ingredient_dependencies["spots"].items():
@@ -810,8 +803,6 @@ for _ingredient_id, _spot_ids in _ingredient_dependencies["ingredients"].items()
 INGREDIENT_LOGIC_REQUIREMENTS = {
     ("IngredientSpot", spot_id): parse_requirement_summary(summary)
     for spot_id, summary in {
-        "BX_02_PF_003": "Wall Run",
-        "BX_02_PF_016": "Wall Run OR Double Flight",
         "CA_01_PF_013": "Wall Run OR Double Flight",
         "CA_02h_F_013": "Wall Run",
         "TS_02_PF_003": "High Jump OR Double Flight OR Wall Run",
@@ -834,6 +825,8 @@ for _event, _spots in {
     "EVENT_KEYBLADE_004": (
         "RA_02_PF_017", "RA_02_PF_018", "RA_02_PF_019", "RA_02_PF_020",
     ),
+    # Use Arendelle completion for the late Treescape route for ingredient 010. Will fix later with better logic, but its fine for now
+    "EVENT_KEYBLADE_007": ("FZ_01_PF_010",),
 }.items():
     for _spot_id in _spots:
         _key = ("IngredientSpot", _spot_id)
@@ -860,5 +853,3 @@ for _entry in ADVERSARIES:
         LOCATION_LOGIC_DEPENDENCIES[("Adversary", _entry["id"])] = require_all_locations(
             ("Event", "EVENT_KEYBLADE_002"))
 validate_location_dependency_cycles(LOCATION_LOGIC_DEPENDENCIES)
-
-ALL_LOGIC_RULES = CHEST_LOGIC_RULES + VICTORY_BONUS_LOGIC_RULES + EVENT_LOGIC_RULES

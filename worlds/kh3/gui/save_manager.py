@@ -20,7 +20,8 @@ class SaveManagerView(View):
         self.auto_delete = tk.BooleanVar(value=self.ctx.auto_delete_old_kh3_runs)
         Switch(frame, text="Automatically delete old seeds when starting a new run", variable=self.auto_delete,
                         command=lambda: self.ctx.set_auto_delete_old_kh3_runs(self.auto_delete.get())).pack(anchor="w", pady=8)
-        self.tree = ttk.Treeview(frame, columns=("slot", "seed", "server", "status"), show="headings", selectmode="extended")
+        self.tree = ttk.Treeview(frame, columns=("slot", "seed", "server", "checks", "status"),
+                                 show="headings", selectmode="extended")
         from .theme import RUN_PLATFORM_COLORS
         for platform, color in RUN_PLATFORM_COLORS.items():
             self.tree.tag_configure(f"platform:{platform}", background=color)
@@ -31,6 +32,7 @@ class SaveManagerView(View):
             self.tree.bind(event, self.hide_platform_tooltip, add="+")
         for key in self.tree["columns"]:
             self.tree.heading(key, text=key.title())
+        self.tree.column("checks", width=90, minwidth=70, anchor="center", stretch=False)
         self.tree.pack(fill="both", expand=True)
         self.tree.bind("<Button-3>", self.show_context_menu)
         self.context_menu = ContextMenu(app.root, app.theme.family)
@@ -81,6 +83,18 @@ class SaveManagerView(View):
         # an externally copied pak, even if inventory calls that run active.
         return not run.active or bool(getattr(self.ctx, "save_seed_mismatch_active", False))
 
+    def activation_menu_options(self, run, busy):
+        if self.needs_activation(run):
+            label = "Activate"
+            enabled = not run.managed or run.pak_available
+        elif getattr(run, "has_save", False):
+            label = "Restore backup if saves are missing"
+            enabled = True
+        else:
+            label = "Activated"
+            enabled = False
+        return {"label": label, "state": "normal" if enabled and not busy else "disabled"}
+
     def show_context_menu(self, event):
         run_id = self.tree.identify_row(event.y)
         run = self.runs.get(run_id)
@@ -95,8 +109,7 @@ class SaveManagerView(View):
         delete_run_ids = tuple(self.tree.selection())
         self.context_delete_run_ids = delete_run_ids
         busy = self.app.action_running or self.ctx.kh3_run_action_running
-        menu.add_command(label="Activate" if self.needs_activation(run) else "Activated",
-                         state="disabled" if busy or not self.needs_activation(run) or (run.managed and not run.pak_available) else "normal",
+        menu.add_command(**self.activation_menu_options(run, busy),
                          command=lambda: self.activate(run_id))
         menu.add_command(label="Edit", state="disabled" if busy else "normal",
                          command=lambda: self.app.spawn(self.edit(run_id)))
@@ -129,6 +142,8 @@ class SaveManagerView(View):
                 self.app.spawn(self.edit(run.run_id))
             elif self.needs_activation(run) and run.pak_available:
                 self.ctx.request_activate_kh3_run(run.run_id)
+            elif run.active and getattr(run, "has_save", False):
+                self.ctx.restore_installed_backup_if_empty(expected_run_id=run.run_id)
 
     async def edit(self, run_id=None):
         from ..client_support.run_manager import split_kh3_run_server_address
@@ -195,15 +210,23 @@ class SaveManagerView(View):
     async def refresh(self):
         from ..ExternalBridge import KH3_PROCESS_NAME
         from ..platform_support.process_status import is_process_running
-        self.game_running = await asyncio.to_thread(is_process_running, KH3_PROCESS_NAME)
         runs = self.ctx.list_kh3_runs()
+        self.game_running, check_counts = await asyncio.gather(
+            asyncio.to_thread(is_process_running, KH3_PROCESS_NAME),
+            asyncio.to_thread(self.ctx.kh3_run_check_counts, runs),
+        )
         self.runs = {run.run_id: run for run in runs}
         for existing in self.tree.get_children():
             if existing not in self.runs:
                 self.tree.delete(existing)
         for run in runs:
             tags = (f"platform:{getattr(run, 'platform', '')}",)
-            values = (run.slot_name, run.seed_id, run.server_address,
+            counts = check_counts.get(run.run_id)
+            checks = "—"
+            if counts is not None:
+                checked, total = counts
+                checks = f"{checked}/{total}" if total else str(checked)
+            values = (run.slot_name, run.seed_id, run.server_address, checks,
                       "Needs activation" if run.active and self.needs_activation(run) else "Active" if run.active else
                       "Stored" if run.managed else "Unmanaged")
             if self.tree.exists(run.run_id):
@@ -217,8 +240,7 @@ class SaveManagerView(View):
                 self.context_menu.unpost()
             else:
                 busy = self.app.action_running or self.ctx.kh3_run_action_running
-                self.context_menu.entryconfigure(0, label="Activate" if self.needs_activation(run) else "Activated",
-                    state="disabled" if busy or not self.needs_activation(run) or (run.managed and not run.pak_available) else "normal")
+                self.context_menu.entryconfigure(0, **self.activation_menu_options(run, busy))
                 self.context_menu.entryconfigure(1, state="disabled" if busy else "normal")
                 self.context_menu.entryconfigure(2, state="disabled" if busy or not (run.room_url or "").strip() else "normal")
                 self.context_menu.entryconfigure(3, state="disabled" if busy or not self.can_delete_runs(self.context_delete_run_ids) else "normal")

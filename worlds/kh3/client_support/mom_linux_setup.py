@@ -11,6 +11,7 @@ import subprocess
 from pathlib import Path
 
 MOM_EXE = "KINGDOM HEARTS Melody of Memory.exe"
+HEROIC_APP = "com.heroicgameslauncher.hgl"
 
 
 def read_json(path: Path) -> dict:
@@ -59,9 +60,11 @@ def recipe_for(root: Path) -> dict:
         raise RuntimeError("Could not select one Heroic/Legendary registration for this MoM folder. "
                            "Use manual Linux configuration (tools/kh3/MOM_LINUX.md).")
     row = choices[0]
-    if row["flatpak"] or os.environ.get("FLATPAK_ID"):
-        raise RuntimeError("Detected Flatpak Heroic. Automatic launch setup needs a native runner; "
-                           "use manual Linux configuration for this sandboxed installation.")
+    if os.environ.get("FLATPAK_ID"):
+        raise RuntimeError("Run the native KH3 client outside Flatpak to configure MoM launching.")
+    flatpak = shutil.which("flatpak") if row["flatpak"] else None
+    if row["flatpak"] and not flatpak:
+        raise RuntimeError("Flatpak Heroic was detected, but the flatpak launcher is unavailable.")
     heroic = Path(row["heroic"])
     global_config = read_json(heroic / "config.json")
     defaults = global_config.get("defaultSettings", global_config)
@@ -75,7 +78,7 @@ def recipe_for(root: Path) -> dict:
     settings["language"] = overrides.get("language", "")
     # Do not silently bypass arbitrary wrappers or pre/post scripts.
     if any(settings.get(key) for key in ("wrapperOptions", "beforeLaunchScriptPath", "afterLaunchScriptPath",
-                                         "targetExe", "showMangohud", "useGameMode")):
+                                         "targetExe", "showMangohud")) or (settings.get("useGameMode") and not flatpak):
         raise RuntimeError("This Heroic game uses custom launch wrappers or scripts. Use manual Linux configuration.")
     if any((settings.get("gamescope") or {}).get(key) for key in ("enableLimiter", "enableUpscaling", "enableForceFullscreen")):
         raise RuntimeError("Gamescope setup requires manual Linux configuration.")
@@ -91,10 +94,14 @@ def recipe_for(root: Path) -> dict:
                   "/opt/Heroic/resources/app.asar.unpacked/build/bin/linux/legendary",
                   "/usr/lib/heroic/resources/app.asar.unpacked/build/bin/x64/linux/legendary"]
     executable = next((p for p in candidates if p and Path(p).is_file() and os.access(p, os.X_OK)), None)
+    if flatpak:
+        executable = "/app/bin/heroic/resources/app.asar.unpacked/build/bin/x64/linux/legendary"
     if not executable:
         raise RuntimeError("Could not find native Legendary. Use manual Linux configuration or install Legendary.")
-    command = [executable, "--config-path", row["database"], "launch", row["app"], "--json"]
-    environment = {}
+    command = ([flatpak, "run", "--env=LEGENDARY_CONFIG_PATH=" + row["database"],
+                "--command=" + executable, HEROIC_APP] if flatpak else [executable])
+    command += ["launch", row["app"], "--json"]
+    environment = {"LEGENDARY_CONFIG_PATH": row["database"]}
     for option in settings.get("enviromentOptions", []):
         if not isinstance(option, dict) or not isinstance(option.get("key"), str) or not isinstance(option.get("value"), str):
             raise RuntimeError("Invalid Heroic environment setting.")
@@ -113,7 +120,8 @@ def recipe_for(root: Path) -> dict:
             # Match Heroic: prefer host umu-run, then its downloaded runtime.
             # Keep the selected Proton and prefix; UMU stays in the foreground
             # so the existing child-lifetime tracker can observe game exit.
-            candidates = [shutil.which("umu-run"), heroic / "tools/runtimes/umu/umu_run.py"]
+            candidates = ([heroic / "tools/runtimes/umu/umu_run.py"] if flatpak else
+                          [shutil.which("umu-run"), heroic / "tools/runtimes/umu/umu_run.py"])
             umu = next((Path(p) for p in candidates if p and Path(p).is_absolute()
                         and Path(p).is_file() and os.access(p, os.X_OK)), None)
             if umu is None:
@@ -143,11 +151,16 @@ def recipe_for(root: Path) -> dict:
         command += ["--language", settings["language"]]
     if settings.get("launcherArgs"):
         command += ["--", *shlex.split(settings["launcherArgs"])]
-    return dict(game_dir=str(root.resolve()), query=command, environment=environment, runner=str(launch_runner))
+    recipe = dict(game_dir=str(root.resolve()), query=command, environment=environment, runner=str(launch_runner))
+    if flatpak:
+        recipe["flatpak"] = dict(executable=flatpak, prefix=str(prefix),
+                                 gamemode=bool(settings.get("useGameMode")))
+    return recipe
 
 
 def resolve_launch(recipe: dict) -> tuple[list[str], dict, Path]:
-    environment = {**os.environ, **recipe["environment"]}
+    from ..platform_support.game_launch import _linux_clean_launch_env
+    environment = {**_linux_clean_launch_env(), **recipe["environment"]}
     result = subprocess.run(recipe["query"], env=environment, capture_output=True, text=True, timeout=60)
     # Output can contain exchange tokens. Never persist it or include it in errors.
     if result.returncode:
@@ -173,6 +186,19 @@ def resolve_launch(recipe: dict) -> tuple[list[str], dict, Path]:
             raise ValueError("unexpected wrapper")
         cwd = Path(data["working_directory"]).resolve(strict=True)
         cwd.relative_to(root)
+        if sandbox := recipe.get("flatpak"):
+            # A foreground Flatpak invocation owns UMU/Wine until game exit.
+            # Pass the launch environment inside the sandbox explicitly; a URI
+            # would detach and lose both exit tracking and the activity signal.
+            invocation = [sandbox["executable"], "run", "--share=network",
+                          "--filesystem=" + str(root), "--filesystem=" + sandbox["prefix"],
+                          "--filesystem=" + str(Path(recipe["runner"]).parent),
+                          "--cwd=" + str(cwd)]
+            invocation.extend("--env=" + key + "=" + value for key, value in
+                              {**overrides, **recipe["environment"]}.items())
+            entry = "/app/bin/gamemoderun" if sandbox["gamemode"] else command[0]
+            command = [*invocation, "--command=" + entry, HEROIC_APP,
+                       *(command if sandbox["gamemode"] else command[1:])]
         return command, environment, cwd
     except (KeyError, TypeError, ValueError, OSError):
         raise RuntimeError("Legendary returned an unsupported launch configuration; use manual Linux setup.") from None

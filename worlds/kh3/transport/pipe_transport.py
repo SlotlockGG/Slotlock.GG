@@ -24,11 +24,29 @@ from .socket_transport import ENDPOINT_FILE, SocketConnection, default_transport
 LOG = logging.getLogger("KH3Pipe")
 MAGIC = b"K3P3"
 MAX_PACKET = 8 * 1024 * 1024
+MAX_RECORDS = 4096
+PACKET_PAYLOAD_HEADROOM = 4096
+PACKET_FIELDS_LAYOUT = struct.Struct("<QI")
+RECORD_HEADER_LAYOUT = struct.Struct("<BHQI")
+UINT64_LAYOUT = struct.Struct("<Q")
+MAGIC_BYTES = len(MAGIC)
+PACKET_HEADER_BYTES = MAGIC_BYTES + PACKET_FIELDS_LAYOUT.size
+HANDSHAKE_REPLY_BYTES = MAGIC_BYTES + UINT64_LAYOUT.size
+FNV1A_64_OFFSET_BASIS = 14695981039346656037
+FNV1A_64_PRIME = 1099511628211
+FNV1A_64_MASK = (1 << 64) - 1
+ASCII_CASE_OFFSET = ord("a") - ord("A")
+HISTORY_PREVIEW_LIMIT = 64
+PATCH_MIN_SNAPSHOT_BYTES = 64 * 1024
+PATCH_MAX_SIZE_RATIO = 0.75
+IO_TIMEOUT_MS = 5000
+RECONNECT_DELAY_SECONDS = 0.5
 SET, DELETE, ACK, PATCH = 1, 2, 3, 4
 # These are durable client-owned snapshots, also sent over the pipe on connect.
 PERSISTENT = frozenset({"ap_status.json", "ap_items.json", "game_state.json", RUNTIME_MOM_CLEAR_STATE_FILE})
 RECOVERY_COMMANDS = frozenset({"runtime_gameflow_command.json", "runtime_warp_command.json"})
-COMMANDS = RECOVERY_COMMANDS | frozenset({
+SENSITIVE_COMMANDS = frozenset({"runtime_kh02_launch_response.json"})
+COMMANDS = RECOVERY_COMMANDS | SENSITIVE_COMMANDS | frozenset({
     "runtime_item_grant.json", "runtime_item_grant.priority.json",
     "runtime_trap_queue_request.json", "runtime_ap_message.json",
     "runtime_mom_barrier_unlock.json", "runtime_receipt_catalog.json",
@@ -38,6 +56,7 @@ EVENTS = frozenset({"runtime_loot_event.json", "runtime_receipt_ack_event.json",
                     "runtime_notification_event.json"})
 JOURNALS = NATIVE_HISTORIES
 SNAPSHOTS = frozenset({
+    "runtime_kh02_launch_request.json",
     "item_delivery_ledger.json",
     "item_delivery.json", "item_delivery_state.json", "item_delivery_ledger_summary.json", "item_consumer_plan.json",
     "runtime_item_apply_state.json", "runtime_item_grant_state.json", "runtime_item_apply_event.json",
@@ -72,20 +91,20 @@ def pipe_name(root: Path) -> str:
     # Match the native implementation: Windows absolute path, ASCII case fold,
     # FNV-1a over UTF-16LE (including non-ASCII paths without lossy conversion).
     path = str(root.absolute()).replace("/", "\\").rstrip("\\")
-    path = "".join(chr(ord(c) + 32) if "A" <= c <= "Z" else c for c in path)
-    value = 14695981039346656037
+    path = "".join(chr(ord(c) + ASCII_CASE_OFFSET) if "A" <= c <= "Z" else c for c in path)
+    value = FNV1A_64_OFFSET_BASIS
     for byte in path.encode("utf-16le"):
-        value = ((value ^ byte) * 1099511628211) & 0xffffffffffffffff
+        value = ((value ^ byte) * FNV1A_64_PRIME) & FNV1A_64_MASK
     return rf"\\.\pipe\KH3AP-v3-{value:016x}"
 
 
 def encode(cursor: int, records: list[tuple[int, str, int, bytes]]) -> bytes:
-    parts = [MAGIC, struct.pack("<QI", cursor, len(records))]
+    parts = [MAGIC, PACKET_FIELDS_LAYOUT.pack(cursor, len(records))]
     for operation, name, revision, value in records:
         key = name.encode("ascii")
         if name not in CHANNELS or operation not in (SET, DELETE, ACK, PATCH):
             raise ValueError("Invalid KH3 pipe record")
-        parts.extend((struct.pack("<BHQI", operation, len(key), revision, len(value)), key, value))
+        parts.extend((RECORD_HEADER_LAYOUT.pack(operation, len(key), revision, len(value)), key, value))
     packet = b"".join(parts)
     if len(packet) > MAX_PACKET:
         raise ValueError("KH3 pipe packet exceeds 8 MiB")
@@ -93,17 +112,17 @@ def encode(cursor: int, records: list[tuple[int, str, int, bytes]]) -> bytes:
 
 
 def decode(packet: bytes) -> tuple[int, list[tuple[int, str, int, bytes]]]:
-    if len(packet) < 16 or len(packet) > MAX_PACKET or packet[:4] != MAGIC:
+    if len(packet) < PACKET_HEADER_BYTES or len(packet) > MAX_PACKET or packet[:MAGIC_BYTES] != MAGIC:
         raise ValueError("Incompatible KH3 pipe protocol (expected v3)")
-    cursor, count = struct.unpack_from("<QI", packet, 4)
-    if count > 4096:
+    cursor, count = PACKET_FIELDS_LAYOUT.unpack_from(packet, MAGIC_BYTES)
+    if count > MAX_RECORDS:
         raise ValueError("KH3 pipe record limit")
-    offset, records = 16, []
+    offset, records = PACKET_HEADER_BYTES, []
     for _ in range(count):
-        if offset + 15 > len(packet):
+        if offset + RECORD_HEADER_LAYOUT.size > len(packet):
             raise ValueError("Truncated KH3 pipe record")
-        operation, key_len, revision, size = struct.unpack_from("<BHQI", packet, offset)
-        offset += 15
+        operation, key_len, revision, size = RECORD_HEADER_LAYOUT.unpack_from(packet, offset)
+        offset += RECORD_HEADER_LAYOUT.size
         end = offset + key_len + size
         if end > len(packet):
             raise ValueError("Truncated KH3 pipe payload")
@@ -213,10 +232,12 @@ class PipeTransport:
                 "error": self.error, "epoch": self.epoch, "revision": self.serial,
                 "packets_sent": self.packets_sent, "packets_received": self.packets_received,
             }
-            values, revisions = dict(self.values), dict(self.revisions)
-            pending, acks = tuple(self.pending.values()), tuple(self.acks)
+            values = {name: value for name, value in self.values.items() if name not in SENSITIVE_COMMANDS}
+            revisions = dict(self.revisions)
+            pending = tuple(record for name, record in self.pending.items() if name not in SENSITIVE_COMMANDS)
+            acks = tuple(self.acks)
             events = {name: tuple(queue) for name, queue in self.events.items()}
-            journals = self.history.snapshot(limit=64)
+            journals = self.history.snapshot(limit=HISTORY_PREVIEW_LIMIT)
             disconnected = self._disconnected_snapshot
         # All captured payloads are immutable bytes/strings. Decode outside the
         # transport lock so exporting a large history does not stall delivery.
@@ -260,7 +281,7 @@ class PipeTransport:
     def discard_recovery_commands(self):
         """Operator actions must never be replayed after a transport disconnect."""
         with self.lock:
-            for name in RECOVERY_COMMANDS:
+            for name in RECOVERY_COMMANDS | SENSITIVE_COMMANDS:
                 self.values.pop(name, None)
                 self.pending.pop(name, None)
                 self._views.pop(name, None)
@@ -294,9 +315,11 @@ class PipeTransport:
         """Publish canonical bytes already encoded by the persistence boundary."""
         if name not in PERSISTENT | COMMANDS:
             raise ValueError(f"KH3 channel is owned by the DLL: {name}")
-        if len(value) > MAX_PACKET - 4096:
+        if len(value) > MAX_PACKET - PACKET_PAYLOAD_HEADROOM:
             raise ValueError("KH3 pipe payload exceeds packet limit")
         with self.lock:
+            if name in SENSITIVE_COMMANDS and (not self.connected or self.closed):
+                raise ValueError("Epic launch reply requires a live KH3 connection")
             if self.values.get(name) == value:
                 return
             self.values[name] = value
@@ -432,35 +455,38 @@ class PipeTransport:
                     # Clear under the producer lock before inspecting queues so
                     # an update during the write cannot lose its wakeup.
                     self._outbound.clear()
-                    sent_acks = self.acks[:4096]
+                    sent_acks = self.acks[:MAX_RECORDS]
                     outgoing = list(sent_acks)
                     size = len(encode(0, outgoing))
                     sent = {}
                     for name, record in self.pending.items():
                         wire_record = record
-                        if record[0] == SET and name in PERSISTENT and name in bases and len(record[3]) >= 65536:
+                        if record[0] == SET and name in PERSISTENT and name in bases and len(record[3]) >= PATCH_MIN_SNAPSHOT_BYTES:
                             base_revision, base = bases[name]
-                            delta = struct.pack("<Q", base_revision) + byte_delta(base, record[3])
-                            if len(delta) < len(record[3]) * .75:
+                            delta = UINT64_LAYOUT.pack(base_revision) + byte_delta(base, record[3])
+                            if len(delta) < len(record[3]) * PATCH_MAX_SIZE_RATIO:
                                 wire_record = (PATCH, name, record[2], delta)
-                        record_size = 15 + len(name) + len(wire_record[3])
-                        if size + record_size > MAX_PACKET or len(outgoing) == 4096:
+                        record_size = RECORD_HEADER_LAYOUT.size + len(name) + len(wire_record[3])
+                        if size + record_size > MAX_PACKET or len(outgoing) == MAX_RECORDS:
                             break
                         sent[name] = record
                         outgoing.append(wire_record)
                         size += record_size
                 if not outgoing:
                     continue
-                self._io(handle, cancel, encode(0, outgoing), timeout=5000)
+                self._io(handle, cancel, encode(0, outgoing), timeout=IO_TIMEOUT_MS)
                 with self.lock:
                     self.packets_sent += 1
                     for name, record in sent.items():
-                        if record[0] == SET:
+                        if record[0] == SET and name not in SENSITIVE_COMMANDS:
                             bases[name] = record[2], record[3]
                         elif record[0] == DELETE:
                             bases.pop(name, None)
                         if self.pending.get(name) == record:
                             del self.pending[name]
+                            if name in SENSITIVE_COMMANDS:
+                                self.values.pop(name, None)
+                                self._views.pop(name, None)
                     del self.acks[:len(sent_acks)]
                     if self.pending or self.acks:
                         self._outbound.set()
@@ -496,11 +522,11 @@ class PipeTransport:
                         raise ValueError("Invalid KH3 probe process identity")
                     self.endpoint = f"{address[0]}:{address[1]}"
                     cancel.connect(address)
-                self._io(handle, cancel, MAGIC + token, timeout=5000)
-                hello = self._io(handle, cancel, timeout=5000)
-                if len(hello) != 12 or hello[:4] != MAGIC:
+                self._io(handle, cancel, MAGIC + token, timeout=IO_TIMEOUT_MS)
+                hello = self._io(handle, cancel, timeout=IO_TIMEOUT_MS)
+                if len(hello) != HANDSHAKE_REPLY_BYTES or hello[:MAGIC_BYTES] != MAGIC:
                     raise ValueError("KH3 probe does not support pipe protocol v3")
-                epoch, = struct.unpack("<Q", hello[4:])
+                epoch, = UINT64_LAYOUT.unpack(hello[MAGIC_BYTES:])
                 with self.lock:
                     if self.epoch != epoch:
                         self.acks.clear()
@@ -546,7 +572,7 @@ class PipeTransport:
                 with self.lock:
                     self._cancel = None
                     cancel.close()
-            self.stop.wait(0.5)
+            self.stop.wait(RECONNECT_DELAY_SECONDS)
 
 
 _registry: dict[str, PipeTransport] = {}

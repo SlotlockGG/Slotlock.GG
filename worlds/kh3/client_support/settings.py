@@ -35,8 +35,6 @@ class KH3ClientSettings:
     Path values intentionally remain unexpanded until their resolver consumes
     them. ``KH3_STEAM_ACCOUNT_ID`` identifies the signed-in Steam user for
     account-scoped Steam operations; it does not select a KH3 save directory.
-    GOA URLs retain their historical import-time trimming when used by the
-    compatibility module.
     """
 
     kh3_dir: Path | None = None
@@ -48,8 +46,6 @@ class KH3ClientSettings:
     kh3_steamapps_dir: Path | None = None
     kh3_epic_manifest_dir: Path | None = None
     kh3_steam_account_id: str | None = None
-    kh3_goa_mod_manifest_url: str = ""
-    kh3_goa_mod_download_url: str = ""
 
     @classmethod
     def from_environment(
@@ -69,8 +65,6 @@ class KH3ClientSettings:
             kh3_steamapps_dir=_environment_path(source, "KH3_STEAMAPPS_DIR"),
             kh3_epic_manifest_dir=_environment_path(source, "KH3_EPIC_MANIFEST_DIR"),
             kh3_steam_account_id=(source.get("KH3_STEAM_ACCOUNT_ID") or None),
-            kh3_goa_mod_manifest_url=source.get("KH3_GOA_MOD_MANIFEST_URL", "").strip(),
-            kh3_goa_mod_download_url=source.get("KH3_GOA_MOD_DOWNLOAD_URL", "").strip(),
         )
 
 

@@ -9,6 +9,10 @@ from __future__ import annotations
 import json
 from importlib.resources import files
 
+from Options import OptionError
+
+from .MoMSongCatalog import MOM_SONGS, MOM_SONG_BY_ID, draw_song_ids, eligible_song_ids
+
 MOM_LOCATION_ID_BASE = 0x4B4A3300
 # Offset from the published parent chest ID, never from its randomized song.
 MUSIC_CHEST_BONUS_ID_OFFSET = 0x100000
@@ -36,13 +40,6 @@ def placed_music_chest(placement_id: str, song_id: int, difficulty: int) -> dict
     return row
 
 
-MOM_DIFFICULTIES = ("Beginner", "Standard", "Proud")
-MOM_SONGS = tuple(json.loads(
-    files(__package__).joinpath("data/mom_songs.json").read_text(encoding="utf-8")
-)["songs"])
-MOM_SONG_BY_ID = {song["song_id"]: song for song in MOM_SONGS}
-
-
 def song_location_name(song: dict) -> str:
     return f"Melody of Memory - {song['name']} ({song['series']}) Clear"
 
@@ -62,30 +59,15 @@ def song_location(song_id: int, difficulty: int) -> dict:
     }
 
 
-def select_song_locations(rng, count: int, difficulty: int, slot_data: dict | None = None) -> list[dict]:
-    if slot_data is not None:
-        # UT must reconstruct the actual seed's subset, regardless of its RNG.
-        rows = [row for row in slot_data.get("bridge", {}).get("locations", [])
-                if row.get("type") == "melody_of_memory"]
-        ids = [row.get("mom_song_id") for row in rows]
-        if (len(ids) != count or any(type(i) is not int or i not in MOM_SONG_BY_ID for i in ids)
-                or len(set(ids)) != len(ids)
-                or any(row.get("mom_difficulty") != difficulty for row in rows)):
-            raise ValueError("Invalid Melody of Memory checks in tracker slot data.")
-    else:
-        ids = rng.sample(sorted(MOM_SONG_BY_ID), count) if count else []
-    return [song_location(i, difficulty) for i in sorted(ids)]
-
-
 def select_music_chests(rng, locations: list[dict], count: int, convert: int,
-                        difficulty: int, slot_data: dict | None = None) -> list[dict]:
-    """Assign without replacement, preserving vanilla chest identity and logic.
+                        difficulty: int, slot_data: dict | None = None,
+                        *, whitelist=(), blacklist=()) -> list[dict]:
+    """Assign eligible songs in shuffled passes, preserving chest identity and logic.
 
     Added chest identities and transforms come from the authored catalog.
     Conversion preserves the original AP check; bonus checks are added separately.
     """
-    legacy = slot_data is not None and not any(r.get("music_chest_placement_version") for r in slot_data.get("bridge", {}).get("locations", []))
-    if not 0 <= count <= (len(MOM_SONGS) if legacy else len(MUSIC_CHEST_PLACEMENTS)):
+    if not 0 <= count <= len(MUSIC_CHEST_PLACEMENTS):
         raise ValueError("Additional music chest count exceeds the authored placement catalog (8).")
     candidates = { (r["source_table"], r["source_id"]): r for r in locations
                    if r.get("type") == "treasure" }
@@ -93,15 +75,21 @@ def select_music_chests(rng, locations: list[dict], count: int, convert: int,
         convert = len(MOM_SONGS) if convert else 0
     if not 0 <= convert <= len(MOM_SONGS):
         raise ValueError("Vanilla music chest count exceeds the song catalog.")
-    converted_count = min(convert, len(candidates), len(MOM_SONGS) - count)
+    converted_count = min(convert, len(candidates))
+    eligible = eligible_song_ids(whitelist, blacklist)
+    if count + converted_count and not eligible:
+        raise OptionError("No eligible Melody of Memory songs. Change the song whitelist or blacklist.")
     fields = ("mom_song_id", "mom_song_name", "mom_series", "mom_difficulty", "music_chest_kind")
     if slot_data is not None:
         rows = slot_data.get("bridge", {}).get("locations", [])
         placed = [r for r in rows if r.get("music_chest_placement_version") == 1]
+        if len(placed) != count:
+            raise ValueError("Invalid additional chest placements in tracker slot data.")
         if placed:
             placement_ids = [r.get("music_chest_placement_id") for r in placed]
-            if (len(placed) != count or len(set(placement_ids)) != count
-                    or any(i not in MUSIC_CHEST_BY_ID for i in placement_ids)):
+            if (len(set(placement_ids)) != count
+                    or any(i not in MUSIC_CHEST_BY_ID for i in placement_ids)
+                    or any(type(r.get("mom_song_id")) is not int or r["mom_song_id"] not in eligible for r in placed)):
                 raise ValueError("Invalid additional chest placements in tracker slot data.")
             added = [placed_music_chest(r["music_chest_placement_id"], r["mom_song_id"], difficulty) for r in placed]
             from .Locations import location_name_to_id
@@ -116,14 +104,13 @@ def select_music_chests(rng, locations: list[dict], count: int, convert: int,
                             for k in ("music_chest_position", "music_chest_rotation"))):
                     raise ValueError("Invalid additional chest identity in tracker slot data.")
         else:
-            added = select_song_locations(rng, count, difficulty, slot_data)
+            added = []
         converted = [r for r in rows if r.get("music_chest_kind") == "vanilla"]
         ids = [r["mom_song_id"] for r in added] + [r.get("mom_song_id") for r in converted]
         keys = [(r.get("source_table"), r.get("source_id")) for r in converted]
         if (len(converted) != converted_count or len(set(keys)) != len(keys)
                 or any(k not in candidates for k in keys)
-                or any(type(i) is not int or i not in MOM_SONG_BY_ID for i in ids)
-                or len(set(ids)) != len(ids)
+                or any(type(i) is not int or i not in eligible for i in ids)
                 or any(r.get("mom_difficulty") != difficulty for r in converted)):
             raise ValueError("Invalid music chest assignments in tracker slot data.")
         for key, row in zip(keys, converted):
@@ -131,7 +118,7 @@ def select_music_chests(rng, locations: list[dict], count: int, convert: int,
             metadata["music_chest_kind"] = "vanilla"
             candidates[key].update({f: metadata[f] for f in fields})
     else:
-        songs = rng.sample(sorted(MOM_SONG_BY_ID), count + converted_count) if count + converted_count else []
+        songs = draw_song_ids(rng, count + converted_count, eligible)
         placements = sorted(rng.sample(list(MUSIC_CHEST_BY_ID), count)) if count else []
         added = [placed_music_chest(p, i, difficulty) for p, i in zip(placements, songs[:count])]
         keys = rng.sample(sorted(candidates), converted_count) if converted_count else []

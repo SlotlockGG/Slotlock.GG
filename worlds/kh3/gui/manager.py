@@ -68,8 +68,10 @@ class KH3Manager:
         self.address_entry.bind("<Return>", lambda _: self.spawn(self.connect()))
         self.connect_button = ttk.Button(toolbar, text="Connect", style="Compact.Primary.TButton", command=lambda: self.spawn(self.connect()))
         self.connect_button.pack(side="left", padx=4)
-        self.launch_button = ttk.Button(toolbar, text="Launch KH3", style="Compact.TButton", command=self.launch_game)
-        self.launch_button.pack(side="left", padx=(4, 0))
+        ttk.Button(toolbar, text="YAML Creator", style="Compact.Primary.TButton",
+                   command=self.open_yaml_creator).pack(side="left", padx=(4, 0))
+        self.launch_button = ttk.Button(toolbar, text="Launch KH3", style="Compact.Launch.TButton", command=self.launch_game)
+        self.launch_button.pack(side="left", padx=(6, 0))
         self.tabs = Tabs(self.root)
         self.tabs.pack(fill="both", expand=True, pady=(1, 0))
         self.pages = {}
@@ -92,9 +94,10 @@ class KH3Manager:
         self.select_tab()
         self.ctx.warn_about_steam_cloud_if_needed()
 
-    def update_title(self, ue4ss_status):
+    def update_title(self, ue4ss_status, goa_version="Checking…"):
         version = ue4ss_status.partition(" | ")[0]
-        self.root.title(f"Archipelago Kingdom Hearts III Client (APWorld v{self.apworld_version} | UE4SS {version})")
+        self.root.title(
+            f"Archipelago Kingdom Hearts III Client (APWorld v{self.apworld_version} | UE4SS {version} | GoA {goa_version})")
 
     def spawn(self, coroutine):
         if self.closed:
@@ -147,6 +150,10 @@ class KH3Manager:
     def launch_game(self):
         if not self.action_running and not self.ctx.kh3_run_action_running:
             self.ctx.launch_kh3_game()
+
+    def open_yaml_creator(self):
+        from .. import launch_yaml_creator
+        launch_yaml_creator()
 
     def submit_command(self, *_):
         text = self.command.get().strip()
@@ -265,13 +272,13 @@ class KH3Manager:
     def show_run_switch_warning(self):
         self.spawn(self.form("Close KH3 Before Switching Runs", "Close KINGDOM HEARTS III, then activate the run again."))
 
-    def show_seed_guard_recovery(self, *, status, seed_id, slot_name):
+    def show_seed_guard_recovery(self, *, status):
         if self.closed or getattr(self, "seed_recovery_pending", False):
             return
         self.seed_recovery_pending = True
-        self.spawn(self._show_seed_guard_recovery(status, seed_id, slot_name))
+        self.spawn(self._show_seed_guard_recovery(status))
 
-    async def _show_seed_guard_recovery(self, status, seed_id, slot_name):
+    async def _show_seed_guard_recovery(self, status):
         try:
             await self.form(
                 "Automatic Run Activation Paused",
@@ -293,7 +300,7 @@ class KH3Manager:
         name = self.tabs.tab(self.tabs.select(), "text")
         if name in self.views:
             await self.views[name].refresh()
-        if name == "Hints" and self.pending_hints:
+        if name == "Hints" and (self.pending_hints or self.hints.session != self.hints.current_session()):
             self.pending_hints = False
             self.hint_view.refresh(self.ctx.stored_data.get(f"_read_hints_{self.ctx.team}_{self.ctx.slot}", ()))
 
@@ -340,4 +347,3 @@ class KH3Manager:
         self.ctx.input_requests = 0
         self.ctx.exit_event.set()
         self.root.destroy()
-        self.theme.close()

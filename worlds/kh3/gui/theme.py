@@ -2,7 +2,6 @@
 
 import os
 import tkinter as tk
-from pathlib import Path
 from tkinter import font, ttk
 
 SURFACE = "#101319"
@@ -30,18 +29,7 @@ class Theme:
         self.root = root
         self.images = []  # Tcl image elements do not retain Python references.
         self.icons = {}
-        self.private_fonts = []
         self.family = "Segoe UI" if os.name == "nt" else "sans-serif"
-        if os.name == "nt":
-            import ctypes
-            self.gdi = ctypes.WinDLL("gdi32", use_last_error=True)
-            self.gdi.AddFontResourceExW.argtypes = (ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_void_p)
-            self.gdi.RemoveFontResourceExW.argtypes = (ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_void_p)
-            for path in Path(__file__).with_name("assets").joinpath("fonts").glob("Roboto-*.ttf"):
-                if self.gdi.AddFontResourceExW(str(path), 0x10, None):
-                    self.private_fonts.append(str(path))
-            if any(Path(path).name == "Roboto-Regular.ttf" for path in self.private_fonts):
-                self.family = "Roboto"
         for name in ("TkDefaultFont", "TkTextFont", "TkMenuFont", "TkHeadingFont"):
             font.nametofont(name, root=root).configure(family=self.family, size=font_size)
         root.configure(background=SURFACE)
@@ -75,6 +63,8 @@ class Theme:
         self._buttons("Alert.TButton", filled=True, alert=True)
         self._buttons("Compact.TButton", filled=False, radius=2)
         self._buttons("Compact.Primary.TButton", filled=True, radius=2)
+        self._buttons("Compact.Launch.TButton", filled=True, radius=2,
+                      colors=("#6b5228", "#806333", "#584320"))
         style.configure("Icon.TButton", padding=(8, 6))
         for name in ("TButton", "Primary.TButton", "Alert.TButton", "Icon.TButton"):
             style.configure("Card." + name, background=PANEL)
@@ -84,6 +74,8 @@ class Theme:
                   indicatorbackground=[("selected", ACCENT), ("!selected", SURFACE)],
                   indicatorforeground=[("selected", ON_ACCENT)],
                   foreground=[("disabled", MUTED), ("active", ACCENT)])
+        style.configure("Card.TCheckbutton", background=PANEL)
+        style.map("Card.TCheckbutton", background=[("active", PANEL), ("!active", PANEL)])
         style.configure("Treeview", background=SURFACE, fieldbackground=SURFACE,
                         foreground=TEXT, rowheight=32 + max(0, font_size - 12) * 2, borderwidth=0)
         style.map("Treeview", background=[("selected", SUBTLE)], foreground=[("selected", TEXT)])
@@ -109,11 +101,13 @@ class Theme:
         self.images.append(image)
         return image
 
-    def _buttons(self, name, *, filled, alert=False, radius=15):
+    def _buttons(self, name, *, filled, alert=False, radius=15, colors=None):
         foreground = ON_ACCENT if filled else TEXT
         base = ERROR if alert else PRIMARY if filled else "#293342"
         over = "#872b39" if alert else "#264b65" if filled else "#202936"
         down = "#702431" if alert else "#1e3c51" if filled else "#19212c"
+        if colors is not None:
+            base, over, down = colors
         normal = self._pill(base, base, radius)
         hover = self._pill(over, over, radius)
         pressed = self._pill(down, down, radius)
@@ -131,6 +125,10 @@ class Theme:
 
     def icon(self, name):
         if name in self.icons:
+            return self.icons[name]
+        if name in ("reset", "help"):
+            from pkgutil import get_data
+            self.icons[name] = tk.PhotoImage(master=self.root, data=get_data(__package__, f"assets/yaml-{name}.png"))
             return self.icons[name]
         icon = tk.PhotoImage(master=self.root, width=22, height=22)
         def rect(x1, y1, x2, y2):
@@ -177,8 +175,3 @@ class Theme:
             ("KH3.Switch", {"side": "left"}), ("Checkbutton.label", {"side": "left", "sticky": "w"}),
         ]})])
         self.style.configure("Switch.TCheckbutton", padding=(0, 6), space=10)
-
-    def close(self):
-        for path in self.private_fonts:
-            self.gdi.RemoveFontResourceExW(path, 0x10, None)
-        self.private_fonts.clear()

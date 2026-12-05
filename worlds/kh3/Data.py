@@ -3,15 +3,25 @@ from __future__ import annotations
 import json
 from collections import Counter
 from functools import lru_cache
+from itertools import count
 from typing import Iterable
 
-from .Ingredients import append_ingredient_locations, ingredient_spot_is_junk
+from .Ingredients import CARIBBEAN_INGREDIENT_SPOT_IDS, append_ingredient_locations, ingredient_spot_is_junk
 from .Adversaries import append_adversary_locations
+from .Battlegates import BATTLEGATE_ZERO_LOCATION
+from .CharacterUnlocks import (
+    CHARACTER_UNLOCK_ITEM_NAMES,
+    CHARACTER_UNLOCK_RUNTIME_TOKEN_BY_ITEM_NAME,
+    CHARACTER_UNLOCK_RUNTIME_TOKEN_PREFIX,
+)
 from .Logic import (
     LOGIC_REQUIREMENT_ITEM_NAMES,
     MAGIC_UNLOCK_ITEM,
+    LocationDependency,
     RequirementAlternatives,
+    SourceKey,
     parse_requirement_summary,
+    require_any_location,
 )
 from .LogicData import (
     CHEST_LOGIC_REQUIREMENTS as CHEST_LOGIC_REQUIREMENTS,
@@ -23,16 +33,15 @@ from .LogicData import (
     INGREDIENT_LOGIC_REQUIREMENTS as INGREDIENT_LOGIC_REQUIREMENTS,
 )
 from .LogicData import (
-    LEVEL_UP_XP_SOURCE_LOGIC_REQUIREMENTS as LEVEL_UP_XP_SOURCE_LOGIC_REQUIREMENTS,
-)
-from .LogicData import (
     LOCATION_LOGIC_DEPENDENCIES as LOCATION_LOGIC_DEPENDENCIES,
+    SHARED_SKEIN_CHESTS,
 )
 from .LogicData import (
     VICTORY_BONUS_LOGIC_REQUIREMENTS as VICTORY_BONUS_LOGIC_REQUIREMENTS,
 )
 from .Minigames import append_minigame_item_locations, append_minigame_locations, minigame_pool_option
 from .PackageResources import read_package_text
+from .WallRun import WORLD_WALL_RUN_ITEMS, WORLD_WALL_RUN_ABILITIES
 from .Workshop import (PHOTO_MISSION_COMPLETION_WORLDS, WORKSHOP_OPTIONS,
                        append_workshop_locations, synthesis_is_junk)
 
@@ -46,45 +55,28 @@ PROOF_ITEMS = {
     "Proof of Fantasy",
 }
 SECRET_REPORT_ITEM_NAMES = tuple(f"Secret Report {number}" for number in range(1, 14))
-THREE_PROOFS_GOAL = "three_proofs"
-SEVEN_HEART_PIECES_GOAL = "seven_heart_pieces"
 HEART_PIECE_ITEM_NAME = "Heart Piece"
 HEART_PIECE_GOAL_COUNT = 7
 STYLE_CHANGE_UNLOCK_ITEM = "Unlock: Style Change"
-GOAL_KEY_ITEM_COUNTS = {
-    THREE_PROOFS_GOAL: {
-        item_name: 1
-        for item_name in PROOF_ITEMS
-    },
-    SEVEN_HEART_PIECES_GOAL: {
-        HEART_PIECE_ITEM_NAME: HEART_PIECE_GOAL_COUNT,
-    },
-}
-ALL_GOAL_KEY_ITEM_NAMES = frozenset(
-    item_name
-    for item_counts in GOAL_KEY_ITEM_COUNTS.values()
-    for item_name in item_counts
-)
+SPELLWEAVER_UNLOCK_ITEM = "Style Change: Spellweaver"
+SEVEN_WISHES_UNLOCK_ITEM = "Style Change: Seven Wishes"
+CHARACTER_STYLE_ITEM_NAMES = (SPELLWEAVER_UNLOCK_ITEM, SEVEN_WISHES_UNLOCK_ITEM)
+ALL_GOAL_KEY_ITEM_NAMES = frozenset({HEART_PIECE_ITEM_NAME, *PROOF_ITEMS})
 
 
-def goal_key_item_counts(goal: str) -> dict[str, int]:
-    try:
-        return dict(GOAL_KEY_ITEM_COUNTS[goal])
-    except KeyError as exc:
-        raise ValueError(f"Unsupported KH3 goal {goal!r}.") from exc
+def goal_key_item_counts(heart_piece_count: int) -> dict[str, int]:
+    if not 3 <= heart_piece_count <= 30:
+        raise ValueError(f"Heart piece count must be 3-30, got {heart_piece_count!r}.")
+    return {HEART_PIECE_ITEM_NAME: heart_piece_count}
 
 
-def goal_required_item_counts(goal: str) -> dict[str, int]:
-    """Return only the items that are required by the selected KH3 goal."""
-    return goal_key_item_counts(goal)
+def goal_required_item_counts(heart_piece_count: int) -> dict[str, int]:
+    return goal_key_item_counts(heart_piece_count)
 
 
-def goal_required_item_names(goal: str) -> frozenset[str]:
-    return frozenset(goal_required_item_counts(goal))
+def goal_required_item_names(heart_piece_count: int) -> frozenset[str]:
+    return frozenset(goal_required_item_counts(heart_piece_count))
 
-
-def non_goal_key_item_names(goal: str) -> frozenset[str]:
-    return ALL_GOAL_KEY_ITEM_NAMES.difference(goal_key_item_counts(goal))
 
 PORTAL_KEYBLADE_REGION_LOCKS = {
     "Re Mind": "Kingdom Key",
@@ -164,10 +156,6 @@ PROGRESSIVE_KEYBLADE_LEVEL_ITEM_NAME_BY_KEYBLADE = {
     keyblade_name: f"Progressive {keyblade_name} Level"
     for keyblade_name, _ in KEYBLADE_ENHANCEMENT_GROUPS
 }
-PROGRESSIVE_KEYBLADE_LEVEL_KEYBLADE_BY_ITEM_NAME = {
-    item_name: keyblade_name
-    for keyblade_name, item_name in PROGRESSIVE_KEYBLADE_LEVEL_ITEM_NAME_BY_KEYBLADE.items()
-}
 PROGRESSIVE_KEYBLADE_LEVEL_RUNTIME_TOKEN_BY_ITEM_NAME = {
     PROGRESSIVE_KEYBLADE_LEVEL_ITEM_NAME: PROGRESSIVE_KEYBLADE_LEVEL_RUNTIME_TOKEN,
     **{
@@ -191,13 +179,26 @@ PROGRESSIVE_KEYBLADE_LEVEL_BASE_RUNTIME_TOKENS = frozenset(
 BAD_STATUS_TRAP_RUNTIME_TOKEN_BY_ITEM_NAME = {
     "Sneeze Trap": "ETresBadStatusType::TRES_BADSTAT_SNEEZE",
     "Burn Trap": "ETresBadStatusType::TRES_BADSTAT_BURN",
+    "Stun Trap": "ETresBadStatusType::TRES_BADSTAT_STUN",
 }
-BAD_STATUS_TRAP_ITEM_NAMES = tuple(BAD_STATUS_TRAP_RUNTIME_TOKEN_BY_ITEM_NAME)
 BAD_STATUS_TRAP_RUNTIME_TOKENS = frozenset(BAD_STATUS_TRAP_RUNTIME_TOKEN_BY_ITEM_NAME.values())
+BETRAYAL_TRAP_ITEM_NAME = "Betrayal Trap"
+BETRAYAL_TRAP_RUNTIME_TOKEN = "KH3AP_TRAP::BETRAYAL"
+KING_MICKEY_TRAP_ITEM_NAME = "King Mickey Trap"
+KING_MICKEY_TRAP_RUNTIME_TOKEN = "KH3AP_TRAP::KING_MICKEY"
+TRAP_RUNTIME_TOKEN_BY_ITEM_NAME = {
+    **BAD_STATUS_TRAP_RUNTIME_TOKEN_BY_ITEM_NAME,
+    KING_MICKEY_TRAP_ITEM_NAME: KING_MICKEY_TRAP_RUNTIME_TOKEN,
+    BETRAYAL_TRAP_ITEM_NAME: BETRAYAL_TRAP_RUNTIME_TOKEN,
+}
+TRAP_ITEM_NAMES = tuple(TRAP_RUNTIME_TOKEN_BY_ITEM_NAME)
+TRAP_RUNTIME_TOKENS = frozenset(TRAP_RUNTIME_TOKEN_BY_ITEM_NAME.values())
 
 ULTIMA_WEAPON_ITEM_NAME = "Ultima Weapon"
-ULTIMA_WEAPON_RUNTIME_TOKEN = "WEP_KEYBLADE_SO_015"
+YOZORA_REWARD_SOURCE_KEY = ("Event", "EVENT_YOZORA_001")
 ULTIMA_WEAPON_SHARD_ITEM_NAME = "Ultima Weapon Shard"
+GATE_OPENER_ITEM_NAME = "Gate Opener"
+GATE_OPENER_RUNTIME_TOKEN = "KEY_ITEM20"
 ULTIMA_WEAPON_SHARD_RUNTIME_TOKEN = "KH3AP_ULTIMA_WEAPON_SHARD"
 ULTIMA_WEAPON_SHARD_RUNTIME_TOKEN_PREFIX = f"{ULTIMA_WEAPON_SHARD_RUNTIME_TOKEN}::"
 
@@ -260,12 +261,6 @@ WORLD_DIFFICULTY_TIERS = {
     }),
 }
 
-WORLD_DIFFICULTY_TIER_BY_REGION = {
-    region_name: tier
-    for tier, region_names in WORLD_DIFFICULTY_TIERS.items()
-    for region_name in region_names
-}
-
 TIER_ONE_PORTAL_KEYBLADE_ITEM_NAMES = frozenset(
     PORTAL_KEYBLADE_REGION_LOCKS[region_name]
     for region_name in WORLD_DIFFICULTY_TIERS[1]
@@ -289,6 +284,7 @@ STARTING_PORTAL_KEYBLADE_ITEM_NAMES = TIER_ONE_PORTAL_KEYBLADE_ITEM_NAMES.differ
     PORTAL_KEYBLADE_REGION_LOCKS["The Caribbean"],
 })
 
+# Olympus is excluded for now, and Twilight Town's post-Demon Tide grind is too slow to require.
 LEVEL_UP_XP_SOURCE_REGION_NAMES = frozenset({
     "The Caribbean",
     "Arendelle",
@@ -296,32 +292,7 @@ LEVEL_UP_XP_SOURCE_REGION_NAMES = frozenset({
     "San Fransokyo",
     "Monstropolis",
     "Toy Box",
-    "Twilight Town"
 })
-
-LEVEL_UP_XP_SOURCE_KEYBLADE_ITEM_NAMES = frozenset(
-    PORTAL_KEYBLADE_REGION_LOCKS[region_name]
-    for region_name in LEVEL_UP_XP_SOURCE_REGION_NAMES
-)
-
-SCALED_STORY_LEVEL_CAPS_BY_XP_SOURCE_COUNT = (3, 5, 8, 12, 15, 19, 22)
-SCALED_STORY_END_LEVEL = SCALED_STORY_LEVEL_CAPS_BY_XP_SOURCE_COUNT[-1]
-assert len(SCALED_STORY_LEVEL_CAPS_BY_XP_SOURCE_COUNT) == len(LEVEL_UP_XP_SOURCE_REGION_NAMES)
-
-
-def required_level_up_xp_source_count(level: int) -> int:
-    """Return how many grindable story worlds are needed to support a Sora level check."""
-    source_count = len(LEVEL_UP_XP_SOURCE_REGION_NAMES)
-    if level < 2:
-        return source_count
-
-    for required_count, level_cap in enumerate(
-        SCALED_STORY_LEVEL_CAPS_BY_XP_SOURCE_COUNT,
-        start=1,
-    ):
-        if level <= level_cap:
-            return required_count
-    return source_count
 
 
 ZERO_COUNT_LUCKY_EMBLEM_WORLDS = frozenset({
@@ -405,7 +376,6 @@ CLASSIC_KINGDOM_GAME_NAMES_BY_ID = {
     "LSIGAME22": "CK: Backyard Sports",
     "LSIGAME23": "CK: Mickey Steps Out",
 }
-CLASSIC_KINGDOM_GAME_IDS = tuple(CLASSIC_KINGDOM_GAME_NAMES_BY_ID)
 CLASSIC_KINGDOM_BUILT_IN_GAME_IDS = (
     "LSIGAME02",
     "LSIGAME03",
@@ -453,8 +423,8 @@ OLYMPUS_COLISEUM_CUP_NAMES_BY_ID = {
     "series_kh3/cup_apollo": "KH3 - Apollo Cup",
     "series_kh3/cup_athena": "KH3 - Athena Cup",
     "series_kh3/cup_zeus": "KH3 - Zeus Cup",
-    "series_apro/cup_chef": "Apro - Chef Cup",
-    "series_apro/cup_flan": "Apro - Flan Cup",
+    "series_apro/cup_chef": "Apro - Bistro Cup",
+    "series_apro/cup_flan": "Apro - Flantastic Cup",
     "series_apro/cup_story": "Apro - The Story So Far Cup",
     "series_apro/cup_infernal": "Apro - Infernal Cup",
     "series_apro/cup_limitcut": "Apro - Limit Cut Cup",
@@ -463,7 +433,6 @@ OLYMPUS_COLISEUM_CUP_NAMES_BY_ID = {
     "series_bbs/cup_ventus": "BBS - Ventus Cup",
     "series_bbs/cup_aqua": "BBS - Aqua Cup",
 }
-OLYMPUS_COLISEUM_CUP_IDS = tuple(OLYMPUS_COLISEUM_CUP_NAMES_BY_ID)
 
 
 def add_configurable_lucky_emblem_milestones(data: dict) -> dict:
@@ -604,6 +573,7 @@ def finalize_location_catalogs(data: dict) -> dict:
     append_minigame_item_locations(data)
     append_workshop_locations(data)
     append_adversary_locations(data)
+    locations.append(dict(BATTLEGATE_ZERO_LOCATION))
     return data
 
 FIXED_SORA_CHRINIT_ABILITY_FIELDS = (
@@ -739,16 +709,6 @@ PROGRESSION_KEYWORDS = (
     "Archipelago Item",
 )
 
-OPTIONAL_WORLD_NAMES = {
-    "Lucky Emblems",
-    "Battlegate Reports",
-    "Battlegate Rewards",
-    "Data Battles",
-    "Re Mind",
-    "Unreality",
-    "Keyblade Graveyard",
-    "The Final World",
-}
 ALWAYS_ON_WORLD_NAME = "Always On"
 VANILLA_LOCATION_POOL_VALUE = 1
 RANDOMIZE_LOCATION_POOL_VALUE = 2
@@ -783,6 +743,8 @@ WORLD_LOCATION_POOL_OPTIONS = {
     "Unreality": "unreality_pool",
     "Olympus Coliseum": "olympus_coliseum_pool",
 }
+
+SHARED_SKEIN_WORLDS = ("Keyblade Graveyard", "Re Mind")
 
 REWARD_LOCATION_POOL_OPTIONS = {
     "Lucky Emblems": "lucky_emblems_pool",
@@ -835,10 +797,12 @@ APPENDED_ITEM_ID_NAMES = frozenset({
 AP_ONLY_ITEM_ID_NAMES = (
     PROGRESSIVE_KEYBLADE_LEVEL_ITEM_NAME,
     *PROGRESSIVE_KEYBLADE_LEVEL_INDIVIDUAL_ITEM_NAMES,
-    *BAD_STATUS_TRAP_ITEM_NAMES,
+    "Sneeze Trap",
+    "Burn Trap",
     MUNNY_POUCH_ITEM_NAME,
     LARGE_MUNNY_POUCH_ITEM_NAME,
     ULTIMA_WEAPON_SHARD_ITEM_NAME,
+    GATE_OPENER_ITEM_NAME,
 )
 
 KEYBLADE_DISPLAY_NAMES = frozenset(
@@ -852,10 +816,22 @@ RANDOMIZED_KEYBLADE_ITEM_NAMES = KEYBLADE_DISPLAY_NAMES.difference(
 )
 
 CONTROLLER_UNLOCK_ITEMS = {
+    SEVEN_WISHES_UNLOCK_ITEM: {
+        "key": "seven_wishes",
+        "ability_id": None,
+        "option_name": None,
+        "display_name": "Seven Wishes",
+    },
+    SPELLWEAVER_UNLOCK_ITEM: {
+        "key": "spellweaver",
+        "ability_id": None,
+        "option_name": None,
+        "display_name": "Spellweaver",
+    },
     "Unlock: Wall Run": {
         "key": "wall_run",
         "ability_id": 113,
-        "option_name": "start_with_wall_run",
+        "option_name": None,
         "display_name": "Wall Run",
     },
     STYLE_CHANGE_UNLOCK_ITEM: {
@@ -889,6 +865,10 @@ CONTROLLER_UNLOCK_ITEMS = {
         "display_name": "Links",
     },
 }
+for world_name, (key, ability_id) in WORLD_WALL_RUN_ABILITIES.items():
+    name = WORLD_WALL_RUN_ITEMS[world_name]
+    CONTROLLER_UNLOCK_ITEMS[name] = dict(key=key, ability_id=ability_id, option_name=None, display_name=name)
+
 CONTROLLER_UNLOCK_ITEM_NAMES = tuple(CONTROLLER_UNLOCK_ITEMS)
 CONTROLLER_UNLOCK_ITEM_NAMES_BY_OPTION = {
     metadata["option_name"]: item_name
@@ -965,11 +945,24 @@ RAW_ITEM_RUNTIME_TOKEN_ALIASES = {
 }
 
 
+def restore_vanilla_item_names(data: dict) -> None:
+    """Resolve reward labels from the item catalog, preserving explicit labels in exporter inputs."""
+    names = {item["id"]: item["name"] for item in data["items"]}
+    for location in data["locations"]:
+        if "vanilla_item" in location and "vanilla_item_name" not in location:
+            token = location["vanilla_item"]
+            location["vanilla_item_name"] = names.get(token, token)
+        if "vanilla_items" in location and "vanilla_item_names" not in location:
+            location["vanilla_item_names"] = {
+                field: names.get(token, token) for field, token in location["vanilla_items"].items()
+            }
+
+
 def load_extracted_data() -> dict:
     try:
-        return finalize_location_catalogs(
-            json.loads(read_package_text(DATA_RESOURCE, module_file=__file__))
-        )
+        data = json.loads(read_package_text(DATA_RESOURCE, module_file=__file__))
+        restore_vanilla_item_names(data)
+        return finalize_location_catalogs(data)
     except FileNotFoundError as exc:
         raise FileNotFoundError(
             f"Missing KH3 extracted data file at {DATA_PACKAGE}:{DATA_RESOURCE}. "
@@ -1027,11 +1020,12 @@ def _build_item_name_to_runtime_token() -> dict[str, str]:
     mapping["Archipelago Item"] = "AP_ITEM_000"
     mapping.update(FILLER_ITEM_RUNTIME_TOKEN_BY_NAME)
     mapping.update(PROGRESSIVE_KEYBLADE_LEVEL_RUNTIME_TOKEN_BY_ITEM_NAME)
-    mapping.update(BAD_STATUS_TRAP_RUNTIME_TOKEN_BY_ITEM_NAME)
+    mapping.update(TRAP_RUNTIME_TOKEN_BY_ITEM_NAME)
     mapping.update(KEYBLADE_STYLE_RUNTIME_TOKEN_BY_ITEM_NAME)
     for item_name, metadata in CONTROLLER_UNLOCK_ITEMS.items():
         mapping[item_name] = f"{CONTROLLER_UNLOCK_RUNTIME_TOKEN_PREFIX}{metadata['key']}"
     mapping.update(PARTY_MEMBER_UNLOCK_RUNTIME_TOKEN_BY_ITEM_NAME)
+    mapping.update(CHARACTER_UNLOCK_RUNTIME_TOKEN_BY_ITEM_NAME)
     for raw_item_name, target_item_name in RAW_ITEM_RUNTIME_TOKEN_ALIASES.items():
         target_token = mapping.get(target_item_name)
         if target_token:
@@ -1066,7 +1060,7 @@ def _build_runtime_token_to_item_name() -> dict[str, str]:
     })
     mapping.update({
         runtime_token: item_name
-        for item_name, runtime_token in BAD_STATUS_TRAP_RUNTIME_TOKEN_BY_ITEM_NAME.items()
+        for item_name, runtime_token in TRAP_RUNTIME_TOKEN_BY_ITEM_NAME.items()
     })
     mapping.update({
         runtime_token: item_name
@@ -1078,10 +1072,13 @@ def _build_runtime_token_to_item_name() -> dict[str, str]:
         runtime_token: item_name
         for item_name, runtime_token in PARTY_MEMBER_UNLOCK_RUNTIME_TOKEN_BY_ITEM_NAME.items()
     })
+    mapping.update({token: name for name, token in CHARACTER_UNLOCK_RUNTIME_TOKEN_BY_ITEM_NAME.items()})
     return mapping
 
 
 def resolve_item_runtime_token(item_name: str) -> str | None:
+    if item_name == GATE_OPENER_ITEM_NAME:
+        return GATE_OPENER_RUNTIME_TOKEN
     if resolve_item_display_name(item_name) == ULTIMA_WEAPON_SHARD_ITEM_NAME:
         return ULTIMA_WEAPON_SHARD_RUNTIME_TOKEN
     normalized_name = normalize_runtime_token(item_name)
@@ -1096,6 +1093,8 @@ def resolve_runtime_token_display_name(runtime_token: str | None) -> str | None:
     if not runtime_token:
         return None
     normalized_token = normalize_runtime_token(runtime_token)
+    if normalized_token == GATE_OPENER_RUNTIME_TOKEN:
+        return GATE_OPENER_ITEM_NAME
     if not normalized_token or normalized_token.endswith("::NONE"):
         return None
     direct_name = _build_runtime_token_to_item_name().get(normalized_token)
@@ -1105,41 +1104,6 @@ def resolve_runtime_token_display_name(runtime_token: str | None) -> str | None:
     if progressive_base_token is not None:
         return _build_runtime_token_to_item_name().get(progressive_base_token, normalized_token)
     return normalized_token
-
-
-@lru_cache(maxsize=1)
-def _build_runtime_token_to_flag_rows() -> dict[str, list[str]]:
-    extracted_data = load_extracted_data()
-    raw_mapping = extracted_data.get("meta", {}).get("runtime_flag_rows_by_token", {})
-    if not isinstance(raw_mapping, dict):
-        return {}
-
-    mapping: dict[str, list[str]] = {}
-    for runtime_token, row_names in raw_mapping.items():
-        if not isinstance(row_names, list):
-            continue
-        normalized_token = normalize_runtime_token(str(runtime_token))
-        normalized_rows = [str(row_name) for row_name in row_names if row_name]
-        if normalized_token and normalized_rows:
-            mapping[normalized_token] = normalized_rows
-    return mapping
-
-
-def resolve_runtime_flag_name(runtime_token: str | None) -> str | None:
-    if not runtime_token:
-        return None
-    flag_rows = _build_runtime_token_to_flag_rows().get(normalize_runtime_token(runtime_token), [])
-    return flag_rows[0] if flag_rows else None
-
-
-def resolve_runtime_flag_names(runtime_token: str | None) -> list[str]:
-    if not runtime_token:
-        return []
-    return list(_build_runtime_token_to_flag_rows().get(normalize_runtime_token(runtime_token), []))
-
-
-def resolve_item_runtime_flag_name(item_name: str) -> str | None:
-    return resolve_runtime_flag_name(resolve_item_runtime_token(item_name))
 
 
 def _normalize_runtime_token_list(values: Iterable[str]) -> tuple[str, ...]:
@@ -1184,13 +1148,6 @@ def _build_vbonus_bundle_lookup() -> dict[tuple[str, ...], str]:
             ambiguous_bundles.add(bundle)
 
     return bundle_to_source
-
-
-def resolve_vbonus_source_id_for_tokens(runtime_tokens: Iterable[str]) -> str | None:
-    bundle = _normalize_runtime_token_list(runtime_tokens)
-    if not bundle:
-        return None
-    return _build_vbonus_bundle_lookup().get(bundle)
 
 
 LIVE_BONUS_STAT_RUNTIME_TOKENS = frozenset({
@@ -1254,7 +1211,9 @@ def _local_seeded_reward_requires_bridge_delivery(
 ) -> bool:
     if location_type == "space" or (runtime_token and runtime_token.startswith("GUMI")):
         return True
-    if location_type in {"event", "classic_kingdom", "olympus_coliseum", "level_up", "ingredient", "adversary", "melody_of_memory", "kh02_objective", "music_chest_bonus", "vbonus_extra", "minigame_reward"}:
+    if location_type == "character_unlock" or (runtime_token and runtime_token.startswith(CHARACTER_UNLOCK_RUNTIME_TOKEN_PREFIX)):
+        return True
+    if location_type in {"event", "classic_kingdom", "olympus_coliseum", "level_up", "ingredient", "adversary", "melody_of_memory", "kh02_chest", "kh02_boss", "kh02_objective", "music_chest_bonus", "vbonus_extra", "minigame_reward"}:
         # These checks have no randomizer-owned native reward row carrying the
         # assigned local item. EventPostActor is bookkeeping-only in AP GoA.
         # AP receipt is the authoritative delivery path.
@@ -1265,7 +1224,7 @@ def _local_seeded_reward_requires_bridge_delivery(
         # Pouch item rows provide presentation/inventory only; the bridge's
         # composite runtime grant is what applies their munny value.
         return True
-    if runtime_token and normalize_runtime_token(str(runtime_token)) in BAD_STATUS_TRAP_RUNTIME_TOKENS:
+    if runtime_token and normalize_runtime_token(str(runtime_token)) in TRAP_RUNTIME_TOKENS:
         return True
     if location_type == "vbonus" and runtime_token:
         normalized = normalize_runtime_token(str(runtime_token).rstrip("\0"))
@@ -1310,6 +1269,10 @@ def classify_runtime_grant_method(runtime_token: str | None) -> str | None:
         ULTIMA_WEAPON_SHARD_RUNTIME_TOKEN_PREFIX
     ):
         return "ultima_weapon_shard"
+    if runtime_token == BETRAYAL_TRAP_RUNTIME_TOKEN:
+        return "betrayal_trap"
+    if runtime_token == KING_MICKEY_TRAP_RUNTIME_TOKEN:
+        return "king_mickey_trap"
     if runtime_token in BAD_STATUS_TRAP_RUNTIME_TOKENS:
         return "direct_player_bad_status"
     if runtime_token.startswith(CONTROLLER_UNLOCK_RUNTIME_TOKEN_PREFIX):
@@ -1318,6 +1281,8 @@ def classify_runtime_grant_method(runtime_token: str | None) -> str | None:
         return "keyblade_style"
     if runtime_token.startswith(PARTY_MEMBER_UNLOCK_RUNTIME_TOKEN_PREFIX):
         return "party_member_unlock"
+    if runtime_token.startswith(CHARACTER_UNLOCK_RUNTIME_TOKEN_PREFIX):
+        return "character_unlock"
     if progressive_keyblade_level_base_runtime_token(runtime_token) is not None:
         return "progressive_keyblade_level"
     if runtime_token.startswith("ETresAbilityKind::"):
@@ -1441,37 +1406,61 @@ def uses_level_up_junk(location: dict, options) -> bool:
 
 
 def uses_replace_location_pool(location: dict, options) -> bool:
+    return junk_pool_setting(location, options) is not None
+
+
+def chest_source_key(location: dict) -> SourceKey:
+    """Use the physical chest's identity for its song bonus as well."""
+    if location.get("type") == "music_chest_bonus":
+        table, source_id = location["trigger_bridge_key"].split(":", 1)
+        return table, source_id
+    return location["source_table"], location["source_id"]
+
+
+def randomized_skein_worlds(options) -> tuple[str, ...]:
+    return tuple(world for world in SHARED_SKEIN_WORLDS
+                 if not _is_replace_location_pool_option(options, WORLD_LOCATION_POOL_OPTIONS[world]))
+
+
+def junk_pool_setting(location: dict, options) -> str | None:
     if uses_junk_chests(location, options):
-        return True
+        return JUNK_CHEST_OPTIONS[location["world"]]
     if ingredient_spot_is_junk(location):
-        return True
+        return "ingredients"
     workshop_option = WORKSHOP_OPTIONS.get(location.get("type"))
     if workshop_option:
-        return synthesis_is_junk(location, options) or _is_replace_location_pool_option(options, workshop_option)
-    if uses_level_up_junk(location, options) or uses_minigame_rank_junk(location, options):
-        return True
+        if _is_replace_location_pool_option(options, workshop_option):
+            return workshop_option
+        return "moogle_synthesis_limit" if synthesis_is_junk(location, options) else None
+    if uses_level_up_junk(location, options):
+        return "level_up_limit"
+    rank_setting = minigame_junk_rank_setting(location, options)
+    if rank_setting:
+        return rank_setting
     minigame_option = minigame_pool_option(location)
     if minigame_option:
-        return _is_replace_location_pool_option(options, minigame_option)
+        return minigame_option if _is_replace_location_pool_option(options, minigame_option) else None
+    if chest_source_key(location) in SHARED_SKEIN_CHESTS:
+        return None if randomized_skein_worlds(options) else "keyblade_graveyard_pool + remind_pool"
     world = str(location.get("world") or "")
     for option_name in (
         REWARD_LOCATION_POOL_OPTIONS.get(world),
         WORLD_LOCATION_POOL_OPTIONS.get(world),
     ):
         if option_name and _is_replace_location_pool_option(options, option_name):
-            return True
-    return False
+            return option_name
+    return None
 
 
-def uses_minigame_rank_junk(location: dict, options) -> bool:
+def minigame_junk_rank_setting(location: dict, options) -> str | None:
     from .Minigames import MINIGAME_RANK_OPTIONS, minigame_reward_rank
     for option in MINIGAME_RANK_OPTIONS:
         rank = minigame_reward_rank(location, option)
         if rank is not None:
             cap = _option_value(options, option)
             # Old seeds and tracker metadata retain the default A cap.
-            return rank > (4 if cap is None else int(cap))
-    return False
+            return option if rank > (4 if cap is None else int(cap)) else None
+    return None
 
 
 def uses_replace_golden_herc_rewards(location: dict, options) -> bool:
@@ -1490,12 +1479,17 @@ def uses_replace_classic_kingdom_reward(location: dict, options) -> bool:
     )
 
 
+JUNK_CHEST_OPTIONS = {
+    "San Fransokyo": "junk_san_fransokyo_chests",
+    "The Caribbean": "junk_the_caribbean_chests",
+}
+
+
 def uses_junk_chests(location: dict, options) -> bool:
-    option = {
-        "TreasureBX": "junk_san_fransokyo_chests",
-        "TreasureCA": "junk_the_caribbean_chests",
-    }.get(location.get("source_table"))
-    return location.get("type") == "treasure" and bool(option and _option_value(options, option))
+    if location.get("type") not in {"treasure", "music_chest_bonus"} and location.get("source_table") != "MusicChest":
+        return False
+    option = JUNK_CHEST_OPTIONS.get(location.get("world"))
+    return bool(option and _option_value(options, option))
 
 
 def uses_strict_junk_setting(location: dict, options) -> bool:
@@ -1504,6 +1498,10 @@ def uses_strict_junk_setting(location: dict, options) -> bool:
     if uses_replace_golden_herc_rewards(location, options) or uses_replace_classic_kingdom_reward(location, options):
         return True
     return False
+
+
+# Reserve retired offsets so removing definitions cannot renumber published items.
+RETIRED_ITEM_ID_OFFSETS = frozenset({123, 134, 151, 165, 228, 240})
 
 
 def build_item_name_to_id(data: dict) -> dict[str, int]:
@@ -1518,63 +1516,86 @@ def build_item_name_to_id(data: dict) -> dict[str, int]:
     appended_item_names = item_names.intersection(APPENDED_ITEM_ID_NAMES)
     item_names.difference_update(appended_item_names)
     base_id = 0x4B483000
+    available_ids = (base_id + offset for offset in count() if offset not in RETIRED_ITEM_ID_OFFSETS)
     # Numeric DataTable values and the unsupported vanilla Orichalcum+ are not
     # AP items. Reserve their source offsets when building the item table.
     reserved_item_name_to_id = {
-        name: base_id + index
-        for index, name in enumerate(sorted(item_names))
+        name: next(available_ids)
+        for name in sorted(item_names)
     }
     item_name_to_id = {
         name: item_id
         for name, item_id in reserved_item_name_to_id.items()
-        if not name.strip().isdecimal() and name != "Orichalcum+"
+        if not name.strip().isdecimal() and name != "Orichalcum+" and name not in PROOF_ITEMS
     }
-    next_index = len(reserved_item_name_to_id)
     for item_name in CONTROLLER_UNLOCK_ITEM_NAMES:
         # Links was published after the existing item tails; do not shift IDs.
-        if item_name == "Unlock: Links":
+        if item_name in {"Unlock: Links", *CHARACTER_STYLE_ITEM_NAMES, *WORLD_WALL_RUN_ITEMS.values()}:
             continue
         if item_name not in item_name_to_id:
-            item_name_to_id[item_name] = base_id + next_index
-            next_index += 1
+            item_name_to_id[item_name] = next(available_ids)
     for item_name in sorted(DEFAULT_BASE_ABILITY_ITEM_NAMES):
         if item_name not in item_name_to_id:
-            item_name_to_id[item_name] = base_id + next_index
-            next_index += 1
+            item_name_to_id[item_name] = next(available_ids)
     for item_name in sorted(appended_item_names):
-        item_name_to_id[item_name] = base_id + next_index
-        next_index += 1
+        item_name_to_id[item_name] = next(available_ids)
     for item_name in AP_ONLY_ITEM_ID_NAMES:
         if item_name not in item_name_to_id:
-            item_name_to_id[item_name] = base_id + next_index
-            next_index += 1
+            item_name_to_id[item_name] = next(available_ids)
     for item_name in CLASSIC_KINGDOM_APPENDED_NATIVE_ITEM_NAMES:
         if item_name not in item_name_to_id:
-            item_name_to_id[item_name] = base_id + next_index
-            next_index += 1
+            item_name_to_id[item_name] = next(available_ids)
     # Party member unlock IDs were published after every prior AP/native tail.
     # Advance across retired reservations so roster
     # removals cannot renumber existing items.
     for item_name in PARTY_MEMBER_UNLOCK_ID_RESERVATIONS:
+        item_id = next(available_ids)
         if (
             item_name in PARTY_MEMBER_UNLOCK_ITEMS
             and item_name not in item_name_to_id
         ):
-            item_name_to_id[item_name] = base_id + next_index
-        next_index += 1
+            item_name_to_id[item_name] = item_id
     for item_name in KEYBLADE_STYLE_ITEM_NAMES:
-        item_name_to_id[item_name] = base_id + next_index
-        next_index += 1
+        item_name_to_id[item_name] = next(available_ids)
     for item_name in MINIGAME_APPENDED_ITEMS:
-        item_name_to_id[item_name] = base_id + next_index
-        next_index += 1
-    item_name_to_id["Unlock: Links"] = base_id + next_index
+        item_name_to_id[item_name] = next(available_ids)
+    item_name_to_id["Unlock: Links"] = next(available_ids)
+    for item_name in CHARACTER_UNLOCK_ITEM_NAMES:
+        if item_name == "Playable Character: Riku":
+            continue  # Appended below to preserve the published item IDs.
+        item_name_to_id[item_name] = next(available_ids)
+    item_name_to_id[SPELLWEAVER_UNLOCK_ITEM] = next(available_ids)
+    item_name_to_id[KING_MICKEY_TRAP_ITEM_NAME] = next(available_ids)
+    item_name_to_id["Playable Character: Riku"] = next(available_ids)
+    item_name_to_id[BETRAYAL_TRAP_ITEM_NAME] = next(available_ids)
+    item_name_to_id["Stun Trap"] = next(available_ids)
+    item_name_to_id[SEVEN_WISHES_UNLOCK_ITEM] = next(available_ids)
+    for name in WORLD_WALL_RUN_ITEMS.values():
+        item_name_to_id[name] = next(available_ids)
     from .Space import SPACE_ITEM_IDS
     item_name_to_id.update(SPACE_ITEM_IDS)
     return item_name_to_id
 
 
+def location_logic_dependencies_for_options(options) -> dict[SourceKey, LocationDependency]:
+    if not _option_value(options, "exclude_caribbean_ingredients") or _option_value(options, "ingredients") != 1:
+        return LOCATION_LOGIC_DEPENDENCIES
+    dependencies = LOCATION_LOGIC_DEPENDENCIES.copy()
+    for key, dependency in LOCATION_LOGIC_DEPENDENCIES.items():
+        if key[0] != "Ingredient":
+            continue
+        sources = tuple(source for source in dependency.source_keys if source[1] not in CARIBBEAN_INGREDIENT_SPOT_IDS)
+        if sources:
+            dependencies[key] = require_any_location(*sources)
+        else:
+            del dependencies[key]
+    return dependencies
+
+
 def filter_locations_for_options(locations: list[dict], options) -> list[dict]:
+    ingredient_mode = _option_value(options, "ingredients")
+    exclude_caribbean_ingredients = _option_value(options, "exclude_caribbean_ingredients")
+    location_dependencies = location_logic_dependencies_for_options(options)
     filtered: list[dict] = []
     for location in locations:
         workshop_option = WORKSHOP_OPTIONS.get(location.get("type"))
@@ -1594,9 +1615,15 @@ def filter_locations_for_options(locations: list[dict], options) -> list[dict]:
         if location.get("ap_enabled") is False:
             continue
         if location.get("type") == "ingredient":
-            required_mode = 2 if location["source_table"] == "IngredientSpot" else 1
-            if _option_value(options, "ingredients") != required_mode:
+            source_table, source_id = location["source_table"], location["source_id"]
+            required_mode = 2 if source_table == "IngredientSpot" else 1
+            if ingredient_mode != required_mode:
                 continue
+            if exclude_caribbean_ingredients:
+                if source_table == "IngredientSpot" and source_id in CARIBBEAN_INGREDIENT_SPOT_IDS:
+                    continue
+                if source_table == "Ingredient" and (source_table, source_id) not in location_dependencies:
+                    continue
         if is_always_on_location(location):
             continue
         classic_kingdom_check_kind = location.get("classic_kingdom_check_kind")

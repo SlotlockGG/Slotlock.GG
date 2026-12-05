@@ -1,9 +1,11 @@
 from BaseClasses import Location
+from .CharacterUnlocks import ALL_CHARACTER_UNLOCK_LOCATIONS
 
 from .ColiseumLogic import COLISEUM_POSTGAME_CUP_IDS
 from .Data import is_always_on_location, load_extracted_data, normalize_locations
-from .Ingredients import INGREDIENT_SPOTS_BY_ID
+from .Ingredients import INGREDIENT_SPOT_DISPLAY_NAMES, INGREDIENT_SPOTS_BY_ID
 from .Items import HEARTBINDER_ITEM_NAMES
+from .kh02.locations import ALL_KH02_LOCATIONS, KH02_WORLD
 from .MelodyOfMemory import (
     MOM_LOCATION_ID_BASE,
     MOM_SONGS,
@@ -18,22 +20,11 @@ from .Space import SPACE_LOCATION_IDS, SPACE_LOCATIONS
 class KH3Location(Location):
     game = "Kingdom Hearts III"
     filler_only = False
-    progression_allowed = True
+    junk_setting: str | None = None
 
 
 BASE_LOCATION_ID = 0x4B483300
 COMPLETION_LOCATION_NAME = "Defeat Master Xehanort"
-ROCK_TITAN_VBONUS_BRIDGE_KEY = "VBonus:Vbonus_010"
-ROCK_TITAN_VBONUS_SOURCE_KEY = ("VBonus", "Vbonus_010")
-ROCK_TITAN_NO_WALL_RUN_BONUS_LOCATION_NAME = "Olympus - Rock Titan Sequence Break Bonus"
-ROCK_TITAN_NO_WALL_RUN_BONUS_LOCATION_ID = BASE_LOCATION_ID + 0xFFFF
-ROCK_TITAN_BONUS_BRIDGE_LOCATION = {
-    "bridge_key": "Conditional:RockTitanSequenceBreak", "source_table": "Conditional",
-    "source_id": "RockTitanSequenceBreak", "type": "sequence_break_bonus", "world": "Olympus",
-    "ap_location_id": ROCK_TITAN_NO_WALL_RUN_BONUS_LOCATION_ID,
-    "ap_location_name": ROCK_TITAN_NO_WALL_RUN_BONUS_LOCATION_NAME,
-    "bridge_delivery_required": True,
-}
 
 # Each existing VBonus has two permanently named and addressed extra rewards.
 EXTRA_VBONUS_LOCATION_ID_BASE = BASE_LOCATION_ID + 0x10000
@@ -56,11 +47,18 @@ def _build_location_name_to_id() -> dict[str, int]:
 
 
 location_name_to_id = {
+    **{row["name"]: row["ap_location_id"] for row in ALL_CHARACTER_UNLOCK_LOCATIONS},
+    **{row["name"]: row["ap_location_id"] for row in ALL_KH02_LOCATIONS},
     **SPACE_LOCATION_IDS,
     **_build_location_name_to_id(),
     **{p["name"]: p["ap_location_id"] for p in MUSIC_CHEST_PLACEMENTS},
     **{song_location_name(song): MOM_LOCATION_ID_BASE + song["song_id"] for song in MOM_SONGS},
-    ROCK_TITAN_NO_WALL_RUN_BONUS_LOCATION_NAME: ROCK_TITAN_NO_WALL_RUN_BONUS_LOCATION_ID,
+}
+
+# Universal Tracker adds these user-facing aliases beside the unique check names.
+location_id_to_alias = {
+    location_name_to_id[spot["name"]]: INGREDIENT_SPOT_DISPLAY_NAMES[spot["id"]]
+    for spot in INGREDIENT_SPOTS_BY_ID.values()
 }
 
 location_name_to_id.update({
@@ -90,6 +88,10 @@ _GROUP_LOCATIONS = [
 
 # Archipelago selects grouped checks present in the seed.
 location_name_groups = {
+    KH02_WORLD: {row["name"] for row in ALL_KH02_LOCATIONS},
+    "0.2 Chests": {row["name"] for row in ALL_KH02_LOCATIONS if row["type"] == "kh02_chest"},
+    "0.2 Bosses": {row["name"] for row in ALL_KH02_LOCATIONS if row["type"] == "kh02_boss"},
+    "0.2 Challenges": {row["name"] for row in ALL_KH02_LOCATIONS if row["type"] == "kh02_objective"},
     "Heartbinders": {
         row["name"] for row in _GROUP_LOCATIONS
         if row["primary_item_name"] in HEARTBINDER_ITEM_NAMES
@@ -151,4 +153,3 @@ for row in (*_GROUP_LOCATIONS, *MUSIC_CHEST_PLACEMENTS, *SPACE_LOCATIONS):
                      for number in EXTRA_VBONUS_REWARD_NUMBERS)
     if row.get("type") == "treasure" or "placement_id" in row:
         names.add(music_chest_bonus_name(row["name"]))
-location_name_groups["Olympus"].add(ROCK_TITAN_NO_WALL_RUN_BONUS_LOCATION_NAME)

@@ -36,7 +36,12 @@ RUNTIME_GRANT_PROFILE_EVENTS_ENABLED = os.environ.get("KH3_RUNTIME_GRANT_PROFILE
 
 
 class KH3BridgeSession:
-    """Preserve public bridge APIs while coordinating typed services and ordered effects."""
+    """Coordinate bridge services with explicit startup and lazy seed metadata.
+
+    Entry points call ``initialize()`` to validate the seed before doing work.
+    Direct metadata access also initializes on demand; retrieving methods and
+    calling pure helpers never loads the seed.
+    """
 
     def __init__(
         self,
@@ -63,37 +68,27 @@ class KH3BridgeSession:
             self.store,
             clock=clock,
         )
-        self.defer_initialization = defer_initialization
         self._initialized = False
         self._initializing = False
         self._slot_data: dict[str, Any] | None = None
         self._location_index = None
-        self._location_by_key: dict[str, dict[str, Any]] = {}
-        self._location_by_name: dict[str, dict[str, Any]] = {}
-        self._location_by_source: dict[tuple[str, str], dict[str, Any]] = {}
         self._runtime_grant_profile_signatures: set[str] = set()
         self._runtime_grant_profile_seq = 0
         if not defer_initialization:
             self.initialize()
 
-    def __getattribute__(self, name: str) -> Any:
-        value = object.__getattribute__(self, name)
-        if name.startswith("_") or name in {
-            "bridge_dir",
-            "defer_initialization",
-            "initialize",
-            "store",
-        }:
-            return value
-        if callable(value):
-            object.__getattribute__(self, "_ensure_initialized")()
-        return value
-
     @property
     def slot_data(self) -> dict[str, Any]:
+        """Return validated seed metadata, loading it once on first access."""
         self._ensure_initialized()
         assert self._slot_data is not None
         return self._slot_data
+
+    @property
+    def _locations(self) -> LocationIndex:
+        self._ensure_initialized()
+        assert self._location_index is not None
+        return self._location_index
 
     def initialize(self) -> KH3BridgeSession:
         """Load immutable session metadata without publishing delivery state."""
@@ -107,9 +102,6 @@ class KH3BridgeSession:
             self._slot_data = self._core.slot_data
             self._location_index = self._core.locations
             assert self._location_index is not None
-            self._location_by_key = self._location_index.by_key
-            self._location_by_name = self._location_index.by_name
-            self._location_by_source = self._location_index.by_source
             self._initialized = True
         except Exception:
             self._initialized = False
@@ -123,20 +115,16 @@ class KH3BridgeSession:
             self.initialize()
 
     def resolve_location(self, token: str) -> dict[str, Any]:
-        assert self._location_index is not None
-        return self._location_index.resolve_location(token)
+        return self._locations.resolve_location(token)
 
     def resolve_source_id(self, source_table: str, source_id: str) -> dict[str, Any]:
-        assert self._location_index is not None
-        return self._location_index.resolve_source_id(source_table, source_id)
+        return self._locations.resolve_source_id(source_table, source_id)
 
     def resolve_ap_location_id(self, ap_location_id: int) -> dict[str, Any]:
-        assert self._location_index is not None
-        return self._location_index.resolve_ap_location_id(ap_location_id)
+        return self._locations.resolve_ap_location_id(ap_location_id)
 
     def list_locations(self, world_name: str | None = None) -> list[dict[str, Any]]:
-        assert self._location_index is not None
-        return self._location_index.list_locations(world_name)
+        return self._locations.list_locations(world_name)
 
     @staticmethod
     def display_location_name(location: dict[str, Any], fallback: str = "") -> str:
@@ -262,31 +250,22 @@ class KH3BridgeSession:
     def queue_deathlink_game_over(self, data: dict[str, Any], *, manual: bool = False) -> dict[str, Any]:
         return self._deathlink.queue(data, manual=manual)
 
-    def deathlink_game_over_transition_status(self) -> dict[str, Any]:
-        """Readonly native request/recovery status; gameplay fencing lives in the DLL."""
-        state = self._deathlink.native_state() or {}
-        return {
-            "active": state.get("active") is True,
-            "awaiting_apply": state.get("awaiting_apply") is True,
-            "recovery_pending": state.get("recovery_pending") is True,
-            "reason": state.get("reason", "no_deathlink_game_over_transition"),
-            "state": state or None,
-        }
-
     def load_bridge_runtime_status(self) -> dict[str, Any] | None:
         payload = load_optional_json_file(self.bridge_dir / "bridge_runtime_status.json")
         return payload if isinstance(payload, dict) else None
 
 
     def runtime_item_apply_event_context_status(self, payload):
-        runtime = self.load_bridge_runtime_status() or {}
-        seed = self.slot_data.get("kh3_seed") or {}
-        native = self.native_reconciliation_state() or {}
+        # This snapshot is already bound to the active native PID, seed and slot.
+        native = self.native_reconciliation_state()
+        if native is None:
+            return {"ready": False, "reason": "native_reconciliation_pending", "retry": True}
         bound = (payload.get("owner") == "dll" and type(payload.get("process_id")) is int
-                 and payload["process_id"] > 0 and payload["process_id"] == runtime.get("kh3_process_pid")
-                 and payload.get("seed_name") == seed.get("seed_name") and payload.get("slot") == seed.get("slot")
+                 and payload["process_id"] == native["process_id"]
+                 and payload.get("seed_name") == native["seed_name"]
+                 and type(payload.get("slot")) is int and payload["slot"] == native["slot"]
                  and type(payload.get("delivery_epoch")) is int
-                 and 0 <= payload["delivery_epoch"] <= native.get("delivery_epoch", -1))
+                 and 0 <= payload["delivery_epoch"] <= native["delivery_epoch"])
         return {"ready": bound, "reason": "bound_native_ack" if bound else "native_ack_identity_mismatch"}
 
 
@@ -441,7 +420,8 @@ class KH3BridgeSession:
             raise ValueError("KH3 acknowledgment has not completed native receipt bookkeeping")
         context_status = self.runtime_item_apply_event_context_status(payload)
         if not context_status["ready"]:
-            return {"status": "unsafe_context_ignored", "reason": context_status["reason"],
+            status = "awaiting_native_context" if context_status.get("retry") else "unsafe_context_ignored"
+            return {"status": status, "reason": context_status["reason"],
                     "indices": [], "newly_applied_indices": [], "applied_actions": []}
         event_key = payload["event_key"]
         if getattr(self, "_last_receipt_ack_key", None) == event_key:

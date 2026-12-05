@@ -11,7 +11,7 @@ from tkinter import ttk
 import Utils
 
 from .view import View
-from .widgets import ContextMenu, Dropdown, Entry, Switch, Tooltip
+from .widgets import ContextMenu, Dropdown, Entry, Modal, Switch, Tooltip
 
 
 class ConfigView(View):
@@ -37,11 +37,16 @@ class ConfigView(View):
         super().__init__(app, frame)
         self.paths = {}
         self.detect_buttons = {}
+        self.mod_buttons = {}
+        self.mod_actions = {}
+        self.mod_button_revision = 0
+        self.mod_buttons_checked_revision = -1
         self.source_menu = ContextMenu(app.root, app.theme.family)
         frame.bind("<Unmap>", lambda _: self.source_menu.unpost(), add="+")
         from ..client_support.custom_music import read_directory
         values = {"KH3 Dir": str(self.ctx.kh3_dir), "Save Dir": str(self.ctx.display_kh3_save_dir()),
                   "MoM Dir": Utils.persistent_load().get("kh3_client", {}).get("mom_dir", ""),
+                  "KH0.2 Dir": Utils.persistent_load().get("kh3_client", {}).get("kh02_dir", ""),
                   "Music Dir": read_directory()}
         for name, value in values.items():
             row = self.row()
@@ -56,26 +61,29 @@ class ConfigView(View):
                                  lambda key=name: self.app.spawn(self.detect(key)),
                                  icon=None if name == "Music Dir" else "detect",
                                  tooltip="Use the mod's default custom_music folder." if name == "Music Dir" else
-                                 "Auto-detect " + name + (". Right-click to choose Steam or Epic Games Store." if name == "KH3 Dir" else "."))
+                                 "Auto-detect " + name + (". Right-click to choose Steam or Epic Games Store." if name in ("KH3 Dir", "KH0.2 Dir") else "."))
             self.detect_buttons[name] = detect
-            if name == "KH3 Dir":
-                detect.bind("<Button-3>", self.detect_menu)
+            if name in ("KH3 Dir", "KH0.2 Dir"):
+                detect.bind("<Button-3>", lambda event, key=name: self.detect_menu(event, key))
             self.button(row, "", lambda key=name: self.app.spawn(self.browse(key)), icon="more",
                         tooltip=f"Browse for {name}")
+            if name in ("KH0.2 Dir", "MoM Dir"):
+                self.mod_buttons[name] = self.button(
+                    row, "Checking…", lambda key=name: app.spawn(self.toggle_mod(key)))
+                self.mod_buttons[name].state(["disabled"])
+                variable.trace_add("write", lambda *_: self.invalidate_mod_buttons())
+        frame.bind("<Map>", lambda _: self.invalidate_mod_buttons(), add="+")
         row = self.row()
         self.patch_button = self.button(row, "Patch Game", lambda: app.spawn(self.patch()), primary=True)
         self.patch_tooltip = Tooltip(self.patch_button, "Checking the installed runtime…")
-        self.button(row, "Export Debug Bundle", lambda: app.spawn(self.context_action(self.ctx.export_debug_bundle)))
+        self.button(row, "Export Debug Bundle", lambda: app.spawn(self.export_debug_bundle()),
+                    tooltip="Choose debug bundle export options.")
         self.button(row, "Restore Vanilla KH3", lambda: app.spawn(self.context_action(self.ctx.uninstall_kh3_ap_files)))
-        self.button(row, "Install MoM Mod", lambda: app.spawn(self.mom_action("install")), primary=True)
-        self.button(row, "Uninstall MoM", lambda: app.spawn(self.mom_action("uninstall")))
-        row = self.row()
         self.capture_dump_button = self.button(
             row, "Capture Crash Dump", lambda: app.spawn(self.capture_crash_dump()),
-            tooltip="Leave KH3's fatal-error window open. Capture a fresh dump and export a debug ZIP.")
+            tooltip="Leave KH3's fatal-error window open. Capture an unredacted dump for private support.")
         if os.name != "nt":
             self.capture_dump_button.state(["disabled"])
-        ttk.Label(row, text="Windows: leave the fatal-error window open while capturing.").pack(side="left")
         self.junction = tk.BooleanVar(value=self.ctx.ignore_unverified_save_seed_warnings)
         Switch(frame, text="I am using a Windows junction/soft link for my save directory",
                         variable=self.junction, command=lambda: self.ctx.set_ignore_unverified_save_seed_warnings(
@@ -94,7 +102,6 @@ class ConfigView(View):
             ("save", "Save Dir", self.ctx.open_kh3_save_dir),
             ("mom", "MoM Mod", self.open_mom_logs),
             ("bridge", "Bridge Dir", self.ctx.open_bridge_dir),
-            ("goa", "GoA Pak", None),
         ):
             row = self.row(footer)
             ttk.Label(row, text=title, width=12).pack(side="left")
@@ -131,24 +138,25 @@ class ConfigView(View):
         canvas.bind("<MouseWheel>", scroll)
 
     async def delete_save_files(self):
+        from ..client_support.save_file_policy import checked_root
         from ..client_support.save_management import delete_confirmed_save_files
         from ..platform_support.process_status import is_process_running
         if self.app.action_running or self.ctx.kh3_run_action_running:
             return
         self.app.action_running = True
         try:
-            target = self.ctx.bridge_save_dir.expanduser().resolve()
+            target = checked_root(self.ctx.bridge_save_dir)
             if await asyncio.to_thread(is_process_running, "KINGDOM HEARTS III.exe"):
                 await self.app.form("Close KH3", "Close KH3 before deleting save files.")
                 return
             accepted = await self.app.form(
-                "Delete Save Files", f"Permanently delete game and randomizer save files from:\n{target}\n\n"
-                "This includes autosaves, manual saves, and game system data. Configuration files, "
-                "ModLoader settings, and existing backups are kept.\n\n"
+                "Delete Save Files", f"Permanently delete recognized KH3 game and randomizer saves from:\n{target}\n\n"
+                "This includes autosaves, manual saves, and game system data. Unrecognized files and folders, "
+                "configuration files, ModLoader settings, and existing backups are kept.\n\n"
                 "This cannot be undone. No new backup will be created.", submit="Delete Save Files")
             if accepted is None:
                 return
-            if self.ctx.kh3_run_action_running or self.ctx.bridge_save_dir.expanduser().resolve() != target:
+            if self.ctx.kh3_run_action_running or checked_root(self.ctx.bridge_save_dir) != target:
                 raise RuntimeError("The active save directory changed. Open Delete Save Files again.")
             if await asyncio.to_thread(is_process_running, "KINGDOM HEARTS III.exe"):
                 raise RuntimeError("KH3 was started. Close it before deleting save files.")
@@ -234,7 +242,7 @@ class ConfigView(View):
             updated["direct_new_game"] = direct.get()
             updated["difficulty"] = DIFFICULTIES[difficulty.get()]
             try:
-                save_settings(updated, self.ctx.bridge_dir, self.ctx.kh3_dir)
+                save_settings(updated, self.ctx.bridge_dir)
             except Exception as exc:
                 error.set(f"Could not save settings: {exc}")
                 return
@@ -273,6 +281,12 @@ class ConfigView(View):
                 await self.patch()
         elif key == "Save Dir":
             self.ctx.set_kh3_save_dir(value, persist=True)
+        elif key == "KH0.2 Dir":
+            from ..kh02.installation import save_selection
+            install = await asyncio.to_thread(save_selection, Path(value), self.ctx.kh3_dir)
+            self.paths[key].set(str(install.root))
+            logging.getLogger("Client").info("KH0.2 source: %s (%s). Applies on the next KH3 launch.",
+                                              install.root, install.platform.upper())
         elif key == "Music Dir":
             from ..client_support.custom_music import save_directory
             value = save_directory(value, self.ctx.kh3_dir)
@@ -285,14 +299,14 @@ class ConfigView(View):
         self.next_status = 0
         return True
 
-    def detect_menu(self, event):
+    def detect_menu(self, event, key="KH3 Dir"):
         menu = self.source_menu
         menu.clear()
         busy = self.app.action_running or self.ctx.kh3_run_action_running
         for title, source in (("Detect Steam installation", "steam"),
                               ("Detect Epic Games Store installation", "egs")):
             menu.add_command(label=title, state="disabled" if busy else "normal",
-                             command=lambda value=source: self.app.spawn(self.detect("KH3 Dir", value)))
+                             command=lambda value=source: self.app.spawn(self.detect(key, value)))
         menu.show(event.x_root, event.y_root)
         return "break"
 
@@ -314,6 +328,13 @@ class ConfigView(View):
                 raise ValueError("Browse to a MoM directory; automatic detection did not find exactly one installation.")
             self.paths[key].set(str(choices[0][0]))
             await self.apply(key)
+        elif key == "KH0.2 Dir":
+            from ..kh02.installation import discover_installs
+            choices = await self.work(lambda: discover_installs(source=source))
+            if not choices:
+                raise ValueError("No supported KH0.2 installation found. Browse to the KH2.8 or KH0.2 folder.")
+            self.paths[key].set(str(choices[0].root))
+            await self.apply(key)
         else:
             from ..platform_support.game_discovery import detect_kh3_install_dir
             choice = await self.work(lambda: detect_kh3_install_dir(source=source))
@@ -325,18 +346,28 @@ class ConfigView(View):
         self.next_status = 0
 
     async def patch(self):
-        if not await self.apply("KH3 Dir", offer_patch=False):
-            return
-
-        self.patch_button.configure(text="Patching…")
-        self.patch_button.state(["disabled"])
+        started = False
         try:
+            if not await self.apply("KH3 Dir", offer_patch=False):
+                return
+
+            started = True
+            self.patch_button.configure(text="Patching…")
+            self.patch_button.state(["disabled"])
+            # Installer guards and handled failures report through the client
+            # log. Keep those messages visible while the worker runs.
+            self.app.tabs.select(self.app.pages["Archipelago"])
+            logging.getLogger("Client").info("Patching KH3 in: %s", self.ctx.kh3_dir)
             await self.work(self.ctx.install_kh3_runtime_files_in_subprocess)
-        finally:
+        except Exception as exc:
+            logging.getLogger("Client").exception("Could not patch KH3")
             if not self.app.closed:
+                await self.app.form("Could Not Patch KH3", str(exc))
+        finally:
+            if started and not self.app.closed:
                 self.patch_button.configure(text="Patch Game")
                 self.patch_button.state(["!disabled"])
-        self.next_status = 0
+            self.next_status = 0
 
     async def context_action(self, action):
         if await self.apply("KH3 Dir", offer_patch=False):
@@ -359,6 +390,126 @@ class ConfigView(View):
                 self.capture_dump_button.configure(text="Capture Crash Dump")
                 self.capture_dump_button.state(["!disabled"])
             self.next_status = 0
+
+    async def debug_export_options(self):
+        if self.app.closed:
+            return None
+        dialog = Modal(self.app.root, "")
+        include_crash_dumps = tk.BooleanVar(master=dialog, value=False)
+        ttk.Checkbutton(dialog.body, text="Include crash dumps from today", style="Card.TCheckbutton",
+                        variable=include_crash_dumps).pack(anchor="w")
+        future = asyncio.get_running_loop().create_future()
+        self.app.dialogs[dialog] = future
+
+        def resolve(accepted):
+            if not future.done():
+                future.set_result(include_crash_dumps.get() if accepted else None)
+
+        buttons = ttk.Frame(dialog.body, style="Card.TFrame")
+        buttons.pack(fill="x", pady=(12, 0))
+        ttk.Button(buttons, text="Close", style="Card.TButton", command=lambda: resolve(False)).pack(side="right")
+        ttk.Button(buttons, text="Export", style="Card.Primary.TButton",
+                   command=lambda: resolve(True)).pack(side="right", padx=8)
+        dialog.show(resolve)
+        try:
+            return await future
+        finally:
+            self.app.dialogs.pop(dialog, None)
+            if not self.app.closed:
+                dialog.close()
+
+    async def export_debug_bundle(self):
+        include_crash_dumps = await self.debug_export_options()
+        if include_crash_dumps is None or self.app.closed:
+            return
+        if not await self.apply("KH3 Dir", offer_patch=False):
+            return
+        try:
+            await self.work(lambda: self.ctx.export_debug_bundle(include_crash_dumps=include_crash_dumps))
+        except Exception as exc:
+            logging.getLogger("Client").error("Could not export KH3 debug bundle: %s", exc)
+            if not self.app.closed:
+                await self.app.form("Could Not Export Debug Bundle", str(exc))
+        finally:
+            self.next_status = 0
+
+    def invalidate_mod_buttons(self):
+        self.mod_button_revision += 1
+        for button in self.mod_buttons.values():
+            button.configure(text="Checking…")
+            button.state(["disabled"])
+        self.app.next_refresh = 0
+
+    @staticmethod
+    def installed_mod_action(key, value):
+        if not value:
+            return None
+        if key == "KH0.2 Dir":
+            from ..kh02.installation import inspect_install
+            from ..kh02.runtime_install import MOD, STATE, safe_path
+            root = inspect_install(Path(value)).executable.parent
+            installed = safe_path(root, MOD).is_file() or safe_path(root, f"{STATE}/installation.json").is_file()
+        else:
+            from ..client_support.mom_installation import MOD_PATH, STATE_DIR, safe_path, validate_game
+            root = validate_game(Path(value))
+            installed = safe_path(root, MOD_PATH).is_file() or safe_path(root, f"{STATE_DIR}/installation.json").is_file()
+        return "uninstall" if installed else "install"
+
+    async def refresh_mod_buttons(self):
+        revision = self.mod_button_revision
+        if revision == self.mod_buttons_checked_revision:
+            return
+        for key, button in self.mod_buttons.items():
+            value = self.paths[key].get().strip()
+            try:
+                action = await asyncio.to_thread(self.installed_mod_action, key, value)
+            except (OSError, ValueError):
+                action = None
+            if self.app.closed or revision != self.mod_button_revision:
+                return
+            self.mod_actions[key] = action
+            button.configure(text="Uninstall Mod" if action == "uninstall" else "Install Mod")
+            button.state(["!disabled"] if action else ["disabled"])
+        self.mod_buttons_checked_revision = revision
+
+    async def toggle_mod(self, key):
+        if self.app.action_running or self.ctx.kh3_run_action_running:
+            return
+        await self.refresh_mod_buttons()
+        action = self.mod_actions.get(key)
+        if action is None:
+            return
+        # Recheck on click so an external install cannot turn a stale Install
+        # button into an unexpected uninstall (or vice versa).
+        revision = self.mod_button_revision
+        current = await asyncio.to_thread(self.installed_mod_action, key, self.paths[key].get().strip())
+        if self.app.closed or revision != self.mod_button_revision:
+            return
+        if current != action:
+            self.invalidate_mod_buttons()
+            await self.refresh_mod_buttons()
+            return
+        try:
+            if key == "KH0.2 Dir":
+                await self.kh02_action(action)
+            else:
+                await self.mom_action(action)
+        finally:
+            if not self.app.closed:
+                self.invalidate_mod_buttons()
+                await self.refresh_mod_buttons()
+
+    async def kh02_action(self, action):
+        from ..kh02 import runtime_install
+        if action not in ("install", "uninstall"):
+            raise ValueError("Unknown KH0.2 DLL action.")
+        if not await self.apply("KH0.2 Dir"):
+            return
+        root = Path(self.paths["KH0.2 Dir"].get())
+        result = await self.work(lambda: getattr(runtime_install, action)(root))
+        if result:
+            self.app.messages.put(result)
+        self.next_status = 0
 
     async def mom_action(self, action):
         from ..client_support import mom_installation
@@ -386,15 +537,17 @@ class ConfigView(View):
         self.labels["mods"].configure(text=str(self.ctx.kh3_mods_dir))
         self.labels["save"].configure(text=str(self.ctx.display_kh3_save_dir()))
         self.labels["bridge"].configure(text=str(self.ctx.bridge_dir or "-"))
-        if self.busy or time.monotonic() < self.next_status:
+        if self.busy:
+            return
+        await self.refresh_mod_buttons()
+        if time.monotonic() < self.next_status:
             return
         selection = (self.ctx.kh3_dir, self.paths["MoM Dir"].get().strip())
         presenter = self.ctx._get_client_status_presenter()
-        summary = await asyncio.to_thread(presenter.build_installed_runtime_summary, now=time.monotonic())
+        summary = await asyncio.to_thread(presenter.build_installed_runtime_summary)
         if self.app.closed or selection != (self.ctx.kh3_dir, self.paths["MoM Dir"].get().strip()):
             return
-        self.app.update_title(summary.ue4ss_status)
-        self.labels["goa"].configure(text=summary.goa_status)
+        self.app.update_title(summary.ue4ss_status, summary.goa_version)
         self.patch_button.configure(style="Primary.TButton" if summary.installed else "Alert.TButton")
         from ..platform_support.game_discovery import is_likely_steam_kh3_root_dir
         self.patch_tooltip.text = summary.patch_tooltip

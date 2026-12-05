@@ -68,12 +68,15 @@ def _open_launch_uri(uri: str, *, description: str) -> bool:
             logger.warning("Could not launch KH3 through %s: %s", description, exc)
             return False
 
-    if uri.casefold().startswith("steam://"):
+    is_steam = uri.casefold().startswith("steam://")
+    is_heroic = uri.casefold().startswith("heroic://")
+    if is_steam or is_heroic:
+        app_id = "com.valvesoftware.Steam" if is_steam else "com.heroicgameslauncher.hgl"
         flatpak = shutil.which("flatpak")
         if flatpak is not None:
             try:
                 flatpak_info = subprocess.run(
-                    [flatpak, "info", "com.valvesoftware.Steam"],
+                    [flatpak, "info", app_id],
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
                     env=_linux_clean_launch_env(),
@@ -90,18 +93,18 @@ def _open_launch_uri(uri: str, *, description: str) -> bool:
                             "run",
                             "--branch=stable",
                             "--arch=x86_64",
-                            "--command=/app/bin/steam",
-                            "com.valvesoftware.Steam",
+                            *(["--command=/app/bin/steam"] if is_steam else []),
+                            app_id,
                             uri,
                         ],
                         close_fds=True,
                         env=_linux_clean_launch_env(),
                         start_new_session=True,
                     )
-                    logger.info("Launched KH3 through Flatpak Steam: %s", uri)
+                    logger.info("Launched KH3 through Flatpak %s: %s", app_id, uri)
                     return True
                 except Exception as exc:
-                    logger.warning("Could not launch KH3 through Flatpak Steam: %s", exc)
+                    logger.warning("Could not launch KH3 through Flatpak %s: %s", app_id, exc)
 
     opener = shutil.which("xdg-open")
     if opener is None:
@@ -147,8 +150,20 @@ def _launch_kh3_through_steam_exe(executable_path: Path, steam_launch_uri: str) 
         return False
 
 
+def launch_epic_game(executable_path: Path, epic_launch_uri: str) -> bool:
+    """Shared client/automation entry point; never falls back to the game EXE."""
+    from .mixed_store_launch import launch_if_needed
+    try:
+        if launch_if_needed(executable_path, epic_launch_uri):
+            return True
+    except (OSError, RuntimeError, ValueError) as error:
+        logger.error("Could not prepare the Epic/Steam launch: %s", error)
+        return False
+    return _open_launch_uri(epic_launch_uri, description="Epic Games Launcher")
+
+
 def launch_kh3_game(kh3_dir: Path) -> None:
-    """Launch KH3 through its store when possible, then directly as fallback."""
+    """Launch KH3 through its selected store and compatibility environment."""
 
     executable_path = resolve_kh3_executable_path(kh3_dir)
     if not executable_path.is_file():
@@ -159,7 +174,8 @@ def launch_kh3_game(kh3_dir: Path) -> None:
         return
 
     epic_launch_uri = resolve_epic_launch_uri_for_kh3_executable(executable_path)
-    if epic_launch_uri and _open_launch_uri(epic_launch_uri, description="Epic Games Launcher"):
+    if epic_launch_uri:
+        launch_epic_game(executable_path, epic_launch_uri)
         return
 
     steam_launch_uri = resolve_steam_launch_uri_for_kh3_executable(executable_path)

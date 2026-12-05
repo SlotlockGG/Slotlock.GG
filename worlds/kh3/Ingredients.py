@@ -4,10 +4,8 @@ Each location records the first qualifying world pickup, independently of stock
 already bought, consumed or restored. The original ingredient is never removed.
 """
 import json
-import re
 
 from .PackageResources import read_package_text
-from .MinimapReference import MINIMAP_REFERENCE
 
 INGREDIENT_NAMES = (
     "Crab", "Scallop", "Lobster", "Sole", "Eel", "Sea Bass", "Mussel", "Cod",
@@ -21,42 +19,30 @@ INGREDIENT_NAMES = (
 )
 INGREDIENTS_BY_ID = {f"FST_ITEM{index:02d}": name for index, name in enumerate(INGREDIENT_NAMES, 1)}
 INGREDIENT_SOURCE_TABLE = "Ingredient"
-INGREDIENT_STATE_FILE = "runtime_ingredient_state.json"
-INGREDIENT_STATE_SCHEMA = "kh3ap.runtime_ingredient_state.v1"
 INGREDIENT_WORLD_SOURCES = json.loads(read_package_text(
     "data/ingredient_sources.json", module_file=__file__))["ingredients"]
-INGREDIENT_SPOTS = json.loads(read_package_text(
-    "data/ingredient_spots.json", module_file=__file__))["spots"]
+
+
+def _load_ingredient_spots() -> list[dict]:
+    rows = json.loads(read_package_text("data/ingredient_checks.json", module_file=__file__))
+    spots = []
+    for row in rows:
+        world, pickup, drops = row["world"], row["pickup"], row["drops"]
+        prefix = f"Ingredients+ - {world} - "
+        drop_label = "Possible drops: " + ", ".join(drops) if drops else "Drop unknown"
+        spots.append({
+            "id": row["id"], "name": prefix + pickup, "world": world,
+            "display_name": " / ".join(drops) if drops else "Unknown ingredient",
+            "description": f"{prefix}{row['area']} - {pickup} ({drop_label})",
+        })
+    return spots
+
+
+INGREDIENT_SPOTS = _load_ingredient_spots()
 INGREDIENT_SPOTS_BY_ID = {spot["id"]: spot for spot in INGREDIENT_SPOTS}
-
-
-def _spot_descriptions() -> dict[str, str]:
-    """Join exact actor identities to the reviewed journal and map labels once."""
-    journal = json.loads(read_package_text("data/ingredient_journal.json", module_file=__file__))
-    actor_drops: dict[str, set[str]] = {}
-    for ingredient in journal["ingredients"]:
-        for source in ingredient["sources"]:
-            for actor in source["actors"]:
-                actor_drops.setdefault(actor, set()).add(ingredient["name"])
-    maps = {key[:4].lower(): entry["map_name"] for key, entry in MINIMAP_REFERENCE.items()
-            if entry["map_name"]}
-    descriptions = {}
-    for spot in INGREDIENT_SPOTS:
-        map_names, drops = set(), set()
-        for actor in spot["actors"]:
-            match = re.search(r"/Levels/([a-z]{2})/\1_(\d\d)/", actor)
-            if match:
-                map_key = match[1] + match[2]
-                map_names.add(maps.get(map_key, f"Map {match[1]}_{match[2]}"))
-            drops.update(actor_drops.get(actor, ()))
-        pickup = spot["name"].rsplit(" - ", 1)[-1]
-        drop_label = "Possible drops: " + ", ".join(sorted(drops)) if drops else "Drop unknown"
-        descriptions[spot["id"]] = (
-            f"Ingredients+ - {spot['world']} - {' / '.join(sorted(map_names))} - {pickup} ({drop_label})")
-    return descriptions
-
-
-INGREDIENT_SPOT_DESCRIPTIONS = _spot_descriptions()
+CARIBBEAN_INGREDIENT_SPOT_IDS = frozenset(
+    spot["id"] for spot in INGREDIENT_SPOTS if spot["world"] == "The Caribbean"
+)
 
 
 def ingredient_location_description(location: dict) -> str | None:
@@ -85,6 +71,15 @@ INGREDIENT_JUNK_SPOTS = (
 )
 
 
+def _spot_labels(field: str) -> dict[str, str]:
+    return {spot["id"]: spot[field] + (" (Optional - not required)" if spot["id"] in INGREDIENT_JUNK_SPOTS else "")
+            for spot in INGREDIENT_SPOTS}
+
+
+INGREDIENT_SPOT_DISPLAY_NAMES = _spot_labels("display_name")
+INGREDIENT_SPOT_DESCRIPTIONS = _spot_labels("description")
+
+
 def ingredient_spot_is_junk(location: dict) -> bool:
     return (location.get("source_table") == "IngredientSpot"
             and location.get("source_id") in INGREDIENT_JUNK_SPOTS)
@@ -96,6 +91,7 @@ def append_ingredient_locations(data: dict) -> None:
             "name": f"Ingredients - {name}", "type": "ingredient", "world": "Ingredients",
             "source_table": INGREDIENT_SOURCE_TABLE, "source_id": key,
             "location_description": f"Ingredients - {name}",
+            "display_name": name,
             "vanilla_item": "ITEM_POTION", "vanilla_item_name": "Potion",
             "ap_enabled": key in INGREDIENT_WORLD_SOURCES,
         })
@@ -103,6 +99,7 @@ def append_ingredient_locations(data: dict) -> None:
     for spot in INGREDIENT_SPOTS:
         data["locations"].append({
             "name": spot["name"], "location_description": spot["name"],
+            "display_name": INGREDIENT_SPOT_DISPLAY_NAMES[spot["id"]],
             "type": "ingredient", "world": "Ingredients",
             "source_table": "IngredientSpot", "source_id": spot["id"],
             "vanilla_item": "ITEM_POTION", "vanilla_item_name": "Potion",
