@@ -32,7 +32,9 @@ def skill_item(name: str) -> str:
 # Level 1 of each starting hand upgrade is required before any ball pit is in logic.
 STARTER_SKILLS = ["ball_submit_speed", "ball_capacity", "ball_collect_interval",
                   "hold_collect", "interact_range", "multi_ball_collect"]
-PROGRESSION_SKILLS = {"ball_capacity", "handvac_suction", "vacuum_speed", *STARTER_SKILLS}
+# Longer Days / Slow Blackout gate rooms: each room after the Playroom needs one more copy of both.
+ROOM_TIME_SKILLS = ("day_duration", "light_transition_interval")
+PROGRESSION_SKILLS = {"ball_capacity", "handvac_suction", "vacuum_speed", *ROOM_TIME_SKILLS, *STARTER_SKILLS}
 
 item_table: Dict[str, ItemDef] = {}
 
@@ -54,7 +56,7 @@ for _name, _ref, _cls in [
     ("Coffee Machine", "reward:ProgressionReward_Gift", IC.progression),
     ("Fruit Basket", "reward:ProgressionReward_FruitBasket", IC.progression),
     ("Sprint", "reward:ProgressionReward_Sprint", IC.useful),
-    ("Crouch", "reward:ProgressionReward_Crouch", IC.useful),
+    ("Crouch", "reward:ProgressionReward_Crouch", IC.progression),
 ]:
     _add(_name, _cls, "Tools", _ref)
 for s in SKILLS:
