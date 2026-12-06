@@ -107,7 +107,19 @@ app.config["LOBBY_YAML_TEST_MEMORY"] = "2g"
 app.config["LOBBY_YAML_TEST_ATTEMPTS"] = 3  # tries for a YAML that fails by chance (a fill error), each a new seed
 
 app.config["APWORLD_TESTS_ENABLED"] = False
-app.config["APWORLD_TESTS_RUNNER"] = "docker"  # "docker", or "local" for development only: runs the code unsandboxed
+# "docker"; "github": on GitHub Actions, every check on its own runner (see WebHostLib/apworld_github.py);
+# or "local" for development only: runs the code unsandboxed
+app.config["APWORLD_TESTS_RUNNER"] = "docker"
+# "github" runner: a fine-grained token with Actions read and write on the repository below,
+app.config["APWORLD_TESTS_GITHUB_TOKEN"] = ""
+# a long random value, also saved as the repository's APWORLD_TESTS_GITHUB_SECRET secret,
+app.config["APWORLD_TESTS_GITHUB_SECRET"] = ""
+# and this website's address, which the runners download the apworld from and send results to
+app.config["APWORLD_TESTS_GITHUB_SITE"] = ""
+app.config["APWORLD_TESTS_GITHUB_REPO"] = "SlotlockGG/Slotlock.GG"
+app.config["APWORLD_TESTS_GITHUB_REF"] = "main"  # branch whose workflow and tester image are used
+app.config["APWORLD_TESTS_GITHUB_WORKDIR"] = ""  # folder for runs in progress; empty: apworld-github-runs
+app.config["APWORLD_TESTS_GITHUB_POLL_SECONDS"] = 15
 app.config["APWORLD_TESTS_DOCKER"] = "docker"  # docker command
 app.config["APWORLD_TESTS_FUZZER_DIR"] = ""  # "local" runner only: a checkout of ionium-ap/Archipelago-fuzzer
 app.config["APWORLD_TESTS_IMAGE"] = "slotlock-apworld-tester:latest"

@@ -1,0 +1,149 @@
+# Tests one apworld submitted on the website (APWORLD_TESTS_RUNNER: "github", see WebHostLib/apworld_github.py).
+#
+# The website starts this workflow for each submission. Every check runs on its own runner at the same time:
+# the unit tests and each of the 11 fuzz variants. Each job downloads the apworld from the website, runs its
+# part in the tester image with no network, and sends the result back to the website, which merges the parts.
+#
+# The apworld and the results never appear in this public repository's logs or artifacts: they go straight
+# between the runner and the website, authorized with the APWORLD_TESTS_GITHUB_SECRET repository secret
+# (the same value as the website's APWORLD_TESTS_GITHUB_SECRET setting).
+name: apworld submission test
+run-name: apworld submission ${{ inputs.key }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      key:
+        description: Random key the website made for this test run
+        required: true
+      site:
+        description: The website the apworld comes from and the results go to
+        required: true
+        default: https://slotlockgg.com
+      tester_args:
+        description: Arguments for the tester (run counts, failure limits)
+        required: false
+        default: ""
+
+permissions: {}
+
+env:
+  KEY: ${{ inputs.key }}
+  SITE: ${{ inputs.site }}
+
+jobs:
+  image:
+    name: Tester image
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.tag.outputs.image }}
+    steps:
+      - name: Check the inputs
+        run: |
+          [[ "$KEY" =~ ^[0-9a-f]{24}$ ]] || { echo "::error::Bad key"; exit 1; }
+          [[ "$SITE" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || { echo "::error::Bad site"; exit 1; }
+      - uses: actions/checkout@v6.0.2
+      - name: Pick the image tag
+        id: tag
+        # The image holds the core and only the worlds the core needs, so world updates don't need a new one.
+        run: |
+          hash=$(git ls-tree -r HEAD | grep -vE $'\tworlds/[^/]+/' | sort | sha256sum | cut -c1-16)
+          extra=$(git ls-tree -r HEAD worlds/generic worlds/tracker worlds/tracker_addons worlds/_bizhawk worlds/_manual | sha256sum | cut -c1-16)
+          owner=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          echo "image=ghcr.io/$owner/slotlock-apworld-tester:$hash-$extra" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@b45d80f862d83dbcd57f89517bcf500b2ab88fb2  # v4.0.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Look for the image
+        id: found
+        run: |
+          if docker manifest inspect "${{ steps.tag.outputs.image }}" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd  # v4.0.0
+        if: steps.found.outputs.exists != 'true'
+      - name: Build and push the image
+        if: steps.found.outputs.exists != 'true'
+        uses: docker/build-push-action@v7.0.0
+        with:
+          context: .
+          file: deploy/apworld-tester/Dockerfile
+          push: true
+          tags: ${{ steps.tag.outputs.image }}
+          cache-from: type=gha,scope=apworld-tester
+          cache-to: type=gha,scope=apworld-tester,mode=max
+
+  test:
+    name: ${{ matrix.part }}
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - unit
+          - default
+          - no-restrictive-starts
+          - check-collect-accessibility
+          - check-determinism
+          - check-gerpocalypse
+          - check-indirect-conditions
+          - check-item-location-count
+          - check-lambda-capture
+          - check-placement-item-location-refs
+          - check-static-output-placement
+          - check-ut
+    env:
+      PART: ${{ matrix.part }}
+      IMAGE: ${{ needs.image.outputs.image }}
+      TESTER_ARGS: ${{ inputs.tester_args }}
+    steps:
+      - name: Download the apworld
+        env:
+          SECRET: ${{ secrets.APWORLD_TESTS_GITHUB_SECRET }}
+        run: |
+          curl -fsS --retry 5 --retry-all-errors -H "Authorization: Bearer $SECRET" \
+            -o "$RUNNER_TEMP/submission.apworld" "$SITE/api/apworld-tests/github/$KEY/apworld"
+      - uses: docker/login-action@b45d80f862d83dbcd57f89517bcf500b2ab88fb2  # v4.0.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Pull the tester image
+        run: docker pull -q "$IMAGE"
+      - name: Test
+        # The submission is untrusted code: no network, no capabilities, limited processes. Its logs stay out of
+        # this public log and go to the website with the result.
+        run: |
+          [[ "$TESTER_ARGS" =~ ^[A-Za-z0-9\ =._-]*$ ]] || { echo "::error::Bad tester arguments"; exit 1; }
+          read -ra args <<< "$TESTER_ARGS"
+          set +e
+          docker run --rm -i --network none --cpus 4 --memory 12g --memory-swap 12g --pids-limit 4096 \
+            --cap-drop ALL --security-opt no-new-privileges \
+            "$IMAGE" --only "$PART" --jobs 4 "${args[@]}" \
+            < "$RUNNER_TEMP/submission.apworld" > "$RUNNER_TEMP/part.tar.gz" 2> "$RUNNER_TEMP/tester.log"
+          echo "Tester exit code: $?"
+      - name: Send the result to the website
+        if: always()
+        env:
+          SECRET: ${{ secrets.APWORLD_TESTS_GITHUB_SECRET }}
+        run: |
+          file="$RUNNER_TEMP/part.tar.gz"
+          if [ ! -s "$file" ]; then
+            # No result: send the end of the tester log instead, so the website can show what went wrong.
+            tail -c 20000 "$RUNNER_TEMP/tester.log" 2>/dev/null | grep -v '^@@progress ' > "$RUNNER_TEMP/failed.log" || true
+            file="$RUNNER_TEMP/failed.log"
+            suffix="?failed=1"
+          fi
+          curl -fsS --retry 5 --retry-all-errors -X POST -H "Authorization: Bearer $SECRET" \
+            -H "Content-Type: application/octet-stream" --data-binary "@$file" \
+            "$SITE/api/apworld-tests/github/$KEY/part/$PART${suffix:-}"

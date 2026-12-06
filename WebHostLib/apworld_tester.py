@@ -43,6 +43,9 @@ def start(config: dict[str, Any]) -> None:
     if config["APWORLD_TESTS_RUNNER"] == "local":
         logger.warning("APWORLD_TESTS_RUNNER is 'local': submitted apworlds run unsandboxed on this machine. "
                        "Only use this for development.")
+    if config["APWORLD_TESTS_RUNNER"] == "github":
+        from . import apworld_github
+        apworld_github.clean_up(config)
     with db_session:
         # Runs cut off by a restart start over.
         for submission in select(s for s in ApworldSubmission if s.state == SUBMISSION_RUNNING):
@@ -116,6 +119,8 @@ def _claim_next() -> UUID | None:
 def request_stop(config: dict[str, Any], submission_id: UUID) -> None:
     """Stop a running test. The caller first sets the submission's progress to STOPPING_PROGRESS, so the
     worker records it as stopped by an admin even when it runs in another process."""
+    if config["APWORLD_TESTS_RUNNER"] == "github":
+        return  # the worker sees the stop request and cancels the GitHub run
     if config["APWORLD_TESTS_RUNNER"] != "local":
         try:
             subprocess.run([config["APWORLD_TESTS_DOCKER"], "kill", _container_name(submission_id)],
@@ -226,6 +231,9 @@ def run_submission(config: dict[str, Any], submission_id: UUID) -> None:
 
 def _run(config: dict[str, Any], submission_id: UUID, data: bytes, local_root: str | None
          ) -> tuple[int, str, dict | None, bytes | None, str | None]:
+    if config["APWORLD_TESTS_RUNNER"] == "github":
+        from . import apworld_github
+        return apworld_github.run(config, submission_id, data)
     if config["APWORLD_TESTS_RUNNER"] != "local":
         subprocess.run([config["APWORLD_TESTS_DOCKER"], "rm", "-f", _container_name(submission_id)],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

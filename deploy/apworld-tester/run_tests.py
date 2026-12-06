@@ -43,6 +43,7 @@ VARIANTS = [
      "Output doesn't change placements"),
     ("check-ut", "worlds.tracker.fuzzer_hook:Hook", "check", "Universal Tracker support"),
 ]
+PARTS = ["unit"] + [variant[0] for variant in VARIANTS]
 FAILURE_RATE_LIMIT = 0.01  # share of generations a fuzz check may fail; --failure-limit overrides it per check
 MAX_ERROR_SAMPLES = 10  # per error kind and variant, kept in the report
 MAX_LOG_BYTES = 512 * 1024
@@ -222,6 +223,8 @@ def main() -> int:
     parser.add_argument("--advisory", action="append", default=[], metavar="CHECK",
                         help="a fuzz check that is reported but can't fail the submission, e.g. check-ut")
     parser.add_argument("--input", help="read the apworld from this file instead of stdin")
+    parser.add_argument("--only", choices=PARTS, help="run only the unit tests or one fuzz variant (the website "
+                                                     "merges the parts of a run split across machines)")
     args = parser.parse_args()
 
     data = open(args.input, "rb").read() if args.input else sys.stdin.buffer.read()
@@ -230,7 +233,8 @@ def main() -> int:
         "schema": 1,
         "settings": {"runs_full": args.runs_full, "runs_check": args.runs_check, "jobs": args.jobs,
                      "generation_timeout": args.generation_timeout,
-                     "failure_limits": parse_limits(args.failure_limit), "advisory": args.advisory},
+                     "failure_limits": parse_limits(args.failure_limit), "advisory": args.advisory,
+                     "only": args.only},
         "fuzzer_commit": os.environ.get("FUZZER_COMMIT", ""),
         "passed": False,
     }
@@ -278,7 +282,17 @@ def run(args, data: bytes, out_dir: str) -> dict:
     from Utils import __version__ as core_version
     result: dict = {"module": module, "manifest": manifest, "core_version": core_version}
 
-    total_steps = 1 + (0 if args.skip_fuzz else len(VARIANTS))
+    if args.skip_fuzz or args.only == "unit":
+        variants = []
+    else:
+        variants = [variant for variant in VARIANTS if args.only in (None, variant[0])]
+    total_steps = (0 if args.only not in (None, "unit") else 1) + len(variants)
+    if args.only not in (None, "unit"):
+        result["fuzz"] = run_fuzz(args, module, ap_root, out_dir, variants, limits, 1, total_steps)
+        result["passed"] = all(variant["passed"] or variant.get("advisory") for variant in result["fuzz"])
+        progress(step="done", index=total_steps, total=total_steps)
+        return result
+
     progress(step="unit", index=1, total=total_steps)
     unit_json = os.path.join(out_dir, "unit.json")
     code, elapsed, _ = run_logged([sys.executable, os.path.join(os.path.dirname(__file__), "unit_tests.py"),
@@ -295,9 +309,19 @@ def run(args, data: bytes, out_dir: str) -> dict:
         result["fuzz"] = []
         return result
 
+    fuzz_results = run_fuzz(args, module, ap_root, out_dir, variants, limits, 2, total_steps)
+    result["fuzz"] = fuzz_results
+    result["passed"] = unit["passed"] and all(variant["passed"] or variant.get("advisory")
+                                               for variant in fuzz_results)
+    progress(step="done", index=total_steps, total=total_steps)
+    return result
+
+
+def run_fuzz(args, module: str, ap_root: str, out_dir: str, variants: list, limits: dict, first_index: int,
+             total_steps: int) -> list[dict]:
     fuzz_results = []
-    if not args.skip_fuzz:
-        for index, (name, hook, kind, description) in enumerate(VARIANTS, start=2):
+    if variants:
+        for index, (name, hook, kind, description) in enumerate(variants, start=first_index):
             runs = args.runs_full if kind == "full" else args.runs_check
             if hook in CONTAINER_ONLY_HOOKS and not os.path.exists(CONTAINER_ONLY_HOOKS[hook]):
                 fuzz_results.append({"variant": name, "description": description, "runs": 0, "skipped": True,
@@ -339,11 +363,7 @@ def run(args, data: bytes, out_dir: str) -> dict:
                                  "passed": ok, "notes": notes, "limit": limit,
                                  "advisory": name in args.advisory})
             log(f"{name}: {'passed' if ok else 'failed'} {stats}")
-    result["fuzz"] = fuzz_results
-    result["passed"] = unit["passed"] and all(variant["passed"] or variant.get("advisory")
-                                               for variant in fuzz_results)
-    progress(step="done", index=total_steps, total=total_steps)
-    return result
+    return fuzz_results
 
 
 if __name__ == "__main__":
