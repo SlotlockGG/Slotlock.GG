@@ -1966,6 +1966,11 @@ a.lobby-btn-primary:hover {
     color: #ff6b6b;
 }
 
+.yaml-test-unreliable {
+    color: #c9a227;
+    cursor: help;
+}
+
 .yaml-test-waiting {
     color: #c9a227;
     cursor: help;

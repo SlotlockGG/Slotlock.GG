@@ -85,6 +85,20 @@ class TestLobbySandboxTree(TestBase):
             shutil.rmtree(source, ignore_errors=True)
             shutil.rmtree(os.path.dirname(destination), ignore_errors=True)
 
+    def test_tree_can_import_the_server_code(self) -> None:
+        # APWorld clients import CommonClient and MultiServer, which need the apmw package
+        import subprocess
+        import sys
+        from Utils import local_path
+        destination = os.path.join(tempfile.mkdtemp(prefix="sandbox-tree-"), "ap")
+        try:
+            lobby_sandbox.build_tree(local_path(), destination, set())
+            result = subprocess.run([sys.executable, "-c", "import MultiServer, CommonClient"], cwd=destination,
+                                    capture_output=True, text=True, env={**os.environ, "SKIP_REQUIREMENTS_UPDATE": "1"})
+            self.assertEqual(result.returncode, 0, result.stderr[-2000:])
+        finally:
+            shutil.rmtree(os.path.dirname(destination), ignore_errors=True)
+
     def test_package_games_and_replaced_bundled_worlds(self) -> None:
         package = io.BytesIO()
         with zipfile.ZipFile(package, "w") as zf:
@@ -103,6 +117,23 @@ class TestLobbySandboxTree(TestBase):
         log = "\n".join(f"line {i}" for i in range(100)) + "\n\nException: bad option\n"
         summary = lobby_sandbox.summarize_log(log, lines=3)
         self.assertEqual(summary, "line 98\nline 99\nException: bad option")
+
+    def test_log_summary_ends_with_the_real_error(self) -> None:
+        # A fill error appends every placement, and Generate.py's enter prompt fails without a keyboard
+        missing = ", ".join(f"Room {i} (Carter)" for i in range(200))
+        log = ("Traceback (most recent call last):\n  File \"/ap/Main.py\", line 378, in main\n"
+               f"Fill.FillError: Could not access required locations for accessibility check. Missing: [{missing}]\n"
+               "All Placements:\n[(Prologue - Car, Strawberry), (Victory, Victory)]\n"
+               "Press enter to close.Exception ignored in atexit callback <built-in function input>:\n"
+               "EOFError: EOF when reading a line\nGeneration failed (exit code 1).\n")
+        summary = lobby_sandbox.summarize_log(log)
+        self.assertNotIn("EOFError", summary)
+        self.assertNotIn("All Placements", summary)
+        self.assertNotIn("Strawberry", summary)
+        last_lines = summary.splitlines()[-2:]
+        self.assertTrue(last_lines[0].startswith("Fill.FillError: Could not access required locations"))
+        self.assertLess(len(last_lines[0]), lobby_sandbox.LOG_LINE_LIMIT + 5)
+        self.assertEqual(last_lines[1], "Generation failed (exit code 1).")
 
 
 class TestLobbySandboxGeneration(TestBase):

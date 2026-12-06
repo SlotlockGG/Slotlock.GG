@@ -34,7 +34,7 @@ logger = logging.getLogger("lobby_sandbox")
 
 # What the generator needs from the website's folder, besides the top-level .py files and compiled modules.
 TOP_LEVEL_FILES = ("application.yaml", "requirements.txt", "manifest.json")
-TOP_LEVEL_FOLDERS = ("data", "lib", "rule_builder", os.path.join("deploy", "lobby-generator"))
+TOP_LEVEL_FOLDERS = ("apmw", "data", "lib", "rule_builder", os.path.join("deploy", "lobby-generator"))
 INTERRUPTED_MESSAGE = "Generation was interrupted by a website restart. Please generate again."
 
 _executor: concurrent.futures.ThreadPoolExecutor | None = None
@@ -235,10 +235,36 @@ def run(config: dict[str, Any], lobby_id: UUID, package: bytes, *, kind: str = "
         shutil.rmtree(job, ignore_errors=True)
 
 
+LOG_LINE_LIMIT = 500
+_PROMPT = "Press enter to close."  # Generate.py asks for enter after an error; with no keyboard it fails with EOFError
+_PROMPT_NOISE = ("Exception ignored in atexit callback", "EOFError: EOF when reading a line")
+
+
+def clean_log(log: str) -> list[str]:
+    """A generation log's lines without the noise around an error: the enter prompt and its EOFError, the list of
+    every item placement a fill error appends, and the rest of overly long lines."""
+    lines: list[str] = []
+    after_placements = False
+    for line in log.splitlines():
+        line = line.replace(_PROMPT, "").rstrip()
+        stripped = line.strip()
+        if not stripped or stripped.startswith(_PROMPT_NOISE):
+            continue
+        if stripped == "All Placements:":
+            after_placements = True
+            continue
+        if after_placements and stripped.startswith("[("):
+            continue  # the placements, all on one line
+        after_placements = False
+        if len(line) > LOG_LINE_LIMIT:
+            line = line[:LOG_LINE_LIMIT] + " …"
+        lines.append(line)
+    return lines
+
+
 def summarize_log(log: str, lines: int = 12, characters: int = 1500) -> str:
     """The end of the generation log, where Generate.py reports what went wrong."""
-    useful = [line for line in log.strip().splitlines() if line.strip()]
-    return "\n".join(useful[-lines:])[-characters:]
+    return "\n".join(clean_log(log)[-lines:])[-characters:]
 
 
 def _job(config: dict[str, Any], lobby_id: UUID) -> None:

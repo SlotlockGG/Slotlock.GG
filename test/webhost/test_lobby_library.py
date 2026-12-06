@@ -277,6 +277,60 @@ class TestLobbyYamlTests(LobbyTestBase):
             self.assertEqual(test.fingerprint, second_fingerprint)
             self.assertNotEqual(test.state, YAML_TEST_PASSED)
 
+    FILL_FAILURE = ("Traceback (most recent call last):\nFill.FillError: No more spots to place 386 items. "
+                    "Remaining locations are invalid.\nAll Placements:\n[(Prologue - Car, Strawberry)]\n"
+                    "Press enter to close.Exception ignored in atexit callback <built-in function input>:\n"
+                    "EOFError: EOF when reading a line\nGeneration failed (exit code 1).\n")
+
+    def run_with_results(self, results: list) -> int:
+        """Test the lobby's YAML with the sandbox giving these results in turn; returns how many runs it made."""
+        yaml_id, fingerprint, package = lobby_tests._claim_next_test(self.lobby_id)
+        calls = []
+
+        def fake_run(*args, **kwargs):
+            calls.append(1)
+            return results[len(calls) - 1]
+
+        original_run = lobby_sandbox.run
+        lobby_sandbox.run = fake_run
+        try:
+            lobby_tests._run_test(self.app.config, self.lobby_id, yaml_id, fingerprint, package)
+        finally:
+            lobby_sandbox.run = original_run
+        return len(calls)
+
+    def test_a_chance_fill_failure_is_tried_again(self) -> None:
+        yaml_id = self.add_yaml(b"name: Clicky\ngame: Clique\nClique: {}\n", "Clique", "Clicky", False)
+        self.assertEqual(self.run_with_results([(None, self.FILL_FAILURE), (b"game", "")]), 2)
+        with db_session:
+            test = LobbyYaml[yaml_id].test
+            self.assertEqual(test.state, YAML_TEST_PASSED)
+            self.assertIn("Passed on try 2", test.error)
+            self.assertIn("No more spots to place", test.error)
+        status = self.as_session(self.player_session).get(f"/api/lobby/{self.lobby_url}/status").get_json()
+        info = status["players"][1]["yamls"][0]["test"]
+        self.assertEqual(info["state"], "passed")
+        self.assertIn("sometimes fail", info["warning"])
+        self.assertNotIn("error", info)
+
+    def test_a_yaml_error_is_not_tried_again(self) -> None:
+        yaml_id = self.add_yaml(b"name: Broken\ngame: Clique\nClique: {}\n", "Clique", "Broken", False)
+        log = "Exception: Error generating option hard_mode in Clique: banana\n"
+        self.assertEqual(self.run_with_results([(None, log), (b"game", "")]), 1)
+        with db_session:
+            self.assertEqual(LobbyYaml[yaml_id].test.state, YAML_TEST_FAILED)
+
+    def test_failing_every_try_fails_with_the_real_error(self) -> None:
+        yaml_id = self.add_yaml(b"name: Clicky\ngame: Clique\nClique: {}\n", "Clique", "Clicky", False)
+        self.assertEqual(self.run_with_results([(None, self.FILL_FAILURE)] * 3), 3)
+        with db_session:
+            test = LobbyYaml[yaml_id].test
+            self.assertEqual(test.state, YAML_TEST_FAILED)
+            self.assertTrue(test.error.startswith("Failed all 3 tries"))
+            self.assertEqual(lobby_tests.error_headline(test.error),
+                             "Fill.FillError: No more spots to place 386 items. Remaining locations are invalid.")
+            self.assertNotIn("EOFError", test.error)
+
     def test_tests_are_off_without_the_sandbox(self) -> None:
         self.app.config.update(LOBBY_SANDBOX_ENABLED=False)
         self.assertFalse(lobby_tests.enabled(self.app.config))

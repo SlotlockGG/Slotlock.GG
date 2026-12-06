@@ -104,6 +104,7 @@ app.config["LOBBY_YAML_TESTS_ENABLED"] = True
 app.config["LOBBY_YAML_TEST_TIMEOUT"] = 300  # seconds
 app.config["LOBBY_YAML_TEST_CPUS"] = 2
 app.config["LOBBY_YAML_TEST_MEMORY"] = "2g"
+app.config["LOBBY_YAML_TEST_ATTEMPTS"] = 3  # tries for a YAML that fails by chance (a fill error), each a new seed
 
 app.config["APWORLD_TESTS_ENABLED"] = False
 app.config["APWORLD_TESTS_RUNNER"] = "docker"  # "docker", or "local" for development only: runs the code unsandboxed

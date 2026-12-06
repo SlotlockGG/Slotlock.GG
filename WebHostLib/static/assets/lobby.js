@@ -265,6 +265,9 @@
             case "running":
                 return '<span class="yaml-test yaml-test-pending" title="Test generating this YAML on its own">&#8987; Testing&hellip;</span>';
             case "passed":
+                if (test.warning) {
+                    return `<span class="yaml-test yaml-test-unreliable" title="${escapeHtml(test.warning)}">&#10003; Test passed (sometimes fails)</span>`;
+                }
                 return '<span class="yaml-test yaml-test-passed" title="This YAML generated successfully on its own, with its APWorlds">&#10003; Test passed</span>';
             case "failed":
                 return '<span class="yaml-test yaml-test-failed" title="This YAML could not generate on its own. See the error below.">&#10007; Test failed</span>';
@@ -278,7 +281,11 @@
     function yamlTestError(y) {
         if (!y.test || y.test.state !== "failed" || !y.test.error) return "";
         const lines = y.test.error.split("\n").filter(line => line.trim());
-        const headline = lines.length ? lines[lines.length - 1] : "Test generation failed";
+        // The error itself (the last "SomethingError: ..." line), not whatever the log printed after it
+        const errorLines = lines.filter(line => /^[A-Za-z_][\w.]*(Error|Exception)\b/.test(line)
+            && !line.startsWith("EOFError: EOF when reading a line"));  // older results: the enter prompt's error
+        const headline = errorLines.length ? errorLines[errorLines.length - 1]
+            : lines.length ? lines[lines.length - 1] : "Test generation failed";
         const open = openTestErrors.has(y.id) ? " open" : "";
         return `<details class="yaml-test-details" data-yaml-id="${y.id}"${open}>
             <summary><span class="yaml-test-headline">${escapeHtml(headline)}</span></summary>

@@ -216,23 +216,74 @@ def _test_package(lobby: Any, yaml_record: Any, files: list[Any], plando: list[s
     return buffer.getvalue()
 
 
-def _run_test(config: dict[str, Any], lobby_id: UUID, yaml_id: int, fingerprint: str, package: bytes) -> None:
-    from .models import YAML_TEST_FAILED, YAML_TEST_PASSED, LobbyYaml
-    from Utils import utcnow
+# Failures that depend on the random seed: another try of the same YAML can generate
+_CHANCE_FAILURES = ("FillError", "Could not access required locations", "No more spots to place")
+_ERROR_LINE = re.compile(r"^[A-Za-z_][\w.]*(Error|Exception)\b")
+
+
+def failed_by_chance(log: str) -> bool:
+    return any(marker in log for marker in _CHANCE_FAILURES)
+
+
+def error_headline(summary: str) -> str:
+    """The error line of a failure summary, or its last line."""
+    lines = [line for line in summary.splitlines() if line.strip()]
+    errors = [line for line in lines if _ERROR_LINE.match(line)]
+    return (errors or lines or ["Generation failed"])[-1]
+
+
+def _test_is_current(yaml_id: int, fingerprint: str) -> bool:
+    from .models import LobbyYaml
+    with db_session:
+        yaml_record = LobbyYaml.get(id=yaml_id)
+        return bool(yaml_record and yaml_record.test and yaml_record.test.fingerprint == fingerprint)
+
+
+def _generate_once(config: dict[str, Any], lobby_id: UUID, yaml_id: int, package: bytes) -> tuple[bytes | None, str]:
     try:
-        game, log = lobby_sandbox.run(config, lobby_id, package, kind="test",
-                                      timeout=int(config["LOBBY_YAML_TEST_TIMEOUT"]),
-                                      cpus=config["LOBBY_YAML_TEST_CPUS"], memory=config["LOBBY_YAML_TEST_MEMORY"])
+        return lobby_sandbox.run(config, lobby_id, package, kind="test",
+                                 timeout=int(config["LOBBY_YAML_TEST_TIMEOUT"]),
+                                 cpus=config["LOBBY_YAML_TEST_CPUS"], memory=config["LOBBY_YAML_TEST_MEMORY"])
     except Exception as error:
         logger.exception("Test generation of lobby YAML %s could not run", yaml_id)
-        game, log = None, f"The test could not run: {type(error).__name__}: {error}"
+        return None, f"The test could not run: {type(error).__name__}: {error}"
+
+
+def _run_test(config: dict[str, Any], lobby_id: UUID, yaml_id: int, fingerprint: str, package: bytes) -> None:
+    """Test generate a YAML. Each generation uses a random seed, so one that fails only by chance (a fill error) is
+    tried again, up to LOBBY_YAML_TEST_ATTEMPTS times: a YAML that generates on some tries passes, with a warning."""
+    from .models import YAML_TEST_FAILED, YAML_TEST_PASSED, LobbyYaml
+    from Utils import utcnow
+    attempts = max(1, int(config.get("LOBBY_YAML_TEST_ATTEMPTS", 1)))
+    failures: list[str] = []
+    game, log = None, ""
+    for _ in range(attempts):
+        game, log = _generate_once(config, lobby_id, yaml_id, package)
+        if game is not None:
+            break
+        failures.append(log)
+        if not failed_by_chance(log) or not _test_is_current(yaml_id, fingerprint):
+            break
     with db_session:
         yaml_record = LobbyYaml.get(id=yaml_id)
         test = yaml_record.test if yaml_record else None
         if test is None or test.fingerprint != fingerprint:
             return  # the YAML or its APWorlds changed meanwhile: a new test is queued
-        test.state = YAML_TEST_PASSED if game is not None else YAML_TEST_FAILED
-        test.error = None if game is not None else failure_summary(log)
+        if game is not None:
+            test.state = YAML_TEST_PASSED
+            test.error = None
+            if failures:
+                tries = len(failures) + 1
+                test.error = (f"Passed on try {tries}. Generation uses a random seed, and "
+                              f"{'the first try' if len(failures) == 1 else f'the first {len(failures)} tries'} "
+                              f"failed, so generating this YAML can sometimes fail:\n"
+                              f"{error_headline(failure_summary(failures[-1]))}")
+        else:
+            test.state = YAML_TEST_FAILED
+            test.error = failure_summary(log)
+            if len(failures) > 1:
+                test.error = (f"Failed all {len(failures)} tries, each with a different random seed.\n"
+                              + test.error)
         test.updated_at = utcnow()
         commit()
 
@@ -255,5 +306,6 @@ def test_info(test: Any) -> dict[str, Any] | None:
         return None
     info: dict[str, Any] = {"state": TEST_STATE_NAMES.get(test.state, "queued")}
     if test.error:
-        info["error"] = test.error
+        # a passed test's note says it failed on some tries: a warning, not an error
+        info["warning" if info["state"] == "passed" else "error"] = test.error
     return info
