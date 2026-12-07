@@ -47,6 +47,8 @@ from worlds.rac3.options.one_hp_options import OneHpChallenge
 from worlds.rac3.options.prog_weapons_options import ProgressiveWeapons
 from worlds.rac3.options.rangers_options import Rangers
 from worlds.rac3.options.ratchet_skins_options import RatchetSkin
+from worlds.rac3.options.remove_bolt_diminishing_returns_options import RemoveBoltDiminishingReturns
+from worlds.rac3.options.remove_xp_diminishing_returns_options import RemoveXPDiminishingReturns
 from worlds.rac3.options.scout_vendors_options import ScoutVendors
 from worlds.rac3.options.sewer_limitation_options import SewerLimitation
 from worlds.rac3.options.sewer_options import SewerCrystals
@@ -67,6 +69,7 @@ from worlds.rac3.options.vendor_access_options import VendorAccess
 from worlds.rac3.options.vidcomic_health_options import VidComicHealthUpgrades
 from worlds.rac3.options.vidcomics_options import VidComics
 from worlds.rac3.options.vr_challenges_options import VRChallenges
+from worlds.rac3.options.weapon_balance_options import WeaponBalance
 from worlds.rac3.options.weapon_mods_options import WeaponMods
 from worlds.rac3.options.weapon_vendors_options import WeaponVendors
 from worlds.rac3.test.base import RAC3TestBase
@@ -217,6 +220,9 @@ class TestNotDefault(RAC3TestBase):
         "generation_behavior": GenerationBehavior.option_error,
         "starting_weapons": dict.fromkeys(StartingWeapons.valid_keys, StartingWeapons.max),
         "bolt_and_xp_multiplier": BoltAndXPMultiplier.option_x16,
+        "remove_bolt_diminishing_returns": RemoveBoltDiminishingReturns.option_true,
+        "remove_xp_diminishing_returns": RemoveXPDiminishingReturns.option_true,
+        "weapon_balance": WeaponBalance.option_true,
         "progressive_weapons": ProgressiveWeapons.option_automatic_leveling,
         "weapon_mods": WeaponMods.option_individual_mods,
         "progressive_wrench": ProgressiveWrench.option_true,
