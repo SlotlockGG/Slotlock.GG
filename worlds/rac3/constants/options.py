@@ -7,7 +7,7 @@ class RAC3OPTION:
     GAME_TITLE = "Rac3"
     GAME_TITLE_FULL = "Ratchet and Clank 3"
     VERSION = "Version"
-    VERSION_NUMBER = "0.8.0"
+    VERSION_NUMBER = "0.8.1"
     START_INVENTORY_FROM_POOL = "Start Inventory From Pool"
     GENERATION_BEHAVIOR = "Generation Behavior"
     STARTING_WEAPONS = "Starting Weapons"
