@@ -1,4 +1,5 @@
 import argparse
+import copy
 import os
 import multiprocessing
 import logging
@@ -154,6 +155,13 @@ if __name__ == "__main__":
         logging.warning("Could not update LttP sprites: %s", e)
     app = get_app()
     from worlds import AutoWorldRegister, network_data_package
+    # A game whose WebWorld lists no tutorials is still a game: give it an empty list rather than dropping it,
+    # so its YAMLs can generate on the website (it just has no setup guide here)
+    for world in AutoWorldRegister.world_types.values():
+        if not world.hidden and not hasattr(world.web, "tutorials"):
+            web = copy.copy(world.web)  # worlds that never set web share one default WebWorld instance
+            web.tutorials = []
+            world.web = web
     # Update to only valid WebHost worlds
     invalid_worlds = {name for name, world in AutoWorldRegister.world_types.items()
                       if not hasattr(world.web, "tutorials")}
