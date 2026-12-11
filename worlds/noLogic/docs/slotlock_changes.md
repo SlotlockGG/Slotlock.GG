@@ -12,3 +12,4 @@ Slotlock.GG bundles it for the lobby "No logic" setting, with these changes:
   player's progression item has the ID `100000 + slot`, its shard item `150000 + slot`, and the names with the
   players' names, along with the "Copy of ..." locations, are added to the data package of each generation.
   Before, a process with no Players folder registered 200,000 placeholder items and 100,000 locations.
+- The website only loads worlds whose web settings list tutorials, so `NoLogicWeb` gets an empty list.

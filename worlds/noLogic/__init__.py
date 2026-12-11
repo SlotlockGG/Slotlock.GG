@@ -340,6 +340,7 @@ class NoOtherWorldsError(NoLogicException):
 
 class NoLogicWeb(WebWorld):
     theme = "grass"
+    tutorials = []  # Slotlock.GG: the website only loads worlds whose WebWorld has tutorials
     option_groups = no_logic_option_groups
 
 
