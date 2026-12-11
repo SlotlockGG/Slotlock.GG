@@ -142,6 +142,58 @@
                                 </tr>
                                 <tr>
                                     <td>
+                                        <label for="no_logic">No Logic:
+                                            <span class="interactive" data-tooltip="Adds a No Logic slot when the lobby generates. It removes the logic of every game, so items can be anywhere, even where you can't reach them yet. This can be changed later in the lobby settings.">(?)
+                                            </span>
+                                        </label>
+                                    </td>
+                                    <td>
+                                        <input type="checkbox" id="no_logic" name="no_logic" value="1">
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <label for="slotlock">SlotLock:
+                                            <span class="interactive" data-tooltip="Adds a SlotLock slot when the lobby generates. Every slot is locked until someone finds its unlock item; play only unlocked slots. The host runs the SlotLock client during the game. This can be changed later in the lobby settings.">(?)
+                                            </span>
+                                        </label>
+                                    </td>
+                                    <td>
+                                        <input type="checkbox" id="slotlock" name="slotlock" value="1">
+                                    </td>
+                                </tr>
+                                <tr class="slotlock-row" hidden>
+                                    <td>
+                                        <label for="slotlock_unlocked">Slots Open at Start:
+                                            <span class="interactive" data-tooltip="How many random slots start unlocked.">(?)
+                                            </span>
+                                        </label>
+                                    </td>
+                                    <td>
+                                        <input type="number" id="slotlock_unlocked" name="slotlock_unlocked" min="1" max="100" step="1" value="1">
+                                    </td>
+                                </tr>
+                                <tr class="slotlock-row" hidden>
+                                    <td>
+                                        <label for="slotlock_copies">Copies of Each Unlock:
+                                            <span class="interactive" data-tooltip="How many copies of each slot's unlock item are in the item pool. More copies unlock slots sooner.">(?)
+                                            </span>
+                                        </label>
+                                    </td>
+                                    <td>
+                                        <input type="number" id="slotlock_copies" name="slotlock_copies" min="1" max="10" step="1" value="1">
+                                        <script>
+                                            (() => {
+                                                const box = document.getElementById("slotlock");
+                                                const sync = () => document.querySelectorAll(".slotlock-row").forEach(row => { row.hidden = !box.checked; });
+                                                box.addEventListener("change", sync);
+                                                sync();
+                                            })();
+                                        </script>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
                                         <label for="allow_after_dark">Allow After Dark Games:
                                             <span class="interactive" data-tooltip="Allows games tagged After Dark (rated PEGI 18).">(?)
                                             </span>

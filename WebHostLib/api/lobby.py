@@ -23,7 +23,7 @@ from WebHostLib.models import (
     LOBBY_OPEN, LOBBY_GENERATING, LOBBY_DONE, LOBBY_CLOSED, LOBBY_LOCKED,
     Generation, Seed, uuid4,
 )
-from WebHostLib import app, limiter, lobby_sandbox, lobby_tests
+from WebHostLib import app, limiter, lobby_extra_slots, lobby_sandbox, lobby_tests
 from WebHostLib.game_tags import blocked_games, lobby_allows, yaml_games
 
 APWORLD_MAX_SIZE = 60 * 1024 * 1024  # 60 MB - leaves headroom under 64 MB global limit
@@ -1201,6 +1201,7 @@ def lobby_status(lobby: UUID):
         "timeout_minutes": lobby.timeout_minutes,
         "allow_custom_apworlds": lobby.allow_custom_apworlds,
         "host_apworlds_only": host_only,
+        "extra_slots": lobby_extra_slots.settings(meta),
         "allow_after_dark": lobby_allows(lobby)[0],
         "allow_nsfw": lobby_allows(lobby)[1],
         "listed": lobby.listed,
@@ -1872,6 +1873,10 @@ def lobby_generate(lobby: UUID):
     for yaml_record in all_yamls:
         unique_key = f"{yaml_record.player.player_name}_{yaml_record.id}_{yaml_record.filename}"
         options[unique_key] = yaml_record.content
+    # Slots the lobby's settings add (No logic, SlotLock)
+    for filename, content in lobby_extra_slots.slot_yamls(json.loads(lobby.meta or "{}"),
+                                                          [y.yaml_player_name for y in all_yamls], len(all_yamls)):
+        options[f"lobby_setting_{filename}"] = content.encode("utf-8")
 
     name_error = _yaml_player_name_length_error(options, len(all_yamls))
     if name_error:
@@ -1998,6 +2003,12 @@ def lobby_update_settings(lobby: UUID):
         if data["host_apworlds_only"] != host_apworlds_only(lobby):
             host_only_change = data["host_apworlds_only"]
 
+    old_extra_slots = lobby_extra_slots.settings(json.loads(lobby.meta or "{}"))
+    try:
+        new_extra_slots = lobby_extra_slots.update(old_extra_slots, data)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+
     new_allows = None
     if "allow_after_dark" in data or "allow_nsfw" in data:
         current = lobby_allows(lobby)
@@ -2098,6 +2109,8 @@ def lobby_update_settings(lobby: UUID):
         meta["allow_after_dark"], meta["allow_nsfw"] = new_allows
     if host_only_change is not None:
         meta["host_apworlds_only"] = host_only_change
+    extra_slots_changed = new_extra_slots != old_extra_slots
+    meta["extra_slots"] = new_extra_slots
     lobby.meta = json.dumps(meta)
     lobby.last_activity = utcnow()
 
@@ -2110,7 +2123,10 @@ def lobby_update_settings(lobby: UUID):
         _cancel_all_pending_requests(lobby, "the lobby now uses only the host's APWorlds")
     elif host_only_change is False:
         content += " Players can upload their own APWorlds again."
-    if host_only_change is not None:
+    if extra_slots_changed:
+        labels = lobby_extra_slots.describe(new_extra_slots)
+        content += f" Added slots: {', '.join(labels)}." if labels else " No slots are added any more."
+    if host_only_change is not None or extra_slots_changed:
         for player_record in lobby.players:
             player_record.is_ready = False  # what generates changed
     LobbyMessage(lobby=lobby, player=None, sender_name="System", content=content)
@@ -3006,6 +3022,14 @@ def build_lobby_package(lobby: Lobby) -> tuple[bytes, str]:
             if isinstance(y_content, (memoryview, bytearray)):
                 y_content = bytes(y_content)
             zf.writestr(entry_name, y_content)
+
+        # Slots the lobby's settings add (No logic, SlotLock)
+        for filename, content in lobby_extra_slots.slot_yamls(meta, [row[1] for row in yaml_rows], len(yaml_rows)):
+            entry_name = f"Players/{_safe_zip_name(os.path.splitext(filename)[0])}.yaml"
+            while entry_name in seen_yaml_names:
+                entry_name = entry_name[:-len(".yaml")] + "_.yaml"
+            seen_yaml_names.add(entry_name)
+            zf.writestr(entry_name, content)
 
         for a in apworlds:
             if a.game_name in seen_apworld_games:

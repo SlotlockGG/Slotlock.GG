@@ -24,7 +24,7 @@
                         Players: {{ player_count }}{% if lobby.max_players > 0 %}/{{ lobby.max_players }}{% endif %} &mdash;
                         Max YAMLs: {{ lobby.max_yamls_per_player }} &mdash;
                         Timeout: {{ fmt_timeout(lobby.timeout_minutes) }} &mdash;
-                        {% if lobby.race %}Race Mode &mdash; {% endif %}{{ (("Custom APWorlds: host's only") if (lobby.meta | from_json_or_empty).get('host_apworlds_only') else 'Custom APWorlds: enabled') if lobby.allow_custom_apworlds else 'Custom APWorlds: disabled' }}
+                        {% if lobby.race %}Race Mode &mdash; {% endif %}{{ (("Custom APWorlds: host's only") if (lobby.meta | from_json_or_empty).get('host_apworlds_only') else 'Custom APWorlds: enabled') if lobby.allow_custom_apworlds else 'Custom APWorlds: disabled' }}{% for label in extra_slot_labels %} &mdash; {{ label }}{% endfor %}
                     </p>
                     <p class="lobby-preview-meta">
                         Release: {{ server_opts.get('release_mode', 'auto') }} &mdash;
@@ -72,7 +72,7 @@
                         Players: {{ player_count }}{% if lobby.max_players > 0 %}/{{ lobby.max_players }}{% endif %} &mdash;
                         Max YAMLs: {{ lobby.max_yamls_per_player }} &mdash;
                         Timeout: {{ fmt_timeout(lobby.timeout_minutes) }} &mdash;
-                        {% if lobby.race %}Race Mode &mdash; {% endif %}{{ (("Custom APWorlds: host's only") if (lobby.meta | from_json_or_empty).get('host_apworlds_only') else 'Custom APWorlds: enabled') if lobby.allow_custom_apworlds else 'Custom APWorlds: disabled' }}
+                        {% if lobby.race %}Race Mode &mdash; {% endif %}{{ (("Custom APWorlds: host's only") if (lobby.meta | from_json_or_empty).get('host_apworlds_only') else 'Custom APWorlds: enabled') if lobby.allow_custom_apworlds else 'Custom APWorlds: disabled' }}{% for label in extra_slot_labels %} &mdash; {{ label }}{% endfor %}
                     </p>
                     <p class="lobby-preview-meta">
                         Release: {{ server_opts.get('release_mode', 'auto') }} &mdash;
@@ -111,7 +111,7 @@
                         Host: <strong>{{ owner_name }}</strong> &mdash;
                         Players: {{ player_count }}{% if lobby.max_players > 0 %}/{{ lobby.max_players }}{% endif %} &mdash;
                         Max YAMLs: {{ lobby.max_yamls_per_player }} &mdash;
-                        {% if lobby.race %}Race Mode &mdash; {% endif %}{{ (("Custom APWorlds: host's only") if (lobby.meta | from_json_or_empty).get('host_apworlds_only') else 'Custom APWorlds: enabled') if lobby.allow_custom_apworlds else 'Custom APWorlds: disabled' }}
+                        {% if lobby.race %}Race Mode &mdash; {% endif %}{{ (("Custom APWorlds: host's only") if (lobby.meta | from_json_or_empty).get('host_apworlds_only') else 'Custom APWorlds: enabled') if lobby.allow_custom_apworlds else 'Custom APWorlds: disabled' }}{% for label in extra_slot_labels %} &mdash; {{ label }}{% endfor %}
                     </p>
                 </div>
                 <p>This lobby is
@@ -127,7 +127,7 @@
                         <span id="lobby-meta-main" class="lobby-meta">
                             Max YAMLs: {{ lobby.max_yamls_per_player }} |
                             Timeout: {{ fmt_timeout(lobby.timeout_minutes) }} |
-                            {% if lobby.race %}Race Mode | {% endif %}{{ (("Custom APWorlds: host's only") if (lobby.meta | from_json_or_empty).get('host_apworlds_only') else 'Custom APWorlds: enabled') if lobby.allow_custom_apworlds else 'Custom APWorlds: disabled' }}
+                            {% if lobby.race %}Race Mode | {% endif %}{{ (("Custom APWorlds: host's only") if (lobby.meta | from_json_or_empty).get('host_apworlds_only') else 'Custom APWorlds: enabled') if lobby.allow_custom_apworlds else 'Custom APWorlds: disabled' }}{% for label in extra_slot_labels %} | {{ label }}{% endfor %}
                         </span>
                         <span class="lobby-info-right">
                             <span id="lobby-status" class="lobby-status-{{ lobby.state }}">
@@ -189,7 +189,7 @@
                         <span id="lobby-meta-main" class="lobby-meta">
                             Max YAMLs: {{ lobby.max_yamls_per_player }} |
                             Timeout: {{ fmt_timeout(lobby.timeout_minutes) }} |
-                            {% if lobby.race %}Race Mode | {% endif %}{{ (("Custom APWorlds: host's only") if (lobby.meta | from_json_or_empty).get('host_apworlds_only') else 'Custom APWorlds: enabled') if lobby.allow_custom_apworlds else 'Custom APWorlds: disabled' }}
+                            {% if lobby.race %}Race Mode | {% endif %}{{ (("Custom APWorlds: host's only") if (lobby.meta | from_json_or_empty).get('host_apworlds_only') else 'Custom APWorlds: enabled') if lobby.allow_custom_apworlds else 'Custom APWorlds: disabled' }}{% for label in extra_slot_labels %} | {{ label }}{% endfor %}
                         </span>
                         <span class="lobby-info-right">
                             {% if not is_owner and lobby.state == 0 %}
@@ -465,6 +465,43 @@
                                             const hostOnlyRow = document.getElementById("edit-host-apworlds-only-row");
                                             if (!custom || !hostOnlyRow || custom.disabled) return;
                                             custom.addEventListener("change", () => { hostOnlyRow.hidden = !custom.checked; });
+                                        })();
+                                    </script>
+                                    <tr>
+                                        <td><label for="edit-no-logic">No Logic:
+                                            <span class="interactive" data-tooltip="Adds a No Logic slot when the lobby generates. It removes the logic of every game, so items can be anywhere, even where you can't reach them yet.">(?)
+                                            </span>
+                                        </label></td>
+                                        <td><input type="checkbox" id="edit-no-logic" {% if extra_slots.no_logic %}checked{% endif %}></td>
+                                    </tr>
+                                    <tr>
+                                        <td><label for="edit-slotlock">SlotLock:
+                                            <span class="interactive" data-tooltip="Adds a SlotLock slot when the lobby generates. Every slot is locked until someone finds its unlock item; play only unlocked slots. The host runs the SlotLock client during the game.">(?)
+                                            </span>
+                                        </label></td>
+                                        <td><input type="checkbox" id="edit-slotlock" {% if extra_slots.slotlock %}checked{% endif %}></td>
+                                    </tr>
+                                    <tr class="edit-slotlock-row" {% if not extra_slots.slotlock %}hidden{% endif %}>
+                                        <td><label for="edit-slotlock-unlocked">Slots Open at Start:
+                                            <span class="interactive" data-tooltip="How many random slots start unlocked.">(?)
+                                            </span>
+                                        </label></td>
+                                        <td><input type="number" id="edit-slotlock-unlocked" min="1" max="100" step="1" value="{{ extra_slots.slotlock_unlocked }}"></td>
+                                    </tr>
+                                    <tr class="edit-slotlock-row" {% if not extra_slots.slotlock %}hidden{% endif %}>
+                                        <td><label for="edit-slotlock-copies">Copies of Each Unlock:
+                                            <span class="interactive" data-tooltip="How many copies of each slot's unlock item are in the item pool. More copies unlock slots sooner.">(?)
+                                            </span>
+                                        </label></td>
+                                        <td><input type="number" id="edit-slotlock-copies" min="1" max="10" step="1" value="{{ extra_slots.slotlock_copies }}"></td>
+                                    </tr>
+                                    <script>
+                                        (() => {
+                                            const box = document.getElementById("edit-slotlock");
+                                            if (!box) return;
+                                            box.addEventListener("change", () => {
+                                                document.querySelectorAll(".edit-slotlock-row").forEach(row => { row.hidden = !box.checked; });
+                                            });
                                         })();
                                     </script>
                                     <tr>

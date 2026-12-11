@@ -17,7 +17,7 @@ except Exception as e:
     def _is_profane(text: str) -> bool:  # type: ignore[misc]
         return False
 
-from WebHostLib import app, limiter
+from WebHostLib import app, limiter, lobby_extra_slots
 from WebHostLib.generate import get_meta
 from WebHostLib.models import (
     Lobby, LobbyPlayer, LobbyMessage, LobbyYaml, LobbyApworld,
@@ -190,6 +190,8 @@ def lobby_create():
         meta["allow_nsfw"] = meta["allow_after_dark"] and bool(request.form.get("allow_nsfw"))
         # Players can't upload APWorlds; the lobby uses the host's (needs custom APWorlds)
         meta["host_apworlds_only"] = allow_custom_apworlds and bool(request.form.get("host_apworlds_only"))
+        # Slots the lobby adds when it generates: No logic and SlotLock
+        meta["extra_slots"] = lobby_extra_slots.from_form(request.form)
 
         lobby = Lobby(
             title=title,
@@ -289,6 +291,8 @@ def lobby_view(lobby: UUID):
         is_full=is_full,
         server_opts=server_opts,
         gen_opts=gen_opts,
+        extra_slots=lobby_extra_slots.settings(meta),
+        extra_slot_labels=lobby_extra_slots.describe(lobby_extra_slots.settings(meta)),
         owner_name=owner_name,
         instance_name= instance_name or "Archipelago",
     )
