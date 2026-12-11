@@ -425,6 +425,8 @@ class Context:
         self.groups = {}
         self.group_collected: typing.Dict[int, typing.Set[int]] = {}
         self.goal_overrides: typing.Set[typing.Tuple[int, int]] = set()
+        # (team, slot)s whose DeathLinks the host turned off: none are relayed from or to them
+        self.deathlink_banned: typing.Set[typing.Tuple[int, int]] = set()
         self.random = random.Random()
         self.stored_data = {}
         self.stored_data_notification_clients = collections.defaultdict(weakref.WeakSet)
@@ -806,6 +808,7 @@ class Context:
             "random_state": self.random.getstate(),
             "group_collected": dict(self.group_collected),
             "goal_overrides": list(self.goal_overrides),
+            "deathlink_banned": list(self.deathlink_banned),
             "stored_data": self.stored_data,
             "game_options": {"hint_cost": self.hint_cost, "location_check_points": self.location_check_points,
                              "server_password": self.server_password, "password": self.password,
@@ -860,6 +863,9 @@ class Context:
 
         if "goal_overrides" in savedata:
             self.goal_overrides = set(tuple(x) for x in savedata["goal_overrides"])
+
+        if "deathlink_banned" in savedata:
+            self.deathlink_banned = set(tuple(x) for x in savedata["deathlink_banned"])
 
         if "slot_passwords" in savedata:
             self.slot_password_hashes = {(team, slot): hashed for team, slot, hashed in savedata["slot_passwords"]}
@@ -1221,6 +1227,29 @@ def get_status_string(ctx: Context, team: int, tag: str):
 
 def get_received_items(ctx: Context, team: int, player: int, remote_items: bool) -> typing.List[NetworkItem]:
     return ctx.received_items.setdefault((team, player, remote_items), [])
+
+
+SLOTLOCK_GAME = "SlotLock"
+SLOTLOCK_UNLOCK_ID_OFFSET = 1001  # SlotLock's item "Unlock <player>" has the ID <player's slot> + 1001
+
+
+def slotlock_locked_by(ctx: Context, team: int, slot: int) -> typing.List[int]:
+    """The SlotLock slots that still lock this slot: they list it in locked_slots and haven't received its unlock
+    item. Empty when the slot can be played."""
+    name = ctx.player_names.get((team, slot))
+    unlock_id = slot + SLOTLOCK_UNLOCK_ID_OFFSET
+    locked_by = []
+    for lock_slot, game in ctx.games.items():
+        if game != SLOTLOCK_GAME or lock_slot == slot:
+            continue
+        slot_data = ctx.slot_data.get(lock_slot)
+        if not isinstance(slot_data, dict) or name not in slot_data.get("locked_slots", ()):
+            continue
+        received = itertools.chain(get_received_items(ctx, team, lock_slot, True),
+                                   ctx.start_inventory.get(lock_slot, ()))
+        if not any(item.item == unlock_id for item in received):
+            locked_by.append(lock_slot)
+    return locked_by
 
 
 def get_start_inventory(ctx: Context, player: int, remote_start_inventory: bool) -> typing.List[NetworkItem]:
@@ -2191,6 +2220,9 @@ async def process_client_cmd(ctx: Context, client: Client, args: dict):
                 client.items_handling = args['items_handling']
             except (ValueError, TypeError):
                 errors.add('InvalidItemsHandling')
+            # A slot that SlotLock still locks can't be played yet; trackers, hint and text clients may connect
+            if not any(tag in _non_game_messages for tag in args["tags"]) and slotlock_locked_by(ctx, team, slot):
+                errors.add('SlotLocked')
 
         # only exact version match allowed
         if ctx.compatibility == 0 and args['version'] != version_tuple:
@@ -2498,7 +2530,13 @@ async def process_client_cmd(ctx: Context, client: Client, args: dict):
                 }])
                 return
 
+            deathlink = tags is not None and "DeathLink" in tags
+            if deathlink and (client.team, client.slot) in ctx.deathlink_banned:
+                return  # the host turned off this slot's DeathLink
+
             for matching_client in match_function(ctx.endpoints):
+                if deathlink and (matching_client.team, matching_client.slot) in ctx.deathlink_banned:
+                    continue
                 await ctx.send_encoded_msgs(matching_client, msg)
 
             return
@@ -2761,6 +2799,59 @@ class ServerCommandProcessor(CommonCommandProcessor):
             return True
         self.output(f"Could not find player {player_name} to reset the slot password for.")
         return False
+
+    @mark_raw
+    def _cmd_deathlink_ban(self, player_name: str) -> bool:
+        """Turn off a player's DeathLink: their deaths are no longer sent to others, and others' deaths no longer
+        reach them."""
+        player = self.resolve_player(player_name)
+        if player:
+            team, slot, name = player
+            if (team, slot) in self.ctx.deathlink_banned:
+                self.output(f"DeathLink is already off for {name}.")
+            else:
+                self.ctx.deathlink_banned.add((team, slot))
+                self.ctx.save()
+                self.ctx.broadcast_text_all(f"The host turned off DeathLink for {self.ctx.get_aliased_name(team, slot)}.")
+            return True
+        self.output(f"Could not find player {player_name} to turn off DeathLink for.")
+        return False
+
+    @mark_raw
+    def _cmd_deathlink_unban(self, player_name: str) -> bool:
+        """Turn a player's DeathLink back on after /deathlink_ban."""
+        player = self.resolve_player(player_name)
+        if player:
+            team, slot, name = player
+            if (team, slot) not in self.ctx.deathlink_banned:
+                self.output(f"DeathLink is not off for {name}.")
+            else:
+                self.ctx.deathlink_banned.discard((team, slot))
+                self.ctx.save()
+                self.ctx.broadcast_text_all(f"The host turned DeathLink back on for {self.ctx.get_aliased_name(team, slot)}.")
+            return True
+        self.output(f"Could not find player {player_name} to turn DeathLink back on for.")
+        return False
+
+    @mark_raw
+    def _cmd_unlock_slot(self, player_name: str) -> bool:
+        """Send a player's SlotLock unlock item, so their slot can be played."""
+        player = self.resolve_player(player_name)
+        if not player:
+            self.output(f"Could not find player {player_name} to unlock.")
+            return False
+        team, slot, name = player
+        locked_by = slotlock_locked_by(self.ctx, team, slot)
+        if not locked_by:
+            self.output(f"{name}'s slot is not locked.")
+            return True
+        unlock = NetworkItem(slot + SLOTLOCK_UNLOCK_ID_OFFSET, -1, 0)
+        for lock_slot in locked_by:
+            send_items_to(self.ctx, team, lock_slot, unlock)
+        send_new_items(self.ctx)
+        self.ctx.save()
+        self.ctx.broadcast_text_all(f"The host unlocked {self.ctx.get_aliased_name(team, slot)}'s slot.")
+        return True
 
     def _cmd_forbid_release(self, player_name: str) -> bool:
         """Disallow the specified player from using the !release command."""

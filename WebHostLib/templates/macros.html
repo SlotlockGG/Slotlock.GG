@@ -6,7 +6,7 @@
         {{ caller() }}
     </ul>
 {%- endmacro %}
-{% macro list_patches_room(room, world_versions, is_owner=False) %}
+{% macro list_patches_room(room, world_versions, is_owner=False, host_controls=None) %}
     {% if room.seed.slots %}
         <table id="slots-table">
             <thead>
@@ -17,7 +17,7 @@
                     <th>Version</th>
                     <th>Download Link</th>
                     <th>Tracker Page</th>
-                    {% if is_owner %}<th>Slot Password</th>{% endif %}
+                    {% if is_owner %}<th>Slot Password</th><th>Host</th>{% endif %}
                 </tr>
             </thead>
             <tbody>
@@ -106,6 +106,31 @@
                                 onclick="resetSlotPassword(this)"
                                 data-tooltip="Remove this slot's password, for example when the player forgot it or it got set by mistake. The next connection claims the slot again.">
                             Reset Password</button>
+                    </td>
+                    <td>
+                        {% if host_controls and patch.player_id in host_controls.slotlock %}
+                            {% if host_controls.slotlock[patch.player_id] %}
+                                <span class="slot-unlocked">Unlocked</span>
+                            {% else %}
+                                <button type="button" class="reset-slot-password" data-player="{{ patch.player_name }}"
+                                        onclick="runHostCommand(this, '/unlock_slot', 'Unlock the slot of {name}? They can connect and play once it is unlocked.')"
+                                        data-tooltip="Send this slot's SlotLock unlock item, so the player can connect and play.">
+                                    Unlock Slot</button>
+                            {% endif %}
+                        {% endif %}
+                        {% if host_controls and patch.game not in ("SlotLock", "No Logic") %}
+                            {% if patch.player_id in host_controls.deathlink_off %}
+                                <button type="button" class="reset-slot-password" data-player="{{ patch.player_name }}"
+                                        onclick="runHostCommand(this, '/deathlink_unban', 'Turn DeathLink back on for {name}?')"
+                                        data-tooltip="DeathLink is off for this player. Turn it back on.">
+                                    Allow DeathLink</button>
+                            {% else %}
+                                <button type="button" class="reset-slot-password" data-player="{{ patch.player_name }}"
+                                        onclick="runHostCommand(this, '/deathlink_ban', 'Ban {name} from DeathLink? Their deaths will no longer be sent to others, and others\' deaths will no longer reach them.')"
+                                        data-tooltip="Turn off this player's DeathLink: their deaths are not sent to others, and others' deaths don't reach them.">
+                                    Ban from DeathLink</button>
+                            {% endif %}
+                        {% endif %}
                     </td>
                     {% endif %}
                 </tr>

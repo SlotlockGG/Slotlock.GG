@@ -45,6 +45,20 @@ def download_patch(room_id, patch_id):
             return "Old Patch file, no longer compatible."
 
 
+@app.route("/room/<suuid:room_id>/archipelago")
+def download_room_multidata(room_id):
+    """The room's .archipelago file, for its host: it holds where every item is, so only the host gets it."""
+    from flask import abort, session
+    room = Room.get(id=room_id)
+    if room is None:
+        return abort(404)
+    if room.owner != session.get("_id"):
+        return abort(403)
+    seed_id = app.jinja_env.filters["suuid"](room.seed.id)
+    return send_file(BytesIO(room.seed.multidata), as_attachment=True, download_name=f"AP_{seed_id}.archipelago",
+                     mimetype="application/octet-stream")
+
+
 @app.route("/dl_spoiler/<suuid:seed_id>")
 def download_spoiler(seed_id):
     return Response(Seed.get(id=seed_id).spoiler, mimetype="text/plain")

@@ -378,9 +378,43 @@ def host_room(room: UUID):
         except FileNotFoundError:
             return "", 0
 
-    world_versions = Context.decompress(room.seed.multidata).get("world_versions", {}) if room.seed.slots else {}
+    multidata = Context.decompress(room.seed.multidata) if room.seed.slots else {}
+    world_versions = multidata.get("world_versions", {})
+    is_owner = room.owner == session["_id"]
     return render_template("hostRoom.html", room=room, should_refresh=should_refresh, get_log=get_log,
-                           world_versions=world_versions)
+                           world_versions=world_versions, is_owner=is_owner,
+                           host_controls=_host_controls(room, multidata) if is_owner and multidata else None)
+
+
+SLOTLOCK_UNLOCK_ID_OFFSET = 1001  # SlotLock's item "Unlock <player>" has the ID <player's slot> + 1001
+
+
+def _host_controls(room: Room, multidata: Dict[str, Any]) -> Dict[str, Any]:
+    """What the host's buttons in the slots table show: each slot SlotLock locks, whether it's unlocked yet, and the
+    slots whose DeathLink the host turned off. Read from the room's last save, so it can lag a few seconds."""
+    from Utils import restricted_loads
+    try:
+        save = restricted_loads(room.multisave) if room.multisave else {}
+    except Exception:
+        save = {}
+    received = save.get("received_items", {})
+    slot_info = multidata.get("slot_info", {})
+    slot_by_name = {info.name: slot for slot, info in slot_info.items()}
+    locked: Dict[int, bool] = {}  # slot -> unlocked yet
+    for lock_slot, info in slot_info.items():
+        if info.game != "SlotLock":
+            continue
+        slot_data = multidata.get("slot_data", {}).get(lock_slot) or {}
+        got = {getattr(item, "item", None) for item in received.get((0, lock_slot, True), [])}
+        got.update(multidata.get("precollected_items", {}).get(lock_slot, []))
+        for name in slot_data.get("locked_slots", ()):
+            slot = slot_by_name.get(name)
+            if slot is not None:
+                locked[slot] = locked.get(slot, True) and slot + SLOTLOCK_UNLOCK_ID_OFFSET in got
+    return {
+        "slotlock": locked,
+        "deathlink_off": {slot for team, slot in save.get("deathlink_banned", ()) if team == 0},
+    }
 
 
 @app.route('/favicon.ico')

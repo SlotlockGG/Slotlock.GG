@@ -1033,6 +1033,10 @@ async def process_server_cmd(ctx: CommonContext, args: dict):
                             'This probably means you have to update.')
         elif 'InvalidItemsHandling' in errors:
             raise Exception('The item handling flags requested by the client are not supported')
+        elif 'SlotLocked' in errors:
+            ctx.disconnected_intentionally = True
+            raise Exception('This slot is still locked by SlotLock. '
+                            'You can connect once someone finds its unlock item, or the host unlocks it.')
         # last to check, recoverable problem
         elif 'InvalidPassword' in errors:
             logger.error('Invalid password')
