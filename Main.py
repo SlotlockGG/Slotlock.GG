@@ -352,7 +352,9 @@ def main(args, seed=None, baked_server_options: dict[str, object] | None = None,
                     "precollected_items": precollected_items,
                     "precollected_hints": precollected_hints,
                     "version": (core_version_tuple.major, core_version_tuple.minor, core_version_tuple.build),
-                    "world_versions": {game_world.game: game_world.world_version.as_simple_string()
+                    # the class attribute holds the manifest's Version; some worlds (EarthBound) overwrite
+                    # world_version on the instance with a string of their own
+                    "world_versions": {game_world.game: type(game_world).world_version.as_simple_string()
                                        for game_world in multiworld.worlds.values()},
                     "tags": ["AP"],
                     "minimum_versions": minimum_versions,
