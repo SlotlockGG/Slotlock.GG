@@ -57,7 +57,8 @@ class TestRoomHostControls(TestBase):
         self.assertIn("download the .archipelago file", html)
         self.assertIn("pasta-ap.ch", html)
         self.assertEqual(html.count("Unlock Slot</button>"), 1)  # Bob; Alice is already unlocked
-        self.assertIn("Unlocked</span>", html)
+        self.assertEqual(html.count('class="slot-unlocked">Unlocked</span>'), 1)  # Alice
+        self.assertEqual(html.count('class="slot-locked">Locked</span>'), 1)  # Bob
         self.assertIn("/unlock_slot", html)
         self.assertEqual(html.count("Ban from DeathLink</button>"), 1)  # Alice; not the SlotLock slot
         self.assertEqual(html.count("Allow DeathLink</button>"), 1)  # Bob
@@ -68,6 +69,27 @@ class TestRoomHostControls(TestBase):
         self.assertNotIn("Unlock Slot", html)
         self.assertNotIn("DeathLink</button>", html)
         self.assertIn("pasta-ap.ch", html)
+
+    def test_everyone_sees_which_slots_are_unlocked(self) -> None:
+        html = self.page(uuid4())
+        self.assertIn("<th>SlotLock</th>", html)
+        self.assertEqual(html.count('class="slot-unlocked">Unlocked</span>'), 1)  # Alice
+        self.assertEqual(html.count('class="slot-locked">Locked</span>'), 1)  # Bob
+
+    def test_no_slotlock_column_without_slotlock(self) -> None:
+        from WebHostLib.models import Room, Seed, Slot
+        data = {"slot_info": {ALICE: NetworkSlot("Alice", "Clique", SlotType.player)},
+                "slot_data": {ALICE: {}}, "precollected_items": {}, "world_versions": {}}
+        with db_session:
+            seed = Seed(multidata=bytes([3]) + zlib.compress(pickle.dumps(data)), owner=self.host)
+            Slot(player_id=ALICE, player_name="Alice", game="Clique", seed=seed)
+            room = Room(seed=seed, owner=self.host, tracker=uuid4(), last_port=38282)
+            room_id = room.id
+        from WebHostLib import to_url
+        html = self.as_session(uuid4()).get(f"/room/{to_url(room_id)}?update",
+                                            headers={"User-Agent": "Mozilla"}).get_data(as_text=True)
+        self.assertIn("Alice", html)
+        self.assertNotIn("<th>SlotLock</th>", html)
 
     def test_only_the_host_downloads_the_archipelago_file(self) -> None:
         response = self.as_session(self.host).get(f"/room/{self.room_url}/archipelago")

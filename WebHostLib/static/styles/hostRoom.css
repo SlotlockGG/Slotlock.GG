@@ -117,3 +117,13 @@
     background-color: #167D8D;
     color: #EEEEEE;
 }
+
+#host-room .slot-unlocked{
+    color: #7DDB8B;
+    white-space: nowrap;
+}
+
+#host-room .slot-locked{
+    color: #E8A0A0;
+    white-space: nowrap;
+}

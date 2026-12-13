@@ -6,7 +6,7 @@
         {{ caller() }}
     </ul>
 {%- endmacro %}
-{% macro list_patches_room(room, world_versions, is_owner=False, host_controls=None) %}
+{% macro list_patches_room(room, world_versions, is_owner=False, host_controls=None, slotlock_status=None) %}
     {% if room.seed.slots %}
         <table id="slots-table">
             <thead>
@@ -17,6 +17,7 @@
                     <th>Version</th>
                     <th>Download Link</th>
                     <th>Tracker Page</th>
+                    {% if slotlock_status %}<th>SlotLock</th>{% endif %}
                     {% if is_owner %}<th>Slot Password</th><th>Host</th>{% endif %}
                 </tr>
             </thead>
@@ -100,6 +101,17 @@
                         <a href="https://youraveragelink.github.io/SS-Randomizer-Tracker" target="_blank" rel="noopener noreferrer">Web Auto Tracker</a>
                         {% endif %}
                     </td>
+                    {% if slotlock_status %}
+                    <td>
+                        {% if patch.player_id in slotlock_status %}
+                            {% if slotlock_status[patch.player_id] %}
+                                <span class="slot-unlocked">Unlocked</span>
+                            {% else %}
+                                <span class="slot-locked">Locked</span>
+                            {% endif %}
+                        {% endif %}
+                    </td>
+                    {% endif %}
                     {% if is_owner %}
                     <td>
                         <button type="button" class="reset-slot-password" data-player="{{ patch.player_name }}"
@@ -109,9 +121,7 @@
                     </td>
                     <td>
                         {% if host_controls and patch.player_id in host_controls.slotlock %}
-                            {% if host_controls.slotlock[patch.player_id] %}
-                                <span class="slot-unlocked">Unlocked</span>
-                            {% else %}
+                            {% if not host_controls.slotlock[patch.player_id] %}
                                 <button type="button" class="reset-slot-password" data-player="{{ patch.player_name }}"
                                         onclick="runHostCommand(this, '/unlock_slot', 'Unlock the slot of {name}? They can connect and play once it is unlocked.')"
                                         data-tooltip="Send this slot's SlotLock unlock item, so the player can connect and play.">

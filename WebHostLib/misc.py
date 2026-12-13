@@ -381,22 +381,27 @@ def host_room(room: UUID):
     multidata = Context.decompress(room.seed.multidata) if room.seed.slots else {}
     world_versions = multidata.get("world_versions", {})
     is_owner = room.owner == session["_id"]
+    save = _room_save(room) if multidata else {}
     return render_template("hostRoom.html", room=room, should_refresh=should_refresh, get_log=get_log,
                            world_versions=world_versions, is_owner=is_owner,
-                           host_controls=_host_controls(room, multidata) if is_owner and multidata else None)
+                           slotlock_status=_slotlock_status(multidata, save) if multidata else {},
+                           host_controls=_host_controls(multidata, save) if is_owner and multidata else None)
 
 
 SLOTLOCK_UNLOCK_ID_OFFSET = 1001  # SlotLock's item "Unlock <player>" has the ID <player's slot> + 1001
 
 
-def _host_controls(room: Room, multidata: Dict[str, Any]) -> Dict[str, Any]:
-    """What the host's buttons in the slots table show: each slot SlotLock locks, whether it's unlocked yet, and the
-    slots whose DeathLink the host turned off. Read from the room's last save, so it can lag a few seconds."""
+def _room_save(room: Room) -> Dict[str, Any]:
+    """The room's last save. The server writes it every few seconds, so what's read from it can lag a little."""
     from Utils import restricted_loads
     try:
-        save = restricted_loads(room.multisave) if room.multisave else {}
+        return restricted_loads(room.multisave) if room.multisave else {}
     except Exception:
-        save = {}
+        return {}
+
+
+def _slotlock_status(multidata: Dict[str, Any], save: Dict[str, Any]) -> Dict[int, bool]:
+    """Each slot SlotLock locks, and whether it's unlocked yet. Empty when the room has no SlotLock."""
     received = save.get("received_items", {})
     slot_info = multidata.get("slot_info", {})
     slot_by_name = {info.name: slot for slot, info in slot_info.items()}
@@ -411,8 +416,14 @@ def _host_controls(room: Room, multidata: Dict[str, Any]) -> Dict[str, Any]:
             slot = slot_by_name.get(name)
             if slot is not None:
                 locked[slot] = locked.get(slot, True) and slot + SLOTLOCK_UNLOCK_ID_OFFSET in got
+    return locked
+
+
+def _host_controls(multidata: Dict[str, Any], save: Dict[str, Any]) -> Dict[str, Any]:
+    """What the host's buttons in the slots table show: the SlotLock status of each locked slot, and the slots whose
+    DeathLink the host turned off."""
     return {
-        "slotlock": locked,
+        "slotlock": _slotlock_status(multidata, save),
         "deathlink_off": {slot for team, slot in save.get("deathlink_banned", ()) if team == 0},
     }
 
