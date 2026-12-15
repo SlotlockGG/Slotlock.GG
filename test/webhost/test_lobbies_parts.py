@@ -62,6 +62,15 @@ class TestFiles(unittest.TestCase):
         with self.assertRaises(files.FileProblem):
             files.read_apworld(b"not a zip", "x.apworld")
 
+    def test_manual_apworld_uses_game_json(self) -> None:
+        from WebHostLib.lobbies import files
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr("manual_w101_garbo/__init__.py", "class ManualWorld(World):\n    game: str = \"Manual\"\n")
+            archive.writestr("manual_w101_garbo/data/game.json", json.dumps({"game": "W101", "creator": "Garbo"}))
+        info = files.read_apworld(buffer.getvalue(), "manual_w101_garbo.apworld")
+        self.assertEqual(info.game, "Manual_W101_Garbo")
+
 
 class TestExtraSlots(unittest.TestCase):
     def test_slotlock_locks_everyone(self) -> None:

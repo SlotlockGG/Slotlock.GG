@@ -132,6 +132,8 @@ def read_apworld(data: bytes, filename: str) -> WorldInfo:
                 game = manifest.get("game") if isinstance(manifest.get("game"), str) else None
                 version = str(manifest["world_version"]) if manifest.get("world_version") else None
         if not game:
+            game = _manual_game(archive, module, names)
+        if not game:
             game = _game_from_source(archive, module, names)
     if not game:
         raise FileProblem(f"Couldn't tell which game {filename} is for. "
@@ -140,6 +142,22 @@ def read_apworld(data: bytes, filename: str) -> WorldInfo:
 
 
 _GAME_ASSIGNMENT = re.compile(r"""^\s+game\s*(?::\s*[\w\[\]."']+\s*)?=\s*["']([^"'\n]+)["']""", re.MULTILINE)
+
+
+def _manual_game(archive: zipfile.ZipFile, module: str, names: list[str]) -> str | None:
+    # Manual worlds name their game "Manual_<game>_<creator>" from data/game.json; the code only says "Manual".
+    if f"{module}/data/game.json" not in names:
+        return None
+    try:
+        table = json.loads(archive.read(f"{module}/data/game.json"))
+    except ValueError:
+        return None
+    if not isinstance(table, dict):
+        return None
+    game, creator = table.get("game"), table.get("creator", table.get("player"))
+    if isinstance(game, str) and isinstance(creator, str) and game and creator:
+        return f"Manual_{game}_{creator}"
+    return None
 
 
 def _game_from_source(archive: zipfile.ZipFile, module: str, names: list[str]) -> str | None:
