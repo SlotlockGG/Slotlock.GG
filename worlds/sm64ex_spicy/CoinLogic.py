@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 from BaseClasses import CollectionState
 from rule_builder.rules import And, False_, Or, Rule, True_
 
-from .RuleBuilder import CoinEvaluation, CoinSourceTrace, HasUnlock
+from .RuleBuilder import CoinEvaluation, CoinSourceTrace, HasUnlock, LogicTrick
 
 if TYPE_CHECKING:
     from . import SM64World
@@ -20,6 +20,11 @@ if TYPE_CHECKING:
 CoinTraceEvaluator = Callable[[CollectionState, int, int], CoinEvaluation]
 _coin_rule_context: ContextVar[tuple[CollectionState, int, str] | None] = ContextVar(
     "sm64_coin_rule_context", default=None)
+
+SSL_UPPER_PYRAMID_ENTRANCE_RULE = (
+    "TJ+WC+GP | CANN+WC+GP | "
+    "logic_ssl_pillars_shell | logic_ssl_pillars_side_flip_or_kick"
+)
 
 
 def _coin_trace(
@@ -39,12 +44,30 @@ def _coin_trace(
     context = _coin_rule_context.get()
     if context is not None:
         state, player, course_name = context
+        # Count sources only when their physical region is reachable.  The
+        # aggregate coin-count region can be entered from several sub-areas,
+        # but that must never expose coins in a different area of the course.
+        from .CoinChecks import COIN_SOURCE_DEFAULT_REGION_NAMES, COIN_SOURCE_METHOD_REGION_NAMES
+
+        source_region = COIN_SOURCE_METHOD_REGION_NAMES.get(
+            source_id, COIN_SOURCE_DEFAULT_REGION_NAMES.get(course_name))
+        physical_region_available = (
+            source_region is None
+            or state.can_reach(source_region, "Region", player)
+        )
+        original_available = original_available and physical_region_available
+        available = available and physical_region_available
         requirement_rule = get_coin_requirement_rule(course_name, source_id, state, player)
         if requirement_rule is not None:
             rule_available = requirement_rule(state)
-            available = rule_available
+            available = rule_available and physical_region_available
     if counted is None:
         counted = available and original_available
+    else:
+        # Route selection happens before the shared physical-region and
+        # declarative-rule context is applied. A selected route cannot remain
+        # counted after either later constraint makes it unavailable.
+        counted = counted and available and original_available
     return CoinSourceTrace(
         source_id, label, coins, counted, available, children, red_coin_ids,
         max_coins, reachable_red_coin_ids_when_uncounted, requirement_rule)
@@ -85,42 +108,32 @@ class CoinTraceBuilder:
     ) -> None:
         self.add(source_id, label, coins, available, counted=counted)
 
-    def add_route(
+    def add_sources(
             self,
-            route_id: str,
-            label: str,
+            _group_id: str,
+            _label: str,
             available: bool,
             sources: tuple[CoinSourceTrace, ...],
             *,
             selected: bool = True,
     ) -> None:
         counted = available and selected
-        source_traces = tuple(
+        source_traces = (
             _coin_trace(
                 source.source_id,
                 source.label,
                 source.coins,
                 available and source.available,
-                counted=counted and source.available,
+                counted=counted and source.counted,
                 children=source.children,
                 red_coin_ids=source.red_coin_ids,
             )
             for source in sources
         )
-        route_coins = sum(
-            source.coins for source in sources
-            if counted and source.available
-        )
-        if counted:
-            self.reachable_coins += route_coins
-
-        displayed_coins = sum(
-            source.coins for source in sources
-            if source.available or not available
-        )
-        self.children.append(_coin_trace(
-            route_id, label, displayed_coins, available,
-            counted=counted, children=source_traces))
+        for source in source_traces:
+            self.children.append(source)
+            if source.counted:
+                self.reachable_coins += source.coins
 
     def evaluation(self, reachable_coins: int | None = None) -> CoinEvaluation:
         if reachable_coins is None:
@@ -152,25 +165,24 @@ def coin_source(
         children=children, red_coin_ids=red_coin_ids)
 
 
-def coin_route(
-        source_id: str,
-        label: str,
+def coin_sources(
+        _group_id: str,
+        _label: str,
         available: bool,
         selected: bool,
         children: tuple[CoinSourceTrace, ...],
-) -> CoinSourceTrace:
-    route_coins = sum(
-        child.coins
+) -> tuple[CoinSourceTrace, ...]:
+    return tuple(
+        _coin_trace(
+            child.source_id,
+            child.label,
+            child.coins,
+            available and child.available,
+            counted=available and selected and child.counted,
+            children=child.children,
+            red_coin_ids=child.red_coin_ids,
+        )
         for child in children
-        if (child.counted if selected else child.available)
-    )
-    return coin_source(
-        source_id,
-        label,
-        route_coins,
-        available,
-        counted=available and selected,
-        children=children,
     )
 
 
@@ -236,11 +248,11 @@ def evaluate_bob_omb_battlefield_coins(
         coin_source("main_horizontal_coin_lines", "Three horizontal coin lines", 15,
                 has_horizontal_coin_lines),
         coin_source("main_wooden_posts", "Five wooden posts", 25, has_wooden_posts),
-        coin_source("flowerbed_coin_ring", "Coin ring around the flowerbed", 8,
+        coin_source("flowerbed_coin_ring", "Flowerbed Coin Ring", 8,
                 has_horizontal_coin_rings),
         coin_source("main_bob_ombs", "Twelve Bob-ombs", 12, has_bob_ombs),
         coin_source("main_goombas", "Eleven Goombas", 11, has_goombas),
-        coin_source("main_red_coins", "Seven Red Coins outside the island", 14, has_red_coins,
+        coin_source("main_red_coins", "Seven Red Coins in the main area", 14, has_red_coins,
                     red_coin_ids=frozenset(range(1, 8))),
         coin_source("main_koopa_troopa", "Koopa Troopa", 5, has_koopa_troopa),
     ]
@@ -255,81 +267,23 @@ def evaluate_bob_omb_battlefield_coins(
 
     has_full_trick_route = has_island and Rules.can_use_logic_trick(
         state, player, "logic_bob_mario_wings_to_the_sky_without_cannon", target_name)
+    has_visible_markers = (
+        bool(state.multiworld.worlds[player].options.trigger_sparkles.value)
+        or has_single_yellow_coins
+        or has_vertical_coin_rings
+        or Rules.can_use_logic_trick(
+            state, player, "logic_bob_mario_wings_without_coin_markers", target_name)
+    )
     has_cannon_route = (
         has_island
         and has_cannon
-        and state.can_reach(f"{level_name} - Mario Wings to the Sky", "Location", player)
+        and has_visible_markers
+        and (
+            Rules.has_wing_cap(state, player, level_name)
+            or Rules.can_use_logic_trick(
+                state, player, "logic_bob_mario_wings_capless", target_name)
+        )
     )
-    selected_route = (
-        "without_cannon" if has_full_trick_route
-        else "cannon" if has_cannon_route
-        else "partial"
-    )
-
-    full_trick_children = (
-        coin_source(
-            "island_full_trick_vertical_ring_coins",
-            "Remaining vertical-ring coins above the island",
-            37,
-            has_full_trick_route and has_vertical_coin_rings,
-            counted=selected_route == "without_cannon" and has_full_trick_route and has_vertical_coin_rings,
-        ),
-        coin_source(
-            "island_full_trick_ring_center_coins",
-            "Yellow coins in the centers of the island rings",
-            5,
-            has_full_trick_route and has_single_yellow_coins,
-            counted=selected_route == "without_cannon" and has_full_trick_route and has_single_yellow_coins,
-        ),
-        coin_source(
-            "island_full_trick_red_coin",
-            "Island Red Coin",
-            2,
-            has_full_trick_route and has_red_coins,
-            counted=selected_route == "without_cannon" and has_full_trick_route and has_red_coins,
-            red_coin_ids=frozenset({8}),
-        ),
-    )
-    traces.append(coin_route(
-        "island_without_cannon_route",
-        "Mario Wings to the Sky without Cannon route",
-        has_full_trick_route,
-        selected_route == "without_cannon",
-        full_trick_children,
-    ))
-
-    cannon_children = (
-        coin_source(
-            "island_cannon_vertical_ring_coins",
-            "Remaining vertical-ring coins reached with the cannon",
-            37,
-            has_cannon_route and has_vertical_coin_rings,
-            counted=selected_route == "cannon" and has_cannon_route and has_vertical_coin_rings,
-        ),
-        coin_source(
-            "island_cannon_ring_center_coins",
-            "Yellow coins in the centers of the island rings",
-            5,
-            has_cannon_route and has_single_yellow_coins,
-            counted=selected_route == "cannon" and has_cannon_route and has_single_yellow_coins,
-        ),
-        coin_source(
-            "island_cannon_red_coin",
-            "Island Red Coin reached while flying from the cannon",
-            2,
-            has_cannon_route and has_red_coins,
-            counted=selected_route == "cannon" and has_cannon_route and has_red_coins,
-            red_coin_ids=frozenset({8}),
-        ),
-    )
-    traces.append(coin_route(
-        "island_cannon_route",
-        "Mario Wings to the Sky cannon route",
-        has_cannon_route,
-        selected_route == "cannon",
-        cannon_children,
-    ))
-
     has_island_red_coin_movement = any(
         Rules.has_action(state, player, action, level_name)
         for action in ("Climb", "Side Flip", "Backflip", "Triple Jump")
@@ -338,6 +292,8 @@ def evaluate_bob_omb_battlefield_coins(
         state, player, "logic_bob_island_red_coin_with_ground_pound", target_name)
     has_island_koopa_shell = Rules.can_use_logic_trick(
         state, player, "logic_bob_island_koopa_shell", target_name)
+    has_island_koopa_shell_wing_cap = Rules.can_use_logic_trick(
+        state, player, "logic_bob_island_koopa_shell_wing_cap", target_name)
     has_first_ring_jump = any(
         Rules.has_action(state, player, action, level_name)
         for action in ("Side Flip", "Backflip", "Triple Jump")
@@ -346,28 +302,42 @@ def evaluate_bob_omb_battlefield_coins(
         Rules.has_wing_cap(state, player, level_name)
         and Rules.has_action(state, player, "Triple Jump", level_name)
     )
-    partial_route_available = has_island and selected_route == "partial"
-    partial_children = (
+    has_complete_flight_route = has_full_trick_route or has_cannon_route
+    traces.extend((
         coin_source(
             "island_partial_flight_ring_coins",
-            "Four complete vertical rings reached with Wing Cap and Triple Jump",
-            32,
-            partial_route_available and has_wing_cap_flight and has_vertical_coin_rings,
+            "Three complete airborne vertical rings reached with Wing Cap and Triple Jump",
+            24,
+            has_vertical_coin_rings and (
+                has_complete_flight_route or (has_island and has_wing_cap_flight)
+            ),
+        ),
+        coin_source(
+            "island_highest_flight_ring_coins",
+            "Highest vertical ring reached with the cannon",
+            8,
+            has_vertical_coin_rings and has_complete_flight_route,
         ),
         coin_source(
             "island_partial_flight_center_coins",
             "Four ring-center coins reached with Wing Cap and Triple Jump",
             4,
-            partial_route_available and has_wing_cap_flight and has_single_yellow_coins,
+            has_single_yellow_coins and (
+                has_complete_flight_route or (has_island and has_wing_cap_flight)
+            ),
         ),
         coin_source(
             "island_partial_red_coin",
             "Island Red Coin reached with movement, Ground Pound trick, or Koopa Shell trick",
             2,
-            partial_route_available and has_red_coins and (
-                has_island_red_coin_movement
-                or has_island_red_coin_ground_pound
-                or has_island_koopa_shell
+            has_red_coins and (
+                has_complete_flight_route
+                or (has_island and (
+                    has_island_red_coin_movement
+                    or has_island_red_coin_ground_pound
+                    or has_island_koopa_shell
+                    or has_island_koopa_shell_wing_cap
+                ))
             ),
             red_coin_ids=frozenset({8}),
         ),
@@ -375,30 +345,25 @@ def evaluate_bob_omb_battlefield_coins(
             "island_partial_first_ring_three_coins",
             "Three additional first-ring coins reached by jumping",
             3,
-            partial_route_available and has_vertical_coin_rings and (
-                has_first_ring_jump or has_island_red_coin_ground_pound
+            has_vertical_coin_rings and (
+                has_complete_flight_route
+                or (has_island and (has_first_ring_jump or has_island_red_coin_ground_pound))
             ),
         ),
         coin_source(
             "island_partial_first_ring_two_coins",
             "Two additional first-ring coins requiring a movement jump",
             2,
-            partial_route_available and has_vertical_coin_rings and has_first_ring_jump,
+            has_vertical_coin_rings and (
+                has_complete_flight_route or (has_island and has_first_ring_jump)
+            ),
         ),
         coin_source(
-            "island_partial_triple_jump_coin",
-            "Single island coin reached with Triple Jump",
+            "island_highest_ring_center_coin",
+            "Highest ring-center coin reached with the cannon",
             1,
-            partial_route_available and has_single_yellow_coins
-            and Rules.has_action(state, player, "Triple Jump", level_name),
+            has_single_yellow_coins and has_complete_flight_route,
         ),
-    )
-    traces.append(coin_route(
-        "island_partial_route",
-        "Partial island coin routes",
-        has_island,
-        selected_route == "partial" and has_island,
-        partial_children,
     ))
     return coin_evaluation(traces, 146)
 
@@ -441,30 +406,32 @@ def evaluate_whomps_fortress_coins(
         "Whomps", f"{level_name} - Whomps")
     has_thwomp = Rules.has_unlock(
         state, player, "enemy_unlocks",
-        "Thwomp", f"{level_name} - Thwomp")
+        "Thwomps and Grindels", f"{level_name} - Thwomps")
 
     traces = [
         coin_source("start_throwable_cork_boxes", "Two throwable cork boxes", 6,
                 has_throwable_cork_boxes),
-        coin_source("start_flower_coin_ring", "Coin ring around the starting flower", 8,
+        coin_source("start_flower_coin_ring", "Flower Patch Coin Ring", 8,
                 has_horizontal_coin_rings),
-        coin_source("start_coin_line", "Coin line near the beginning", 5,
+        coin_source("start_coin_line", "Dirt Ramp Coin Line", 5,
                 has_horizontal_coin_lines),
-        coin_source("falling_bridge_coin_line", "Coin line past the falling bridge", 5,
+        coin_source("falling_bridge_coin_line", "Cannon Coin Line", 5,
                 has_horizontal_coin_lines),
         coin_source("rotating_plank_coins", "Coins around the rotating plank", 4,
                 has_single_yellow_coins),
-        coin_source("water_slope_coin_line", "Coin line on the slope from the water", 5,
+        coin_source("water_slope_coin_line", "Narrow Plank Coin Line", 5,
                 has_horizontal_coin_lines),
-        coin_source("water_coin_ring", "Coin ring in the water", 8, has_horizontal_coin_rings),
-        coin_source("buddy_coin_line", "Coin line near the Bob-omb Buddy", 5,
+        coin_source("water_coin_ring", "Water Coin Ring", 8, has_horizontal_coin_rings),
+        coin_source("buddy_coin_line", "Stone Ramp Coin Line", 5,
                 has_horizontal_coin_lines),
-        coin_source("whomp_jump_coins", "Coins from jumping on two Whomps", 10, has_whomps),
-        coin_source("piranha_plant_coins", "Three Piranha Plants", 15, has_piranha_plants),
+        coin_source("whomp_jump_coins", "Whomp Coins 1-5", 10, has_whomps),
+        coin_source("piranha_plant_coins", "Three named Piranha Plants", 15, has_piranha_plants),
         coin_source("initial_red_coins", "Five initially reachable Red Coins", 10, has_red_coins,
                     red_coin_ids=frozenset(range(1, 6))),
-        coin_source("thwomp_red_coin", "Red Coin on the Thwomp", 2,
-                has_red_coins and has_thwomp, red_coin_ids=frozenset({6})),
+        coin_source("thwomp_red_coin", "Thwomp Red Coin", 2,
+                has_red_coins and (
+                    has_thwomp or Rules.has_action(state, player, "Triple Jump", level_name)
+                ), red_coin_ids=frozenset({6})),
     ]
 
     has_moveless_wild_blue_route = (
@@ -490,12 +457,12 @@ def evaluate_whomps_fortress_coins(
     wild_blue_children = (
         coin_source(
             "wild_blue_coin_ring",
-            "Coin ring above Shoot into the Wild Blue",
+            "Shoot into the Wild Blue Coin Ring",
             8,
             can_reach_wild_blue_coins and has_horizontal_coin_rings,
         ),
     )
-    traces.append(coin_route(
+    traces.extend(coin_sources(
         "wild_blue_route",
         "Shoot into the Wild Blue coin route",
         can_reach_wild_blue_coins,
@@ -505,12 +472,12 @@ def evaluate_whomps_fortress_coins(
 
     has_ground_pound = Rules.has_action(state, player, "Ground Pound", level_name)
     ground_pound_children = (
-        coin_source("whomp_ground_pound_coins", "Ground Pound bonus from two Whomps", 10,
+        coin_source("whomp_ground_pound_coins", "Whomp Coins 6-10", 10,
                 has_ground_pound and has_whomps),
         coin_source("blue_coin_block", "Blue Coin Block", 20,
                 has_ground_pound and has_blue_coin_block),
     )
-    traces.append(coin_route(
+    traces.extend(coin_sources(
         "ground_pound_sources",
         "Ground Pound coin sources",
         has_ground_pound,
@@ -520,14 +487,14 @@ def evaluate_whomps_fortress_coins(
 
     has_top = state.can_reach(f"{level_name} - Top", "Region", player)
     top_children = (
-        coin_source("top_floating_isle_ring", "Coin ring on the floating isle", 8,
+        coin_source("top_floating_isle_ring", "Floating Isle Coin Ring", 8,
                 has_top and has_horizontal_coin_rings),
-        coin_source("top_floating_arrow", "Coin arrow above the fortress", 8,
+        coin_source("top_floating_arrow", "Coin Arrow", 8,
                 has_top and has_coin_arrows),
         coin_source("top_red_coins", "Two Red Coins at the top", 4,
                 has_top and has_red_coins, red_coin_ids=frozenset({7, 8})),
     )
-    traces.append(coin_route(
+    traces.extend(coin_sources(
         "top_region_sources",
         "Whomp's Fortress Top sources",
         has_top,
@@ -581,17 +548,20 @@ def evaluate_jolly_roger_bay_coins(
     traces = [
         coin_source("start_three_coin_block", "Three-Coin Block near the start", 3,
                 has_three_coin_block),
-        coin_source("clam_vertical_coin_ring", "Vertical coin ring near the clams", 8,
+        coin_source("clam_vertical_coin_ring", "Jet Stream Vertical Coin Ring", 8,
                 has_vertical_coin_rings),
         coin_source("tall_spike_coin_ring", "Coin ring around the tall spike", 8,
                 has_horizontal_coin_rings),
-        coin_source("purple_switch_lower_coin_line", "Lower part of the Purple Switch coin line", 3,
-                has_vertical_coin_lines),
-        coin_source("jet_stream_coin_ring", "Coin ring near the jet stream", 8,
+        coin_source("vertical_coin_line", "Lower four coins in the Vertical Coin Line", 4,
+                    has_vertical_coin_lines),
+        coin_source("vertical_coin_line_top", "Top coin in the Vertical Coin Line", 1,
+                    has_vertical_coin_lines and (
+                        has_upper or Rules.has_action(state, player, "Triple Jump", level_name))),
+        coin_source("jet_stream_coin_ring", "Treasure Cave Coin Ring", 8,
                 has_horizontal_coin_rings),
-        coin_source("cave_chest_coin_ring", "Coin ring near the cave treasure chests", 8,
+        coin_source("cave_chest_coin_ring", "Clam Coin Ring", 8,
                 has_horizontal_coin_rings),
-        coin_source("main_goombas", "Three Goombas", 3, has_goombas),
+        coin_source("main_goombas", "Three Treasure Cave Goombas", 3, has_goombas),
         coin_source("lower_red_coins", "Four initially reachable Red Coins", 8, has_red_coins,
                     red_coin_ids=frozenset(range(1, 5))),
     ]
@@ -605,7 +575,7 @@ def evaluate_jolly_roger_bay_coins(
         coin_source("pillar_red_coin", "Red Coin on the stone pillar", 2,
                 has_pillar_route and has_red_coins, red_coin_ids=frozenset({5})),
     )
-    traces.append(coin_route(
+    traces.extend(coin_sources(
         "pillar_red_coin_route",
         "Stone pillar Red Coin route",
         has_pillar_route,
@@ -619,12 +589,6 @@ def evaluate_jolly_roger_bay_coins(
         or Rules.has_purple_switches(state, player, level_name)
     )
     upper_children = (
-        coin_source(
-            "purple_switch_upper_coin_line",
-            "Upper part of the Purple Switch coin line",
-            2,
-            has_upper and has_vertical_coin_lines,
-        ),
         coin_source(
             "raised_ship_approach_coin_lines",
             "Coin lines leading to the raised ship",
@@ -647,7 +611,7 @@ def evaluate_jolly_roger_bay_coins(
             red_coin_ids=frozenset({6}),
         ),
     )
-    traces.append(coin_route(
+    traces.extend(coin_sources(
         "upper_region_sources",
         "Jolly Roger Bay Upper sources",
         has_upper,
@@ -701,29 +665,34 @@ def evaluate_cool_cool_mountain_coins(
     has_spindrifts = Rules.has_unlock(
         state, player, "enemy_unlocks",
         "Spindrifts", f"{level_name} - Spindrifts")
+    can_reach_slide = state.can_reach(
+        "Cool, Cool Mountain - Secret Slide", "Region", player)
+    can_reach_main = state.can_reach(level_name, "Region", player)
 
     traces = [
         coin_source("penguin_slide_yellow_coins", "Individual coins on the Penguin Slide", 27,
-                has_single_yellow_coins),
+                can_reach_slide and has_single_yellow_coins),
         coin_source("penguin_slide_coin_lines", "Nine coin lines on the Penguin Slide", 45,
-                has_horizontal_coin_lines),
+                can_reach_slide and has_horizontal_coin_lines),
         coin_source("chimney_vertical_coin_line", "Vertical coin line into the chimney", 5,
-                has_vertical_coin_lines),
-        coin_source("main_mountain_coin_lines", "Four coin lines on the main mountain route", 20,
-                has_horizontal_coin_lines),
-        coin_source("standard_mr_blizzard", "Defeatable Mr. Blizzard", 3, has_mr_blizzards),
-        coin_source("main_spindrifts", "Three Spindrifts on the main route", 9, has_spindrifts),
-        coin_source("red_coins", "Eight Red Coins", 16, has_red_coins,
+                can_reach_main and has_vertical_coin_lines),
+        coin_source("main_mountain_coin_lines", "Four Snowman Slide coin lines", 20,
+                can_reach_main and has_horizontal_coin_lines),
+        coin_source("standard_mr_blizzard", "Mr. Blizzard", 3,
+                can_reach_main and has_mr_blizzards),
+        coin_source("main_spindrifts", "Three Spindrifts on the main route", 9,
+                can_reach_main and has_spindrifts),
+        coin_source("red_coins", "Eight Red Coins", 16, can_reach_main and has_red_coins,
                     red_coin_ids=frozenset(range(1, 9))),
         coin_source("slide_blue_coin", "Blue Coin at the start of the slide", 5,
-                has_single_blue_coin),
+                can_reach_slide and has_single_blue_coin),
     ]
 
     has_cannon = state.has(f"{level_name} - Cannon Unlock", player)
     has_spin_jump_route = Rules.can_use_logic_trick(
         state, player, "logic_ccm_wall_kicks_will_work_spin_jump", target_name)
-    has_wall_kicks_route = has_cannon or has_spin_jump_route
-    route_children: list[CoinSourceTrace] = [
+    has_wall_kicks_route = can_reach_main and (has_cannon or has_spin_jump_route)
+    traces.extend([
         coin_source(
             "wall_kicks_coin_arrow",
             "Coin arrow near Wall Kicks Will Work",
@@ -736,39 +705,14 @@ def evaluate_cool_cool_mountain_coins(
             6,
             has_wall_kicks_route and has_spindrifts,
         ),
-    ]
-    route_total = sum(child.coins for child in route_children if child.counted)
-    loses_spindrift_coins = (
-        has_wall_kicks_route
-        and has_spindrifts
-        and not has_cannon
-        and not Rules.permanent_coin_collection_enabled(state, player)
-    )
-    if loses_spindrift_coins:
-        route_total -= 3
-        route_children.append(coin_source(
-            "wall_kicks_spindrift_route_loss",
-            "Three Spindrift coins left behind when using the Spin Jump route",
-            3,
-            False,
-            counted=False,
-        ))
-    traces.append(coin_source(
-        "wall_kicks_route",
-        "Wall Kicks Will Work coin route"
-        + (" after its three-coin route loss" if loses_spindrift_coins else ""),
-        route_total,
-        has_wall_kicks_route,
-        counted=has_wall_kicks_route,
-        children=tuple(route_children),
-    ))
+    ])
 
     has_ground_pound = Rules.has_action(state, player, "Ground Pound", level_name)
     traces.append(coin_source(
         "blue_coin_block",
         "Blue Coin Block",
         10,
-        has_blue_coin_block and has_ground_pound,
+        can_reach_main and has_blue_coin_block and has_ground_pound,
     ))
     return coin_evaluation(traces, 154)
 
@@ -781,7 +725,6 @@ def evaluate_big_boos_haunt_coins(
     from . import Rules
 
     level_name = "Big Boo's Haunt"
-    target_name = f"{level_name} - Coins Star"
     has_red_coins = Rules.has_unlock(
         state, player, "coin_object_unlocks",
         "Red Coins", f"{level_name} - Red Coins")
@@ -809,17 +752,9 @@ def evaluate_big_boos_haunt_coins(
     has_scuttlebugs = Rules.has_unlock(
         state, player, "enemy_unlocks",
         "Scuttlebugs", f"{level_name} - Scuttlebugs")
-    has_normal_third_floor_route = (
-        Rules.has_action(state, player, "Wall Kick", level_name)
-        and Rules.has_action(state, player, "Ledge Grab", level_name)
-    )
-    has_wall_kick_third_floor_trick = Rules.can_use_logic_trick(
-        state, player, "logic_bbh_third_floor_wall_kick", target_name)
-    has_bookend_third_floor_trick = Rules.can_use_logic_trick(
-        state, player, "logic_bbh_third_floor_side_flip", target_name)
 
     traces = [
-        coin_source("mansion_ten_coin_block", "Ten-Coin Block behind the mansion", 10,
+        coin_source("mansion_ten_coin_block", "10-Coin Block behind the mansion", 10,
                 has_ten_coin_block),
         coin_source("shed_breakable_coin_boxes", "Two breakable coin boxes near the shed", 6,
                 has_breakable_coin_boxes),
@@ -829,8 +764,18 @@ def evaluate_big_boos_haunt_coins(
         coin_source("main_mr_is", "Two Mr. Is", 10, has_mr_is),
         coin_source("main_bookend", "Flying Bookend on the first floor", 5,
                 has_flying_bookends),
-        coin_source("first_floor_red_coins", "Four first-floor Red Coins", 8, has_red_coins,
-                    red_coin_ids=frozenset(range(1, 5))),
+        coin_source("first_floor_red_coins", "Three readily reachable first-floor Red Coins", 6,
+                    has_red_coins, red_coin_ids=frozenset({1, 2, 4})),
+        coin_source(
+            "first_floor_movement_red_coin",
+            "Bookshelf Red Coin requiring Side Flip, Backflip, Triple Jump, or Wall Kick",
+            2,
+            has_red_coins and any(
+                Rules.has_action(state, player, action, level_name)
+                for action in ("Side Flip", "Backflip", "Triple Jump", "Wall Kick")
+            ),
+            red_coin_ids=frozenset({3}),
+        ),
     ]
 
     has_second_floor = state.can_reach(f"{level_name} - Second Floor", "Region", player)
@@ -852,7 +797,7 @@ def evaluate_big_boos_haunt_coins(
             red_coin_ids=frozenset({8}),
         ),
     )
-    traces.append(coin_route(
+    traces.extend(coin_sources(
         "second_floor_sources",
         "Big Boo's Haunt Second Floor sources",
         has_second_floor,
@@ -876,35 +821,7 @@ def evaluate_big_boos_haunt_coins(
             and Rules.has_action(state, player, "Ground Pound", level_name),
         ),
     ]
-    third_floor_total = sum(child.coins for child in third_floor_children if child.counted)
-    loses_bookend_coins = (
-        has_third_floor
-        and has_flying_bookends
-        and has_bookend_third_floor_trick
-        and not has_normal_third_floor_route
-        and not has_wall_kick_third_floor_trick
-        and not state.multiworld.worlds[player].options.no_despawns.value
-        and not Rules.permanent_coin_collection_enabled(state, player)
-    )
-    if loses_bookend_coins:
-        lost_coins = min(10, third_floor_total)
-        third_floor_total -= lost_coins
-        third_floor_children.append(coin_source(
-            "bookend_third_floor_route_loss",
-            "Third-floor coins offset by Bookend coins left behind below",
-            lost_coins,
-            False,
-            counted=False,
-        ))
-    traces.append(coin_source(
-        "third_floor_sources",
-        "Big Boo's Haunt Third Floor sources"
-        + (" after the Bookend route loss" if loses_bookend_coins else ""),
-        third_floor_total,
-        has_third_floor,
-        counted=has_third_floor,
-        children=tuple(third_floor_children),
-    ))
+    traces.extend(third_floor_children)
 
     traces.append(coin_source(
         "merry_go_round_boos",
@@ -951,104 +868,110 @@ def evaluate_hazy_maze_cave_coins(
     has_swoops = Rules.has_unlock(
         state, player, "enemy_unlocks",
         "Swoops", f"{level_name} - Swoops")
-    has_basic_movement = any(
-        Rules.has_action(state, player, action, level_name)
-        for action in ("Wall Kick", "Ledge Grab", "Backflip", "Side Flip", "Triple Jump")
-    )
     has_long_jump = Rules.has_action(state, player, "Long Jump", level_name)
     has_climb = Rules.has_action(state, player, "Climb", level_name)
     has_checkerboards = Rules.has_checkerboard_platforms(state, player, level_name)
-    has_platform_route = has_basic_movement and (
-        has_basic_movement and has_climb
-        or Rules.can_use_logic_trick(
-            state, player, "logic_hmc_upper_red_coin_area_wall_kick", level_name)
-    )
+    has_mid_red_coin_room = state.can_reach(
+        f"{level_name} - Mid Red Coin Room", "Region", player)
+    has_upper_red_coin_room = state.can_reach(
+        f"{level_name} - Upper Red Coin Room", "Region", player)
+    has_pit_islands_elevator_room = state.can_reach(
+        f"{level_name} - Pit Islands Elevator Room", "Region", player)
 
     traces = [
-        coin_source("start_coin_line", "Coin line right of the start", 5,
+        coin_source("start_coin_line", "Rolling Rocks Coin Line", 5,
                 has_horizontal_coin_lines),
         coin_source("maze_entrance_coin_line", "Coin line before the maze", 5,
                 has_horizontal_coin_lines),
-        coin_source("rolling_rocks_coins", "Coins beside the rolling rocks", 5,
+        coin_source("rolling_rocks_coins", "First Room Coins", 5,
                 has_single_yellow_coins),
-        coin_source("lake_approach_coin_ring", "Coin ring before the underground lake", 8,
-                has_horizontal_coin_rings),
+        coin_source(
+            "lake_approach_coin_ring",
+            "Swimming Beast in the Cavern Star Coin Ring",
+            8,
+            (
+                Rules.has_simple_arbitrary_feature(state, player, "HMC_SWIMMING_BEAST")
+                or Rules.can_use_logic_trick(state, player, "logic_hmc_elevator_clip", level_name)
+            ) and has_horizontal_coin_rings,
+        ),
         coin_source("first_room_scuttlebugs", "Two Scuttlebugs in the first room", 6,
                 has_scuttlebugs),
         coin_source("pit_room_scuttlebug", "Scuttlebug in the pit room", 3, has_scuttlebugs),
-        coin_source("pit_room_swoop", "Swoop in the pit room", 1, has_swoops),
+        coin_source("pit_island_room_swoop", "Pit Island Room Swoop", 1, has_swoops),
         coin_source("red_coin_room_scuttlebugs", "Two Scuttlebugs in the Red Coin room", 6,
                 has_scuttlebugs),
         coin_source("toxic_maze_snufits", "Four Snufits in the toxic maze", 8, has_snufits),
         coin_source("toxic_maze_swoops", "Four Swoops in the toxic maze", 4, has_swoops),
     ]
 
-    basic_movement_children = (
-        coin_source("lower_red_coin_room_coins", "Four lower Red Coins in the Red Coin room", 8,
-                has_basic_movement and has_red_coins, red_coin_ids=frozenset(range(1, 5))),
-        coin_source("red_coin_room_mr_is", "Two Mr. Is in the Red Coin room", 10,
-                has_basic_movement and has_mr_is),
-        coin_source("pit_island_room_swoops", "Two Swoops in the Pit Island elevator room", 2,
-                has_basic_movement and has_swoops),
-    )
-    traces.append(coin_route(
-        "basic_movement_sources",
-        "Sources reached with basic vertical movement",
-        has_basic_movement,
-        has_basic_movement,
-        basic_movement_children,
+    traces.extend((
+        coin_source("amazing_emergency_exit_swoop_1", "A-Maze-Ing Emergency Exit Swoop 1", 1,
+                    has_pit_islands_elevator_room and has_swoops),
+        coin_source("amazing_emergency_exit_swoop_2", "A-Maze-Ing Emergency Exit Swoop 2", 1,
+                    has_pit_islands_elevator_room and has_swoops),
+    ))
+    traces.append(coin_source(
+        "lower_red_coin_room_coins",
+        "Four lower Red Coins in the Mid Red Coin Room",
+        8,
+        has_mid_red_coin_room and has_red_coins,
+        red_coin_ids=frozenset(range(1, 5)),
+    ))
+    traces.append(coin_source(
+        "red_coin_room_mr_is",
+        "Two Mr. Is in the Mid Red Coin Room",
+        10,
+        has_mid_red_coin_room and has_mr_is,
     ))
 
     first_upper_red_coin_route = (
-        has_red_coins and has_platform_route and (has_long_jump or has_checkerboards)
+        has_red_coins and has_upper_red_coin_room and (has_long_jump or has_checkerboards)
     )
     traces.append(coin_source(
         "upper_red_coin_pair_first",
-        "First pair of upper Red Coins",
+        "Checkerboard Platform Arrival Platform Red Coins",
         4,
         first_upper_red_coin_route,
         red_coin_ids=frozenset({5, 6}),
     ))
     traces.append(coin_source(
         "upper_red_coin_pair_checkerboards",
-        "Second pair of upper Red Coins",
+        "Checkerboard Platform Ride Red Coins",
         4,
-        has_red_coins and has_platform_route and has_checkerboards,
+        has_red_coins and has_upper_red_coin_room and has_checkerboards,
         red_coin_ids=frozenset({7, 8}),
     ))
     traces.append(coin_source(
         "upper_red_coin_swoops",
-        "Two Swoops in the upper Red Coin area",
+        "Two Checkerboard Platform Ride Swoops",
         2,
-        has_swoops and has_platform_route and has_checkerboards,
+        has_swoops and has_upper_red_coin_room and has_checkerboards,
     ))
     traces.append(coin_source(
-        "pit_islands_ceiling_coin_line",
+        "toxic_maze_star_coin_line",
         "Coin line on the hangable ceiling above Pit Islands",
         5,
         state.can_reach(f"{level_name} - Pit Islands", "Region", player)
-        and has_climb and has_horizontal_coin_lines,
+        and has_climb and has_horizontal_coin_lines
+        and (Rules.has_action(state, player, "Triple Jump", level_name)
+             or Rules.has_unlock(state, player, "sign_unlocks", "Signs", f"{level_name} - Signs")),
     ))
     traces.append(coin_source(
         "swimming_beast_coin_ring",
-        "Coin ring around Swimming Beast in the Cavern",
+        "Past Rolling Rocks 1-Up Block Coin Ring",
         8,
-        (
-            Rules.has_simple_arbitrary_feature(state, player, "HMC_SWIMMING_BEAST")
-            or Rules.can_use_logic_trick(state, player, "logic_hmc_elevator_clip", level_name)
-        )
-        and has_horizontal_coin_rings,
+        has_horizontal_coin_rings,
     ))
 
     has_toxic_maze_location = state.can_reach(
         f"{level_name} - Navigating the Toxic Maze", "Location", player)
     toxic_maze_children = (
-        coin_source("toxic_maze_star_coin_line", "Coin line leading to the toxic maze star", 5,
+        coin_source("pit_islands_ceiling_coin_line", "Coin line leading to the toxic maze star", 5,
                 has_toxic_maze_location and has_horizontal_coin_lines),
         coin_source("toxic_maze_exit_swoops", "Two additional Swoops on the toxic maze route", 2,
                 has_toxic_maze_location and has_swoops),
     )
-    traces.append(coin_route(
+    traces.extend(coin_sources(
         "navigating_toxic_maze_sources",
         "Navigating the Toxic Maze sources",
         has_toxic_maze_location,
@@ -1056,14 +979,8 @@ def evaluate_hazy_maze_cave_coins(
         toxic_maze_children,
     ))
 
-    has_metal_head_route = (
-        Rules.has_purple_switches(state, player, level_name)
-        and (
-            Rules.has_metal_cap(state, player, level_name)
-            or Rules.can_use_logic_trick(
-                state, player, "logic_hmc_metal_head_coin_route_capless", level_name)
-        )
-    )
+    has_metal_head_route = state.can_reach(
+        f"{level_name} - Metal-Head Mario Can Move Room", "Region", player)
     traces.append(coin_source(
         "metal_head_scuttlebug",
         "Scuttlebug on the Metal-Head Mario Can Move route",
@@ -1122,11 +1039,23 @@ def lethal_lava_land_coins(
     has_mr_is = Rules.has_unlock(
         state, player, "enemy_unlocks",
         "Mr. Is", f"{level_name} - Mr. Is")
+    can_reach_volcano = state.can_reach(
+        "Lethal Lava Land - Volcano", "Region", player)
 
-    has_koopa_shell = Rules.has_per_act_feature(
-        state, player, f"{level_name} - Koopa Shell")
+    has_koopa_shell = Rules.has_level_feature(
+        state, player, "level_features", "Koopa Shell Blocks", f"{level_name} - Koopa Shell")
     has_lava_damage_boosting = Rules.can_use_logic_trick(
         state, player, "logic_lava_damage_boosting", target_name)
+    has_long_jump = Rules.has_action(state, player, "Long Jump", level_name)
+    can_cross_lava = (
+        has_koopa_shell
+        or has_lava_damage_boosting
+        or (
+            Rules.has_wing_cap(state, player, level_name)
+            and Rules.has_action(state, player, "Triple Jump", level_name)
+        )
+    )
+    can_reach_central_gray_crescent = can_cross_lava or has_long_jump
     can_reach_red_coins = Rules.can_reach_lethal_lava_land_red_coins(
         state, player, target_name)
     has_healing_coins = Rules.has_lethal_lava_land_healing_coins(state, player)
@@ -1136,13 +1065,25 @@ def lethal_lava_land_coins(
     builder = CoinTraceBuilder()
     builder.add(
         "lll_tilting_platform_coin_line",
-        "Coin line on the tilting platform past the first Mr. I",
+        "Coin Line under the Bridge",
         5,
-        has_horizontal_coin_lines,
+        has_horizontal_coin_lines and (has_koopa_shell or has_lava_damage_boosting),
+        children=(
+            coin_condition(
+                "lll_under_bridge_koopa_shell_route",
+                "Koopa Shell route",
+                has_koopa_shell,
+            ),
+            coin_condition(
+                "lll_under_bridge_lava_damage_boosting_route",
+                "Lava Damage Boosting trick route",
+                has_lava_damage_boosting,
+            ),
+        ),
     )
     builder.add(
         "lll_grey_ramp_coins",
-        "Coins on the grey ramp near the tilting platform",
+        "First Grey Crescent Coins",
         3,
         has_single_yellow_coins,
     )
@@ -1154,19 +1095,19 @@ def lethal_lava_land_coins(
     )
     builder.add(
         "lll_first_big_bully_coin_line",
-        "Coin line before the first Big Bully",
+        "First Sinking Platform Coin Line",
         5,
         has_horizontal_coin_lines,
     )
     builder.add(
         "lll_second_big_bully_coin_ring",
-        "Coin ring on the second Big Bully platform",
+        "Beige Platform Coin Ring",
         8,
         has_horizontal_coin_rings,
     )
     builder.add(
         "lll_northwest_ramp_coin_line",
-        "Coin line on the northwest brown ramp",
+        "Coin Line on the Sinking Platform near the Big Bully",
         5,
         has_horizontal_coin_lines,
     )
@@ -1178,13 +1119,13 @@ def lethal_lava_land_coins(
     )
     builder.add(
         "lll_north_volcano_coin_line",
-        "Coin line north of the volcano",
+        "Sinking Platform near the Volcano Coin Line",
         5,
         has_horizontal_coin_lines,
     )
     builder.add(
         "lll_two_bullies_coin_ring",
-        "Coin ring on the platform with two Bullies",
+        "Bully the Bullies Coin Ring",
         8,
         has_horizontal_coin_rings,
     )
@@ -1196,15 +1137,38 @@ def lethal_lava_land_coins(
     )
     builder.add(
         "lll_southeast_grey_ramp_coins",
-        "Coins on the southeast grey ramp",
+        "Central Gray Crescent Coins",
         4,
-        has_single_yellow_coins,
+        has_single_yellow_coins and can_reach_central_gray_crescent,
     )
     builder.add(
         "lll_second_mr_i_coin_ring",
-        "Coin ring by the second Mr. I",
+        "Mr. I Island Coin Ring",
         8,
-        has_horizontal_coin_rings,
+        has_horizontal_coin_rings and (can_cross_lava or has_long_jump),
+        children=(
+            coin_condition(
+                "lll_second_mr_i_long_jump_route",
+                "Long Jump route",
+                has_long_jump,
+            ),
+            coin_condition(
+                "lll_second_mr_i_koopa_shell_route",
+                "Koopa Shell route",
+                has_koopa_shell,
+            ),
+            coin_condition(
+                "lll_second_mr_i_wing_cap_triple_jump_route",
+                "Wing Cap and Triple Jump route",
+                Rules.has_wing_cap(state, player, level_name)
+                and Rules.has_action(state, player, "Triple Jump", level_name),
+            ),
+            coin_condition(
+                "lll_second_mr_i_lava_damage_boosting_route",
+                "Lava Damage Boosting trick route",
+                has_lava_damage_boosting,
+            ),
+        ),
     )
     builder.add(
         "lll_crazy_box_coins",
@@ -1267,75 +1231,92 @@ def lethal_lava_land_coins(
     )
     builder.add(
         "lll_mr_is",
-        "Two Mr. Is",
-        10,
+        "Grate Platform Mr. I",
+        5,
         has_mr_is,
     )
     builder.add(
-        "lll_under_bridge_coin_line",
-        "Coin line under the bridge",
+        "lll_island_mr_i",
+        "Island Mr. I",
         5,
-        has_single_yellow_coins and (has_koopa_shell or has_lava_damage_boosting),
+        has_mr_is and (can_cross_lava or has_long_jump),
         children=(
             coin_condition(
-                "lll_under_bridge_koopa_shell_route",
+                "lll_second_mr_i_long_jump_route",
+                "Long Jump route",
+                has_long_jump,
+            ),
+            coin_condition(
+                "lll_second_mr_i_koopa_shell_route",
                 "Koopa Shell route",
                 has_koopa_shell,
             ),
             coin_condition(
-                "lll_under_bridge_lava_damage_boosting_route",
+                "lll_second_mr_i_wing_cap_triple_jump_route",
+                "Wing Cap and Triple Jump route",
+                Rules.has_wing_cap(state, player, level_name)
+                and Rules.has_action(state, player, "Triple Jump", level_name),
+            ),
+            coin_condition(
+                "lll_second_mr_i_lava_damage_boosting_route",
                 "Lava Damage Boosting trick route",
                 has_lava_damage_boosting,
             ),
         ),
     )
     builder.add(
+        "lll_under_bridge_coin_line",
+        "Northeast Brown Platform Coin Line",
+        5,
+        has_horizontal_coin_lines and can_cross_lava,
+    )
+    builder.add(
         "lll_volcano_s_island_coins",
         "Volcano S-shaped island coins",
         3,
-        has_single_yellow_coins,
+        can_reach_volcano and has_single_yellow_coins,
     )
     builder.add(
         "lll_volcano_first_ridge_coin_line",
-        "Volcano first ridge coin line",
+        "Volcano first ridge coins",
         5,
-        has_horizontal_coin_lines,
+        can_reach_volcano and has_single_yellow_coins,
     )
     builder.add(
         "lll_volcano_second_ridge_coins",
         "Volcano second ridge coins",
         2,
-        has_single_yellow_coins,
+        can_reach_volcano and has_single_yellow_coins,
     )
     builder.add(
         "lll_volcano_floating_platform_coins",
         "Volcano floating platform coins",
         4,
-        has_single_yellow_coins,
+        can_reach_volcano and has_single_yellow_coins,
     )
     builder.add(
         "lll_volcano_post_platform_coin",
         "Volcano coin after the floating platforms",
         1,
-        has_single_yellow_coins,
+        can_reach_volcano and has_single_yellow_coins,
     )
     builder.add(
         "lll_volcano_second_bully_coin_line",
         "Volcano second Bully coin line",
         5,
-        has_horizontal_coin_lines,
+        can_reach_volcano and has_horizontal_coin_lines,
     )
     builder.add(
         "lll_volcano_checkerboard_lift_coin",
         "Volcano coin by the checkerboard lift",
         1,
-        has_single_yellow_coins,
+        can_reach_volcano and has_single_yellow_coins,
     )
     builder.add(
         "lll_volcano_bullies",
         "Bullies inside the volcano",
         2,
-        has_bullies,
+        can_reach_volcano and has_bullies,
     )
     can_reach_elevator_tour = state.can_reach(
         "Lethal Lava Land - Elevator Tour in the Volcano", "Location", player)
@@ -1395,149 +1376,156 @@ def shifting_sand_land_coins(
         "Bob-ombs", f"{level_name} - Bob-ombs")
     has_fly_guys = Rules.has_unlock(
         state, player, "enemy_unlocks",
-        "Fly Guys", f"{level_name} - Fly Guy")
+        "Fly Guys", f"{level_name} - Fly Guys")
     has_goombas = Rules.has_unlock(
         state, player, "enemy_unlocks",
         "Goombas", f"{level_name} - Goombas")
     has_pokeys = Rules.has_unlock(
         state, player, "enemy_unlocks",
         "Pokeys", f"{level_name} - Pokeys")
+    can_reach_pyramid = state.can_reach(
+        "Shifting Sand Land - Pyramid", "Region", player)
+    can_reach_main = state.can_reach(level_name, "Region", player)
+    has_ground_pound = Rules.has_action(state, player, "Ground Pound", level_name)
+    has_wing_cap = Rules.has_wing_cap(state, player, level_name)
+    has_triple_jump = Rules.has_action(state, player, "Triple Jump", level_name)
+    has_cannon = state.has(f"{level_name} - Cannon Unlock", player)
+    can_reach_quicksand_pillar = (
+        has_ground_pound and has_wing_cap and (has_triple_jump or has_cannon)
+        or Rules.can_use_logic_trick(state, player, "logic_ssl_pillars_shell", target_name)
+        or Rules.can_use_logic_trick(
+            state, player, "logic_ssl_pillars_side_flip_or_kick", target_name)
+    )
 
     builder = CoinTraceBuilder()
     builder.add(
         "ssl_throwable_cork_box",
         "Throwable cork box under the stone structure",
         3,
-        has_throwable_cork_box,
+        can_reach_main and has_throwable_cork_box,
     )
     builder.add(
-        "ssl_pillar_and_pyramid_coins",
-        "Coins on the pillars and inside the pyramid",
-        6,
-        has_single_yellow_coins,
+        "ssl_inside_pyramid_coins",
+        "Two coins inside the pyramid",
+        2,
+        has_single_yellow_coins and can_reach_pyramid,
+    )
+    builder.add(
+        "ssl_pillar_coins",
+        "Three normally reachable coins on the pillars",
+        3,
+        can_reach_main and has_single_yellow_coins,
+    )
+    builder.add(
+        "ssl_quicksand_pillar_coin",
+        "Quicksand Pillar Coin",
+        1,
+        can_reach_main and has_single_yellow_coins and can_reach_quicksand_pillar,
     )
     builder.add(
         "ssl_behind_pyramid_coin_line",
         "Line of coins between the two pillars behind the pyramid",
         5,
-        has_horizontal_coin_lines,
+        can_reach_main and has_horizontal_coin_lines,
     )
     builder.add(
         "ssl_pyramid_side_coin_line",
         "Line of coins on the pyramid",
         5,
-        has_horizontal_coin_lines,
+        can_reach_main and has_horizontal_coin_lines,
     )
     builder.add(
         "ssl_fly_guys",
         "Fly Guys",
         6,
-        has_fly_guys,
+        can_reach_main and has_fly_guys,
     )
     builder.add(
         "ssl_crazy_boxes",
         "Crazy Boxes",
         10,
-        has_crazy_boxes,
+        can_reach_main and has_crazy_boxes,
     )
     builder.add(
         "ssl_bob_ombs",
         "Bob-ombs",
         2,
-        has_bob_ombs,
+        can_reach_main and has_bob_ombs,
     )
     builder.add(
         "ssl_pokeys",
         "Pokeys",
         20,
-        has_pokeys,
+        can_reach_main and has_pokeys,
     )
     builder.add(
-        "ssl_goombas",
-        "Goombas inside and outside the pyramid",
-        12,
-        has_goombas,
+        "ssl_outside_goombas",
+        "Three Goombas outside the pyramid",
+        3,
+        can_reach_main and has_goombas,
+    )
+    builder.add(
+        "ssl_pyramid_goombas",
+        "Nine Goombas inside the pyramid",
+        9,
+        has_goombas and can_reach_pyramid,
     )
     builder.add(
         "ssl_low_red_coins",
         "Four low Red Coins",
         8,
-        has_red_coins,
+        can_reach_main and has_red_coins,
         red_coin_ids=frozenset(range(1, 5)),
     )
 
     has_climb = Rules.has_action(state, player, "Climb", level_name)
     builder.add(
         "ssl_first_wire_grid_coin_ring",
-        "Coin ring under the first pyramid wire grid",
+        "Pyramid Coin Ring under the First Wire Grid",
         8,
-        has_horizontal_coin_ring and has_climb,
+        can_reach_pyramid and has_horizontal_coin_ring and has_climb,
         children=(
             coin_condition("ssl_first_wire_grid_climb", "Climb", has_climb),
         ),
     )
 
-    has_wing_cap = Rules.has_wing_cap(state, player, level_name)
-    has_triple_jump = Rules.has_action(state, player, "Triple Jump", level_name)
-    has_cannon = state.has(f"{level_name} - Cannon Unlock", player)
     has_normal_red_coin_route = has_wing_cap and (has_triple_jump or has_cannon)
     has_tweester_trick = Rules.can_use_logic_trick(
         state, player, "logic_ssl_three_red_coins_with_tweesters", target_name)
     has_shy_guy_trick = Rules.can_use_logic_trick(
         state, player, "logic_ssl_one_red_coin_with_shy_guy_spin_jump", target_name)
-    no_despawns = bool(state.multiworld.worlds[player].options.no_despawns.value)
-
-    tweester_route_available = has_red_coins and has_tweester_trick
-    shy_guy_route_available = has_red_coins and has_shy_guy_trick
-    normal_route_available = has_red_coins and has_normal_red_coin_route
-    use_tweester_route = tweester_route_available and not normal_route_available
-    use_shy_guy_coins = shy_guy_route_available and not normal_route_available and no_despawns
-    reachable_high_red_coin_value = (
-        8 if normal_route_available
-        else (6 if use_tweester_route else 0) + (2 if use_shy_guy_coins else 0)
+    tweester_route_available = can_reach_main and has_red_coins and has_tweester_trick
+    shy_guy_route_available = can_reach_main and has_red_coins and has_shy_guy_trick
+    normal_route_available = can_reach_main and has_red_coins and has_normal_red_coin_route
+    builder.add(
+        "ssl_high_red_coins_5_to_7",
+        "Three high Red Coins",
+        6,
+        normal_route_available or tweester_route_available,
+        red_coin_ids=frozenset({5, 6, 7}),
     )
     builder.add(
-        "ssl_high_red_coins",
-        "Four high Red Coins",
-        reachable_high_red_coin_value,
-        normal_route_available or tweester_route_available or shy_guy_route_available,
-        max_coins=8,
-        children=(
-            _coin_trace(
-                "ssl_normal_high_red_coin_route",
-                "Wing Cap with Triple Jump or Cannon",
-                8,
-                normal_route_available,
-                counted=normal_route_available,
-                red_coin_ids=frozenset({5, 6, 7, 8}),
-            ),
-            _coin_trace(
-                "ssl_tweester_red_coin_route",
-                "Three Red Coins with the Tweester trick",
-                6,
-                tweester_route_available,
-                counted=use_tweester_route,
-                red_coin_ids=frozenset({5, 6, 7}),
-            ),
-            _coin_trace(
-                "ssl_shy_guy_red_coin_route",
-                "One Red Coin with the Shy Guy spin-jump trick",
-                2,
-                shy_guy_route_available,
-                counted=use_shy_guy_coins,
-                children=(coin_condition(
-                    "ssl_shy_guy_red_coin_no_despawns",
-                    "No Despawns preserves this coin value for Coinsanity",
-                    no_despawns,
-                ),),
-                red_coin_ids=frozenset({8}),
-                reachable_red_coin_ids_when_uncounted=frozenset({8}),
-            ),
-        ),
+        "ssl_high_red_coin_8",
+        "Highest Red Coin",
+        2,
+        normal_route_available or shy_guy_route_available,
+        red_coin_ids=frozenset({8}),
     )
 
     can_reach_upper_pyramid = state.can_reach(
         "Shifting Sand Land - Upper Pyramid", "Region", player)
+    can_use_upper_pyramid_movement = any(
+        Rules.has_action(state, player, action, level_name)
+        for action in ("Side Flip", "Backflip", "Triple Jump", "Wall Kick", "Ledge Grab")
+    )
+    entered_pyramid_from_top = state.can_reach(
+        "Shifting Sand Land - Pyramid Top Entry", "Region", player)
+    has_pyramid_elevator = Rules.has_per_act_feature(
+        state, player, f"{level_name} - Pyramid Elevator")
+    can_reach_top_vertical_coin = (
+        can_use_upper_pyramid_movement
+        or (entered_pyramid_from_top and has_pyramid_elevator)
+    )
     upper_pyramid_access = coin_condition(
         "ssl_upper_pyramid_access_for_lines",
         "Upper Pyramid is reachable",
@@ -1545,10 +1533,13 @@ def shifting_sand_land_coins(
     )
     builder.add(
         "ssl_second_wire_grid_coin_line",
-        "Line of coins under the second wire grid",
+        "Pyramid Coin Line under the Second Wire Grid",
         5,
-        can_reach_upper_pyramid and has_horizontal_coin_lines,
-        children=(upper_pyramid_access,),
+        can_reach_upper_pyramid and has_horizontal_coin_lines and has_climb,
+        children=(
+            upper_pyramid_access,
+            coin_condition("ssl_second_wire_grid_climb", "Climb", has_climb),
+        ),
     )
     builder.add(
         "ssl_pyramid_top_horizontal_coin_line",
@@ -1559,9 +1550,16 @@ def shifting_sand_land_coins(
     )
     builder.add(
         "ssl_pyramid_top_vertical_coin_line",
-        "Vertical coin line at the top of the pyramid",
-        5,
+        "Lower four coins in the vertical line at the top of the pyramid",
+        4,
         can_reach_upper_pyramid and has_vertical_coin_line,
+        children=(upper_pyramid_access,),
+    )
+    builder.add(
+        "ssl_pyramid_top_vertical_coin_line_top_coin",
+        "Top coin in the vertical line at the top of the pyramid",
+        1,
+        can_reach_upper_pyramid and has_vertical_coin_line and can_reach_top_vertical_coin,
         children=(upper_pyramid_access,),
     )
     builder.add(
@@ -1578,12 +1576,11 @@ def shifting_sand_land_coins(
         ),
     )
 
-    has_ground_pound = Rules.has_action(state, player, "Ground Pound", level_name)
     builder.add(
         "ssl_blue_coin_block",
         "Blue Coin Block",
         15,
-        has_blue_coin_block and has_ground_pound,
+        can_reach_pyramid and has_blue_coin_block and has_ground_pound,
         children=(
             coin_condition("ssl_blue_coin_block_ground_pound", "Ground Pound", has_ground_pound),
         ),
@@ -1642,7 +1639,7 @@ def dire_dire_docks_coins(
     )
     builder.add(
         "ddd_chest_and_current_coin_lines",
-        "Vertical coin lines by the chests and first current",
+        "Vertical Coin Lines by the Whirlpool and Chest",
         10,
         has_vertical_coin_lines,
     )
@@ -1654,7 +1651,7 @@ def dire_dire_docks_coins(
     )
     builder.add(
         "ddd_sub_area_coin_rings",
-        "Coin rings leading to the Bowser's Sub area",
+        "Coin Rings Leading to and Inside the Tunnel",
         24,
         has_vertical_coin_rings,
     )
@@ -1696,7 +1693,7 @@ def dire_dire_docks_coins(
         2,
         has_red_coins and can_reach_first_red_coin,
         children=red_route_children,
-        red_coin_ids=frozenset({1}),
+        red_coin_ids=frozenset({6}),
     )
     builder.add(
         "ddd_remaining_red_coins",
@@ -1707,7 +1704,7 @@ def dire_dire_docks_coins(
             coin_condition("ddd_remaining_red_coin_poles", "Poles item", has_poles_item),
             coin_condition("ddd_remaining_red_coin_climb", "Climb", has_climb),
         ),
-        red_coin_ids=frozenset(range(2, 9)),
+        red_coin_ids=frozenset({1, 2, 3, 4, 5, 7, 8}),
     )
 
     has_ground_pound = Rules.has_action(state, player, "Ground Pound", level_name)
@@ -1778,8 +1775,8 @@ def snowmans_land_coins(
     )
     builder.add(
         "sl_spindrifts",
-        "Eleven Spindrifts",
-        33,
+        "Eight outdoor Spindrifts",
+        24,
         has_spindrifts,
     )
     builder.add(
@@ -1803,11 +1800,20 @@ def snowmans_land_coins(
 
     can_reach_whirl = state.can_reach(
         "Snowman's Land - Whirl from the Freezing Pond", "Region", player)
+    has_koopa_shell = Rules.has_level_feature(
+        state, player, "level_features", "Koopa Shell Blocks", "Snowman's Land - Koopa Shell Block")
+    builder.add(
+        "sl_start_red_coins",
+        "Two Red Coins in the starting area",
+        4,
+        has_red_coins,
+        red_coin_ids=frozenset({1, 6}),
+    )
     builder.add(
         "sl_whirl_red_coins",
-        "Three Red Coins in the Whirl from the Freezing Pond area",
-        6,
-        can_reach_whirl and has_red_coins,
+        "Six Red Coins in the Whirl from the Freezing Pond area",
+        12,
+        can_reach_whirl and has_koopa_shell and has_red_coins,
         children=(
             coin_condition(
                 "sl_whirl_region_access_for_red_coins",
@@ -1815,7 +1821,7 @@ def snowmans_land_coins(
                 can_reach_whirl,
             ),
         ),
-        red_coin_ids=frozenset({1, 2, 3}),
+        red_coin_ids=frozenset({2, 3, 4, 5, 7, 8}),
     )
     has_cannon = state.has(f"{level_name} - Cannon Unlock", player)
     no_despawns = bool(state.multiworld.worlds[player].options.no_despawns.value)
@@ -1844,42 +1850,31 @@ def snowmans_land_coins(
     )
 
     can_reach_upper = state.can_reach(f"{level_name} - Upper", "Region", player)
+    can_reach_igloo_entrance = state.can_reach(
+        f"{level_name} - Igloo Entrance", "Region", player)
     builder.add(
         "sl_upper_slope_coin_line",
         "Coin line on the slope toward the Igloo",
         5,
-        can_reach_upper and has_horizontal_coin_lines,
+        can_reach_igloo_entrance and has_horizontal_coin_lines,
     )
     builder.add(
         "sl_upper_slope_single_coins",
-        "Single coins on the slope toward the Igloo",
-        3,
-        can_reach_upper and has_single_yellow_coins,
+        "Two lower single coins on the slope toward the Igloo",
+        2,
+        has_single_yellow_coins,
     )
     builder.add(
         "sl_penguin_and_face_coins",
-        "Coins by the penguin and snowman's face",
+        "Coins leading to Snowman's Big Head",
         3,
         can_reach_upper and has_single_yellow_coins,
     )
     builder.add(
         "sl_upper_spindrifts",
-        "Three Spindrifts in the Upper area",
+        "Three additional outdoor Spindrifts",
         9,
-        can_reach_upper and has_spindrifts,
-    )
-    builder.add(
-        "sl_upper_goombas",
-        "Three Goombas in the Upper area",
-        3,
-        can_reach_upper and has_goombas,
-    )
-    builder.add(
-        "sl_upper_red_coins",
-        "Five Red Coins in the Upper area",
-        10,
-        can_reach_upper and has_red_coins,
-        red_coin_ids=frozenset({4, 5, 6, 7, 8}),
+        has_spindrifts,
     )
 
     can_reach_snowman_top = state.can_reach(
@@ -1898,14 +1893,27 @@ def snowmans_land_coins(
         ),
     )
 
+    builder.add(
+        "sl_highest_slope_single_coin",
+        "Highest single coin on the slope toward the Igloo",
+        1,
+        has_single_yellow_coins
+        and (Rules.has_action(state, player, "Long Jump", level_name) or can_reach_igloo_entrance),
+    )
     can_reach_igloo = state.can_reach(f"{level_name} - Igloo", "Region", player)
     has_vanish_cap = Rules.has_vanish_cap(state, player, level_name)
+    can_reach_vanish_cap = has_vanish_cap and (
+        any(Rules.has_action(state, player, action, level_name)
+            for action in ("Triple Jump", "Side Flip", "Backflip", "Ledge Grab"))
+        or Rules.can_use_logic_trick(
+            state, player, "logic_sl_igloo_vanish_block_with_spindrift", target_name)
+    )
     igloo_source_data = (
         (
             "sl_igloo_frozen_coin_lines",
             "Frozen coin lines inside the Igloo",
             20,
-            has_horizontal_coin_lines and has_vanish_cap,
+            has_horizontal_coin_lines and has_vanish_cap and can_reach_vanish_cap,
         ),
         (
             "sl_igloo_single_coins",
@@ -1919,49 +1927,21 @@ def snowmans_land_coins(
             3,
             has_three_coin_block,
         ),
-    )
-    igloo_children = [
-        _coin_trace(source_id, label, coins, available)
-        for source_id, label, coins, available in igloo_source_data
-    ]
-    igloo_coins = sum(
-        coins for _source_id, _label, coins, available in igloo_source_data if available)
-    loses_spindrift_coins = (
-        can_reach_igloo
-        and has_spindrifts
-        and not can_reach_snowman_top
-        and not has_cannon
-        and not Rules.permanent_coin_collection_enabled(state, player)
-    )
-    transition_loss = min(3, igloo_coins) if loses_spindrift_coins else 0
-    if loses_spindrift_coins:
-        igloo_children.append(_coin_trace(
-            "sl_igloo_transition_loss",
-            (
-                "Spindrift coins lost during the forced Igloo transition"
-                if transition_loss
-                else "Forced Igloo transition has no Igloo coins to deduct"
-            ),
-            transition_loss,
-            True,
-            counted=False,
-        ))
-    else:
-        igloo_children.append(_coin_trace(
-            "sl_igloo_transition_loss",
-            "No Spindrift coin loss during the Igloo transition",
+        (
+            "sl_igloo_goombas",
+            "Three Goombas inside the Igloo",
             3,
-            False,
-            counted=False,
-        ))
-    net_igloo_coins = igloo_coins - transition_loss
-    builder.add(
-        "sl_igloo_route",
-        "Igloo coin route after transition losses",
-        net_igloo_coins,
-        can_reach_igloo,
-        children=tuple(igloo_children),
+            has_goombas,
+        ),
+        (
+            "sl_igloo_spindrifts",
+            "Three Spindrifts inside the Igloo",
+            9,
+            has_spindrifts,
+        ),
     )
+    for source_id, label, coins, available in igloo_source_data:
+        builder.add(source_id, label, coins, can_reach_igloo and available)
 
     has_impossible_coin_trick = Rules.can_use_logic_trick(
         state, player, "logic_sl_impossible_coin", target_name)
@@ -2024,6 +2004,8 @@ def tall_tall_mountain_coins(
     has_goombas = Rules.has_unlock(
         state, player, "enemy_unlocks",
         "Goombas", f"{level_name} - Goombas")
+    can_reach_slide = state.can_reach(
+        "Tall, Tall Mountain - Secret Slide", "Region", player)
 
     builder = CoinTraceBuilder()
     builder.add(
@@ -2041,17 +2023,11 @@ def tall_tall_mountain_coins(
     builder.add(
         "ttm_start_goombas",
         "Three Goombas in the starting area",
-        2,
+        3,
         has_goombas,
     )
 
     can_reach_middle = state.can_reach(f"{level_name} - Middle", "Region", player)
-    builder.add(
-        "ttm_middle_goomba",
-        "Goomba above the starting area",
-        1,
-        can_reach_middle and has_goombas,
-    )
     builder.add(
         "ttm_middle_red_coins",
         "Six Red Coins in the Middle area",
@@ -2094,8 +2070,8 @@ def tall_tall_mountain_coins(
     )
     builder.add(
         "ttm_upper_goombas",
-        "Six Goombas in the Upper area",
-        6,
+        "Three Goombas in the Upper area",
+        3,
         can_reach_upper and has_goombas,
     )
     builder.add(
@@ -2108,9 +2084,15 @@ def tall_tall_mountain_coins(
     has_moveless = Rules.can_use_logic_trick(
         state, player, "logic_ttm_coins_without_climb", level_name)
     builder.add(
+        "ttm_upper_leaf_first_coin",
+        "First coin in the Upper Vine Wall Hangable Ceiling Coin Line",
+        1,
+        can_reach_upper and has_horizontal_coin_lines,
+    )
+    builder.add(
         "ttm_upper_leaf_coin_line",
-        "Coin line by the Upper Monty Moles",
-        5,
+        "Remaining Upper Vine Wall Hangable Ceiling Coin Line coins",
+        4,
         can_reach_upper and has_horizontal_coin_lines and (has_climb or has_moveless),
         children=(
             coin_condition("ttm_upper_leaf_climb_route", "Climb route", has_climb),
@@ -2124,22 +2106,34 @@ def tall_tall_mountain_coins(
 
     can_reach_top = state.can_reach(f"{level_name} - Top", "Region", player)
     builder.add(
+        "ttm_top_goombas",
+        "Three Goombas in the Top area",
+        3,
+        can_reach_top and has_goombas,
+    )
+    builder.add(
+        "ttm_hidden_coin_before_slide",
+        "Hidden single yellow coin before the slide",
+        1,
+        can_reach_slide and has_single_yellow_coins,
+    )
+    builder.add(
         "ttm_slide_single_coins",
         "Single yellow coins on the slide",
-        27,
-        can_reach_top and has_single_yellow_coins,
+        26,
+        can_reach_slide and has_single_yellow_coins,
     )
     builder.add(
         "ttm_slide_coin_lines",
         "Four coin lines on the slide",
         20,
-        can_reach_top and has_horizontal_coin_lines,
+        can_reach_slide and has_horizontal_coin_lines,
     )
     builder.add(
         "ttm_slide_blue_coins",
         "Single blue coins on the slide",
         15,
-        can_reach_top and has_single_blue_coins,
+        can_reach_slide and has_single_blue_coins,
     )
     builder.add(
         "ttm_slide_entrance_coin_line",
@@ -2319,42 +2313,45 @@ def _build_route_trace(
 def _evaluate_route_set(
         routes: list[_route_type],
         *,
-        permanent: bool,
         maximum: int | None = None,
 ) -> CoinEvaluation:
-    if permanent:
-        source_owners: dict[str, str] = {}
-        reachable_sources: dict[str, int] = {}
-        for route in routes:
-            if not route.available:
-                continue
-            for source_id, value in route.sources.items():
-                source_owners.setdefault(source_id, route.source_id)
-                reachable_sources[source_id] = value
-        reachable_coins = sum(reachable_sources.values())
-        traces = tuple(
-            _build_route_trace(
-                route,
-                counted=route.available,
-                source_owners=source_owners,
-            )
-            for route in routes
+    merged: dict[str, CoinSourceTrace] = {}
+
+    def merge_node(node: _route_trace_node_type, parent_available: bool) -> None:
+        available = parent_available and node.available
+        if node.children:
+            # Some producers, notably Giant Goombas, keep their coin value on
+            # the parent while zero-value children explain alternate physical
+            # outcomes. Preserve that value instead of treating the producer
+            # as a route-only container.
+            if node.coins and not any(child.coins for child in node.children):
+                previous = merged.get(node.source_id)
+                merged[node.source_id] = _coin_trace(
+                    node.source_id,
+                    node.label,
+                    node.coins,
+                    available or bool(previous and previous.available),
+                    red_coin_ids=node.red_coin_ids | (previous.red_coin_ids if previous else frozenset()),
+                )
+            for child in node.children:
+                merge_node(child, available)
+            return
+
+        previous = merged.get(node.source_id)
+        merged[node.source_id] = _coin_trace(
+            node.source_id,
+            node.label,
+            node.coins,
+            available or bool(previous and previous.available),
+            red_coin_ids=node.red_coin_ids | (previous.red_coin_ids if previous else frozenset()),
         )
-    else:
-        selected_index = max(
-            (index for index, route in enumerate(routes) if route.available),
-            key=lambda index: sum(routes[index].sources.values()),
-            default=None,
-        )
-        reachable_coins = (
-            sum(routes[selected_index].sources.values())
-            if selected_index is not None
-            else 0
-        )
-        traces = tuple(
-            _build_route_trace(route, counted=index == selected_index)
-            for index, route in enumerate(routes)
-        )
+
+    for route in routes:
+        for child in route.children:
+            merge_node(child, route.available)
+
+    traces = tuple(merged.values())
+    reachable_coins = sum(trace.coins for trace in traces if trace.counted)
 
     if maximum is not None:
         reachable_coins = min(reachable_coins, maximum)
@@ -2366,7 +2363,6 @@ def wet_dry_world_coin_evaluation(
         player: int,
         required_coins: int,
 ) -> CoinEvaluation:
-    # Import lazily so Rules can register these evaluators without an import cycle.
     from . import Rules as rules
 
     level_name = "Wet-Dry World"
@@ -2397,236 +2393,121 @@ def wet_dry_world_coin_evaluation(
     has_skeeters = rules.has_unlock(
         state, player, "enemy_unlocks",
         f"{level_name} - Skeeters", f"{level_name} - Skeeters")
+    has_heave_hos = rules.has_unlock(
+        state, player, "enemy_unlocks",
+        "Heave-Hos", f"{level_name} - Heave-Hos")
     has_ground_pound = rules.has_action(state, player, "Ground Pound", level_name)
-    has_wdw_purple_switches = rules.has_purple_switches(state, player, level_name)
     has_water_level_diamond = rules.has_simple_arbitrary_feature(
         state, player, "WDW_WATER_LEVEL_DIAMOND")
     has_long_jump = rules.has_action(state, player, "Long Jump", level_name)
     has_triple_jump = rules.has_action(state, player, "Triple Jump", level_name)
     has_dive = rules.has_action(state, player, "Dive", level_name)
+    has_backflip = rules.has_action(state, player, "Backflip", level_name)
+    has_side_flip = rules.has_action(state, player, "Side Flip", level_name)
     has_wall_kick = rules.has_action(state, player, "Wall Kick", level_name)
+    has_ledge_grab = rules.has_action(state, player, "Ledge Grab", level_name)
+    has_purple_switches = rules.has_purple_switches(state, player, level_name)
+    can_use_pedestal_heave_ho = rules.can_use_logic_trick(
+        state, player, "logic_wdw_pedestal_heave_ho", level_name)
+    can_reach_top_from_express_without_movement = rules.can_use_logic_trick(
+        state, player, "logic_wdw_express_elevator_to_top_no_movement", level_name)
     can_reach_high_red_coins = has_wall_kick or rules.can_use_logic_trick(
         state, player, "logic_wdw_high_red_coins_triple_jump", level_name)
-    can_reach_top_of_express_elevator = state.can_reach(
-        "Wet-Dry World - Top of the Express Elevator", "Region", player)
-    has_movement_top_route = (
-        any(
-            rules.has_action(state, player, action, level_name)
-            for action in ("Wall Kick", "Triple Jump", "Side Flip", "Backflip")
+    can_reach_brown_brick_red_coin = has_long_jump or has_dive or can_reach_high_red_coins
+    can_reach_main = state.can_reach(level_name, "Region", player)
+    can_reach_low = state.can_reach(f"{level_name} - Low Water", "Region", player)
+    can_reach_mid = state.can_reach(f"{level_name} - Mid Water", "Region", player)
+    can_reach_mid_high = state.can_reach(f"{level_name} - Mid-High Water", "Region", player)
+    can_reach_high = state.can_reach(f"{level_name} - High Water", "Region", player)
+    can_reach_highest = state.can_reach(f"{level_name} - Highest Water", "Region", player)
+    can_reach_near_top = state.can_reach(f"{level_name} - Near the Top", "Region", player)
+    can_reach_top = state.can_reach(f"{level_name} - Top", "Region", player)
+    can_reach_cannon = state.can_reach(f"{level_name} - Cannon", "Region", player)
+    can_reach_top_of_express = state.can_reach(
+        f"{level_name} - Top of the Express Elevator", "Region", player)
+    can_reach_downtown = state.can_reach(f"{level_name} - Downtown", "Region", player)
+    pedestal_block_route = (
+        can_reach_near_top and (can_reach_low or can_reach_mid)
+        and (
+            has_heave_hos and can_use_pedestal_heave_ho
+            or has_side_flip or has_backflip or has_triple_jump
+        )
+        or can_reach_high and has_ledge_grab
+        or can_reach_highest
+        or can_reach_top
+    )
+    can_reach_near_top_without_highest_water = (
+        can_reach_mid
+        or has_heave_hos and (can_reach_low or can_reach_mid_high or can_reach_high))
+    can_reach_top_without_highest_water = (
+        can_reach_near_top_without_highest_water
+        and (
+            has_wall_kick or has_triple_jump or has_side_flip or has_backflip
+            or has_purple_switches
+            and (has_long_jump or can_reach_top_from_express_without_movement)
         )
     )
-    can_reach_top_from_express_elevator = can_reach_top_of_express_elevator and (
-        has_long_jump or rules.can_use_logic_trick(
-            state, player, "logic_wdw_express_elevator_to_top_no_movement", level_name))
-    can_reach_mid_high_from_mid = has_water_level_diamond and (
-        can_reach_top_of_express_elevator or has_triple_jump and has_dive)
+    wooden_structure_route = (
+        can_reach_mid
+        or can_reach_top_without_highest_water)
+    fourth_diamond_route = (
+        can_reach_top
+        or has_triple_jump and has_dive
+        or can_reach_cannon and has_long_jump
+        or has_purple_switches
+    )
 
-    def route_has_top(water_levels: set[str]) -> bool:
-        return (
-            has_movement_top_route
-            or can_reach_top_from_express_elevator
-            or "highest" in water_levels
-        )
-
-    def route_water_levels(start_water_level: str) -> set[str]:
-        water_levels = {start_water_level}
-        while True:
-            previous_count = len(water_levels)
-            if has_water_level_diamond:
-                if "low" in water_levels:
-                    water_levels.add("mid")
-                if "mid" in water_levels:
-                    water_levels.add("low")
-                    if can_reach_mid_high_from_mid:
-                        water_levels.add("mid-high")
-                if "mid-high" in water_levels:
-                    water_levels.add("mid")
-                if "high" in water_levels:
-                    water_levels.add("mid-high")
-                if "highest" in water_levels:
-                    water_levels.add("high")
-            if "mid-high" in water_levels and route_has_top(water_levels):
-                water_levels.add("high")
-            if len(water_levels) == previous_count:
-                return water_levels
-
-    def route_has_downtown(water_levels: set[str]) -> bool:
-        return (
-            "highest" in water_levels
-            and rules.has_action(state, player, "Ledge Grab", level_name)
-            or state.has("Wet-Dry World - Cannon Unlock", player)
-            or route_has_top(water_levels)
-            and rules.can_use_logic_trick(
-                state, player, "logic_wdw_downtown_triple_jump", level_name)
-        )
-
-    def make_route(
-            variant_region: str,
-            start_water_level: str,
-            label: str,
-    ) -> _route_type:
-        route_available = state.can_reach(variant_region, "Region", player)
-        water_levels = route_water_levels(start_water_level)
-        has_top = route_has_top(water_levels)
-        has_downtown = route_has_downtown(water_levels)
-        children = [
-            _route_source("main_skeeters", "Two Skeeters in the main area", 6, has_skeeters),
-            _route_source("amp_ring", "Coin ring around the Amp pillar", 8, has_horizontal_coin_rings),
-            _route_source(
-                "pillar_ten_coin_block",
-                "10-Coin Block on the pillar",
-                10,
-                has_ten_coin_blocks,
-            ),
-            _route_source(
-                "push_block_three_coin_block",
-                "3-Coin Block below the Chuckya platform",
-                3,
-                has_three_coin_blocks,
-            ),
-            _route_source(
-                "low_breakable_boxes",
-                "Breakable coin boxes at low water",
-                12,
-                "low" in water_levels and has_breakable_coin_boxes,
-            ),
-            _route_source(
-                "low_ten_coin_block",
-                "10-Coin Block below the cannon",
-                10,
-                "low" in water_levels and has_ten_coin_blocks,
-            ),
-            _route_source(
-                "low_blue_coins",
-                "Blue coins at low water",
-                30,
-                "low" in water_levels and has_ground_pound and has_blue_coin_block,
-            ),
-            _route_source(
-                "wooden_structure_three_coin_block",
-                "3-Coin Block on the wooden structure",
-                3,
-                "mid" in water_levels and has_three_coin_blocks,
-            ),
-            _route_source(
-                "fourth_diamond_coin_line",
-                "Coin line by the fourth water-level diamond",
-                5,
-                has_horizontal_coin_lines and bool(
-                    water_levels.intersection({"mid", "highest"})
-                    or has_wdw_purple_switches
-                    or has_triple_jump and has_dive
-                ),
-            ),
-            _route_source(
-                "top_coin_line",
-                "Coin line at the highest water-level diamond",
-                5,
-                has_top and has_horizontal_coin_lines,
-            ),
-            _route_source("top_chuckya", "Chuckya at the top", 5, has_top and has_chuckya),
-            _route_source(
-                "express_elevator_ten_coin_block",
-                "10-Coin Block above the Express Elevator",
-                10,
-                can_reach_top_of_express_elevator and has_ten_coin_blocks,
-            ),
-            _route_source(
-                "downtown_ring",
-                "Downtown statue coin ring",
-                8,
-                has_downtown and has_horizontal_coin_rings,
-            ),
-            _route_source(
-                "downtown_metal_cap_line",
-                "Downtown metal-cap coin line",
-                5,
-                has_downtown and has_horizontal_coin_lines,
-            ),
-            _route_source(
-                "downtown_first_building_line",
-                "Downtown first-building coin line",
-                5,
-                has_downtown and has_horizontal_coin_lines,
-            ),
-            _route_source(
-                "downtown_second_building_line",
-                "Downtown second-building coin line",
-                5,
-                has_downtown and has_horizontal_coin_lines,
-            ),
-            _route_source(
-                "downtown_skeeters",
-                "Two Skeeters Downtown",
-                6,
-                has_downtown and has_skeeters,
-            ),
-            _route_source(
-                "downtown_initial_red_coin",
-                "First Downtown red coin",
-                2,
-                has_downtown and has_red_coins,
-                red_coin_ids=frozenset({1}),
-            ),
-            _route_source(
-                "downtown_diamond_red_coins",
-                "Five Downtown red coins beyond water-level diamonds",
-                10,
-                has_downtown and has_water_level_diamond and has_red_coins,
-                red_coin_ids=frozenset({2, 3, 4, 5, 6}),
-            ),
-            _route_source(
-                "downtown_high_red_coins",
-                "Two high Downtown red coins",
-                4,
-                has_downtown and has_water_level_diamond and has_red_coins and can_reach_high_red_coins,
-                red_coin_ids=frozenset({7, 8}),
-            ),
-        ]
-        sources = {
-            child.source_id: child.coins
-            for child in children
-            if child.available
-        }
-        water_label = ", ".join(sorted(water_levels))
-        return _route_type(
-            f"wdw_{start_water_level}_variant",
-            f"{label} ({water_label} water reachable)",
-            route_available,
-            sources,
-            children,
-        )
-
-    routes = [
-        make_route("Wet-Dry World Low", "low", "Low entrance variant"),
-        make_route("Wet-Dry World Middle", "mid", "Middle entrance variant"),
-        make_route("Wet-Dry World High", "highest", "High entrance variant"),
+    traces = [
+        coin_source("main_skeeters", "Two Skeeters in the main area", 6,
+                    can_reach_main and has_skeeters),
+        coin_source("amp_ring", "Pedestal Coin Ring", 8,
+                    can_reach_near_top and has_horizontal_coin_rings),
+        coin_source("pillar_ten_coin_block", "Pedestal 10-Coin Block", 10,
+                    pedestal_block_route and has_ten_coin_blocks),
+        coin_source("push_block_three_coin_block", "Push Block 3-Coin Block", 3,
+                    can_reach_near_top and has_three_coin_blocks),
+        coin_source("low_breakable_boxes", "Breakable coin boxes at low water", 12,
+                    can_reach_low and has_breakable_coin_boxes),
+        coin_source("low_ten_coin_block", "Push Block 10-Coin Block", 10,
+                    can_reach_low and has_ten_coin_blocks),
+        coin_source("low_blue_coins", "Blue Coin Block", 30,
+                    can_reach_low and has_ground_pound and has_blue_coin_block),
+        coin_source("wooden_structure_three_coin_block", "Wooden Structure 3-Coin Block", 3,
+                    wooden_structure_route and has_three_coin_blocks),
+        coin_source("fourth_diamond_coin_line", "Second Highest Water Level Diamond Coin Line", 5,
+                    fourth_diamond_route and has_horizontal_coin_lines),
+        coin_source("top_coin_line", "Coin line at the highest water-level diamond", 5,
+                    can_reach_top and has_horizontal_coin_lines),
+        coin_source("top_chuckya", "Chuckya at the top", 5,
+                    can_reach_top and has_chuckya),
+        coin_source("express_elevator_ten_coin_block", "Top of Express Elevator 10-Coin Block", 10,
+                    can_reach_top_of_express and has_ten_coin_blocks),
+        coin_source("downtown_ring", "Downtown statue coin ring", 8,
+                    can_reach_downtown and has_horizontal_coin_rings),
+        coin_source("downtown_metal_cap_line", "Downtown Narrow Plank Coin Line", 5,
+                    can_reach_downtown and has_horizontal_coin_lines),
+        coin_source("downtown_first_building_line", "Beige Building Coin Line", 5,
+                    can_reach_downtown and has_horizontal_coin_lines),
+        coin_source("downtown_second_building_line", "Gray Building Coin Line", 5,
+                    can_reach_downtown and has_horizontal_coin_lines),
+        coin_source("downtown_skeeters", "Two Skeeters Downtown", 6,
+                    can_reach_downtown and has_skeeters),
+        coin_source("downtown_diamond_red_coins", "Five Downtown Red Coins requiring Water Level Diamonds", 10,
+                    can_reach_downtown and has_water_level_diamond and has_red_coins,
+                    red_coin_ids=frozenset({1, 3, 5, 6, 7})),
+        coin_source("downtown_brown_brick_red_coin", "Brown Brick Building Red Coin", 2,
+                    can_reach_downtown and has_water_level_diamond
+                    and has_red_coins and can_reach_brown_brick_red_coin,
+                    red_coin_ids=frozenset({2})),
+        coin_source("downtown_beige_building_red_coin", "Beige Building Red Coin", 2,
+                    can_reach_downtown and has_water_level_diamond
+                    and has_red_coins and can_reach_high_red_coins,
+                    red_coin_ids=frozenset({4})),
+        coin_source("downtown_chapel_roof_red_coin", "Chapel Roof Red Coin", 2,
+                    can_reach_downtown and has_red_coins and can_reach_high_red_coins,
+                    red_coin_ids=frozenset({8})),
     ]
-    evaluation = _evaluate_route_set(
-        routes,
-        permanent=rules.permanent_coin_collection_enabled(state, player),
-        maximum=152,
-    )
-    if any(
-            route.available
-            and
-            frozenset().union(*(
-                child.red_coin_ids for child in route.children if child.available
-            ))
-            == frozenset(range(1, 9))
-            for route in routes
-    ):
-        return CoinEvaluation(
-            evaluation.reachable_coins,
-            evaluation.children + (coin_source(
-                "wdw_all_red_coins_reachable",
-                "All eight Downtown Red Coins are reachable through one entrance variant",
-                0,
-                True,
-                red_coin_ids=frozenset(range(1, 9)),
-            ),),
-        )
-    return evaluation
+    return coin_evaluation(traces, 152)
 
 
 def tiny_huge_island_coin_evaluation(
@@ -2667,25 +2548,32 @@ def tiny_huge_island_coin_evaluation(
         "Fire Piranha Plants", f"{level_name} - Fire Piranha Plants")
     has_fly_guy = rules.has_unlock(
         state, player, "enemy_unlocks",
-        "Fly Guys", f"{level_name} - Fly Guy")
+        "Fly Guys", f"{level_name} - Fly Guys")
     has_goombas = rules.has_unlock(
         state, player, "enemy_unlocks",
         "Goombas", f"{level_name} - Goombas")
     has_koopa_troopa = rules.has_unlock(
         state, player, "enemy_unlocks",
-        "Koopa Troopas", f"{level_name} - Koopa Troopa")
+        "Koopa Troopas", f"{level_name} - Koopa Troopas")
     has_warp_pipes = rules.has_warp_pipes(state, player, "Tiny-Huge Island")
     has_thi_purple_switches = rules.has_purple_switches(state, player, level_name)
     has_triple_jump = rules.has_action(state, player, "Triple Jump", level_name)
     has_long_jump = rules.has_action(state, player, "Long Jump", level_name)
     has_backflip = rules.has_action(state, player, "Backflip", level_name)
     has_side_flip = rules.has_action(state, player, "Side Flip", level_name)
+    has_wall_kick = rules.has_action(state, player, "Wall Kick", level_name)
     has_ledge_grab = rules.has_action(state, player, "Ledge Grab", level_name)
     has_dive = rules.has_action(state, player, "Dive", level_name)
     has_ground_pound = rules.has_action(state, player, "Ground Pound", level_name)
     has_cannon = state.has("Tiny-Huge Island - Cannon Unlock", player)
     can_enter_tiny = state.can_reach("Tiny-Huge Island (Tiny)", "Region", player)
     can_enter_huge = state.can_reach("Tiny-Huge Island (Huge)", "Region", player)
+    can_reach_huge_tree_area = state.can_reach(
+        "Tiny-Huge Island - Huge Tree Area", "Region", player)
+    can_reach_red_coin_cave = state.can_reach(
+        "Tiny-Huge Island - Red Coin Cave", "Region", player)
+    can_reach_wiggler_cave = state.can_reach(
+        "Tiny-Huge Island - Wiggler's Cave", "Region", player)
     has_tiny_piranha_movement = has_triple_jump or has_long_jump or has_ledge_grab
     has_cannonball_movement = has_ledge_grab or has_side_flip or has_backflip or has_triple_jump
     has_upper_movement = has_side_flip or has_backflip or has_triple_jump
@@ -2707,9 +2595,10 @@ def tiny_huge_island_coin_evaluation(
         "logic_thi_impossible_coin",
         f"{level_name} - Coins Star",
     )
-    permanent = rules.permanent_coin_collection_enabled(state, player)
-    def giant_goomba_coins(count: int) -> int:
-        return count * (5 if has_ground_pound else 1)
+    def giant_goomba_coins(count: int, blue_coin_available: bool | None = None) -> int:
+        if blue_coin_available is None:
+            blue_coin_available = has_ground_pound
+        return count * (5 if blue_coin_available else 1)
 
     def make_route(start_tiny: bool, route_available: bool) -> _route_type:
         sources: dict[str, int] = {}
@@ -2721,10 +2610,22 @@ def tiny_huge_island_coin_evaluation(
                 value: int,
                 available: bool,
                 red_coin_ids: frozenset[int] = frozenset(),
+                giant_blue_available: bool | None = None,
         ) -> None:
-            children.append(_route_source(
-                source_id, label, value, available,
-                red_coin_ids=red_coin_ids))
+            source = _route_source(source_id, label, value, available, red_coin_ids=red_coin_ids)
+            if source_id in {
+                    "huge_start_giant_goombas", "near_cannon_giant_goomba",
+                    "huge_windswept_giant_goombas",
+                    "huge_koopa_region_giant_goombas", "red_area_giant_goombas"}:
+                if giant_blue_available is None:
+                    giant_blue_available = has_ground_pound
+                source.children.extend((
+                    _route_source(f"{source_id}_yellow", f"{label} yellow outputs", 0, available),
+                    _route_source(
+                        f"{source_id}_blue", f"{label} blue outputs",
+                        0, available and giant_blue_available),
+                ))
+            children.append(source)
             if available and value:
                 sources[source_id] = value
 
@@ -2751,20 +2652,6 @@ def tiny_huge_island_coin_evaluation(
         has_tiny_start = start_tiny or has_tiny_piranha
         has_tiny_main = has_tiny_main_from_tiny or has_koopa_region and has_warp_pipes
 
-        normal_repeatable_top = (
-            repeatable_windswept and has_cannonball_movement and has_upper_movement)
-        pipe_repeatable_top = has_koopa_from_pipe and has_upper_movement
-        repeatable_top = normal_repeatable_top or pipe_repeatable_top
-        if has_top and has_warp_pipes and has_upper_movement:
-            repeatable_top = True
-
-        one_use_ascents = 0
-        if not repeatable_top:
-            if has_koopa_shell_ascent and has_huge_start:
-                one_use_ascents += 1
-            if fly_windswept and has_cannonball_movement and has_upper_movement:
-                one_use_ascents += 1
-
         add_source(
             "tiny_start_goomba",
             "Small Goomba in the starting Tiny region",
@@ -2779,43 +2666,37 @@ def tiny_huge_island_coin_evaluation(
         )
         add_source(
             "tiny_main_individual_coins",
-            "Individual coins in Tiny Main",
+            "Tiny Island coins",
             8,
             has_tiny_main and has_single_yellow_coins,
         )
         add_source(
             "tiny_main_coin_line",
-            "Coin line on the Tiny Main wooden plank",
+            "Coin line on the Tiny Island wooden plank",
             5,
             has_tiny_main and has_horizontal_coin_lines,
         )
         add_source(
             "tiny_main_three_coin_block",
-            "3-Coin Block in Tiny Main",
+            "3-Coin Block on Tiny Island",
             3,
             has_tiny_main and has_three_coin_block,
         )
         add_source(
             "tiny_main_goombas",
-            "Nine Small Goombas in Tiny Main",
+            "Nine Tiny Island Goombas",
             9,
             has_tiny_main and has_goombas,
         )
         add_source(
             "tiny_main_koopa",
-            "Small Koopa in Tiny Main",
+            "Tiny Island Koopa Troopa",
             5,
             has_tiny_main and has_koopa_troopa,
         )
         add_source(
-            "tiny_impossible_coin",
-            "Impossible underground coin on Tiny Island",
-            1,
-            has_tiny_main and has_single_yellow_coins and has_impossible_coin,
-        )
-        add_source(
             "tiny_purple_switch_coin",
-            "Separated Tiny Island coin",
+            "Five Itty Bitty Secrets Island coin",
             1,
             has_tiny_main
             and has_thi_purple_switches
@@ -2824,10 +2705,18 @@ def tiny_huge_island_coin_evaluation(
 
         has_huge_context = has_huge_start or has_koopa_region
         add_source(
-            "huge_lower_giant_goombas",
-            "Four Giant Goombas on lower Huge Island",
-            giant_goomba_coins(4),
+            "huge_start_giant_goombas",
+            "Three Huge Starting Area Goombas",
+            giant_goomba_coins(3),
             has_huge_context and has_goombas,
+        )
+        near_cannon_blue_available = has_ground_pound or has_fly_guy
+        add_source(
+            "near_cannon_giant_goomba",
+            "Near Cannon Goomba",
+            giant_goomba_coins(1, near_cannon_blue_available),
+            has_huge_context and has_goombas,
+            giant_blue_available=near_cannon_blue_available,
         )
         add_source(
             "huge_start_post",
@@ -2837,14 +2726,20 @@ def tiny_huge_island_coin_evaluation(
         )
         add_source(
             "huge_beach_coins",
-            "Two coins above the Huge Island beach",
+            "Huge Island beach coins",
             2,
             has_huge_context and has_single_yellow_coins,
         )
         add_source(
-            "huge_lower_fly_guys",
-            "Two Fly Guys on lower Huge Island",
-            4,
+            "huge_beach_fly_guy",
+            "Beach Fly Guy",
+            2,
+            has_huge_context and has_fly_guy,
+        )
+        add_source(
+            "huge_near_cannon_fly_guy",
+            "Near Cannon Fly Guy",
+            2,
             has_huge_context and has_fly_guy,
         )
         add_source(
@@ -2865,7 +2760,7 @@ def tiny_huge_island_coin_evaluation(
             5,
             has_huge_context
             and has_wooden_posts
-            and (has_cannon and has_huge_start or has_top and has_long_jump),
+            and (has_cannon and has_huge_start or has_koopa_region and has_long_jump),
         )
         add_source(
             "huge_windswept_line",
@@ -2893,9 +2788,15 @@ def tiny_huge_island_coin_evaluation(
         )
         add_source(
             "huge_koopa_region_line",
-            "Slanted coin line in Koopa the Quick's area",
+            "Coin line in Koopa the Quick's area",
             4,
             has_huge_context and has_koopa_region and has_horizontal_coin_lines,
+        )
+        add_source(
+            "tiny_impossible_coin",
+            "Tiny Island Impossible Coin",
+            1,
+            has_tiny_main and has_single_yellow_coins and has_impossible_coin,
         )
         add_source(
             "huge_koopa_region_giant_goombas",
@@ -2910,47 +2811,64 @@ def tiny_huge_island_coin_evaluation(
             has_huge_context and has_top and has_horizontal_coin_lines,
         )
         add_source(
-            "huge_top_curved_plank_line",
-            "Coin line on the curved Wiggler's Cave plank",
-            5,
-            has_huge_context and has_top and has_horizontal_coin_lines,
-        )
-        add_source(
             "huge_top_chuckya",
-            "Chuckya at the Huge Island top",
+            "Chuckya",
             5,
             has_huge_context and has_top and has_chuckya,
         )
 
-        red_area_children = [
+        red_coins_area_children = [
             _route_source(
                 "red_area_giant_goombas",
-                "Two Giant Goombas in the Red Coins Area",
+                "Two Giant Goombas in the Huge Tree Area",
                 giant_goomba_coins(2),
                 has_goombas,
             ),
             _route_source(
+                "red_area_plank_line",
+                "Huge Tree Area plank coin line",
+                5,
+                has_horizontal_coin_lines,
+            ),
+        ]
+        red_coin_cave_children = [
+            _route_source(
                 "red_area_red_coins",
-                "Seven red coins in the Red Coins Area",
-                14,
+                "Six initially reachable red coins in the Red Coin Cave",
+                12,
                 has_red_coins,
-                red_coin_ids=frozenset(range(1, 8)),
+                red_coin_ids=frozenset(range(1, 7)),
+            ),
+            _route_source(
+                "red_area_movement_red_coin",
+                "Red Coin 7 in the Red Coin Cave",
+                2,
+                has_red_coins and (has_triple_jump or has_wall_kick or has_side_flip),
+                red_coin_ids=frozenset({7}),
             ),
             _route_source(
                 "red_area_wall_kick_red_coin",
-                "Wall-kick red coin in the Red Coins Area",
+                "Wall-kick red coin in the Red Coin Cave",
                 2,
-                has_red_coins and rules.has_action(
-                    state, player, "Wall Kick", level_name),
+                has_red_coins and has_wall_kick,
                 red_coin_ids=frozenset({8}),
             ),
             _route_source(
                 "red_area_blue_coins",
-                "Blue coins in the Red Coins Area",
+                "Blue coins in the Red Coin Cave",
                 10,
-                has_ground_pound and has_blue_coin_block,
+                has_ground_pound and has_blue_coin_block
+                and (has_triple_jump or has_wall_kick or has_side_flip),
             ),
         ]
+        red_coins_area_children[0].children.extend((
+            _route_source(
+                "red_area_giant_goombas_yellow", "Two Giant Goombas yellow outputs",
+                0, has_goombas),
+            _route_source(
+                "red_area_giant_goombas_blue", "Two Giant Goombas blue outputs",
+                0, has_goombas and has_ground_pound),
+        ))
         wiggler_children = [
             _route_source(
                 "wiggler_cave_coin_lines",
@@ -2980,62 +2898,14 @@ def tiny_huge_island_coin_evaluation(
             ),
         ]
 
-        red_area_direct = has_huge_context and has_cannon and has_huge_start
-        red_area_terminal = has_huge_context and not red_area_direct and has_top
-        wiggler_available = (
-            has_huge_context and has_tiny_main and has_warp_pipes and has_ground_pound)
         piranha_direct = has_huge_piranha_from_pipe or (
             has_koopa_region and has_warp_pipes and has_thi_purple_switches)
         piranha_terminal = not has_huge_piranha_from_pipe and has_koopa_region and not piranha_direct
-
-        terminal_groups: list[_route_trace_node_type] = []
-        if red_area_terminal:
-            terminal_groups.append(_route_trace_node_type(
-                "thi_red_coins_area",
-                "Red Coins Area dead end",
-                sum(child.coins for child in red_area_children if child.available),
-                True,
-                False,
-                red_area_children,
-            ))
-        if has_huge_context:
-            terminal_groups.append(_route_trace_node_type(
-                "thi_wiggler_cave",
-                "Wiggler's Cave dead end",
-                sum(child.coins for child in wiggler_children if child.available)
-                if wiggler_available
-                else 0,
-                wiggler_available,
-                False,
-                wiggler_children,
-            ))
-        if piranha_terminal:
-            terminal_groups.append(_route_trace_node_type(
-                "thi_huge_piranha_area",
-                "Huge Piranha Area dead end",
-                sum(child.coins for child in piranha_children if child.available),
-                True,
-                False,
-                piranha_children,
-            ))
-
-        if permanent or repeatable_top:
-            selected_terminal_groups = terminal_groups
-        elif has_top:
-            selected_terminal_groups = sorted(
-                terminal_groups,
-                key=lambda group: group.coins,
-                reverse=True,
-            )[:one_use_ascents]
-        else:
-            selected_terminal_groups = []
-        selected_terminal_ids = {group.source_id for group in selected_terminal_groups}
 
         def append_group(
                 source_id: str,
                 label: str,
                 available: bool,
-                selected: bool,
                 group_children: list[_route_trace_node_type],
         ) -> None:
             group = _route_trace_node_type(
@@ -3043,34 +2913,37 @@ def tiny_huge_island_coin_evaluation(
                 label,
                 sum(child.coins for child in group_children if child.available),
                 available,
-                selected,
+                available,
                 group_children,
             )
             children.append(group)
-            if selected and available:
+            if available:
                 for child in group_children:
                     if child.available and child.coins:
                         sources[child.source_id] = child.coins
 
         append_group(
             "thi_red_coins_area",
-            "Red Coins Area",
-            red_area_direct or red_area_terminal,
-            red_area_direct or "thi_red_coins_area" in selected_terminal_ids,
-            red_area_children,
+            "Huge Tree Area",
+            can_reach_huge_tree_area,
+            red_coins_area_children,
+        )
+        append_group(
+            "thi_red_coin_cave",
+            "Red Coin Cave",
+            can_reach_red_coin_cave,
+            red_coin_cave_children,
         )
         append_group(
             "thi_wiggler_cave",
-            "Wiggler's Cave dead end",
-            wiggler_available,
-            "thi_wiggler_cave" in selected_terminal_ids,
+            "Wiggler's Cave",
+            can_reach_wiggler_cave,
             wiggler_children,
         )
         append_group(
             "thi_huge_piranha_area",
             "Huge Piranha Area",
-            has_huge_piranha_from_pipe or has_koopa_region,
-            piranha_direct or "thi_huge_piranha_area" in selected_terminal_ids,
+            piranha_direct or piranha_terminal,
             piranha_children,
         )
 
@@ -3082,7 +2955,21 @@ def tiny_huge_island_coin_evaluation(
         make_route(True, can_enter_tiny),
         make_route(False, can_enter_huge),
     ]
-    return _evaluate_route_set(routes, permanent=permanent)
+    if not can_enter_tiny and not can_enter_huge and (
+            can_reach_red_coin_cave or can_reach_wiggler_cave):
+        direct_sub_area_template = make_route(True, True)
+        direct_sub_area_children = [
+            child for child in direct_sub_area_template.children
+            if child.source_id in {"thi_red_coin_cave", "thi_wiggler_cave"}
+        ]
+        routes.append(_route_type(
+            "thi_direct_sub_areas",
+            "Direct shuffled sub-area access",
+            True,
+            {},
+            direct_sub_area_children,
+        ))
+    return _evaluate_route_set(routes)
 
 
 def _rules() -> ModuleType:
@@ -3118,7 +3005,7 @@ def tick_tock_clock_coins(
         "Bob-ombs", f"{level_name} - Bob-ombs")
 
     trace = CoinTraceBuilder()
-    trace.add_route("ttc_start", "Starting region", True, (
+    trace.add_sources("ttc_start", "Starting region", True, (
         coin_source("ttc_start_ten_coin_block",
                 "10-Coin Block behind the start", 10, has_ten_coin_blocks),
         coin_source("ttc_start_bob_ombs", "Two Bob-ombs", 2, has_bob_ombs),
@@ -3130,38 +3017,39 @@ def tick_tock_clock_coins(
 
     has_lower = state.can_reach(
         "Tick Tock Clock - First Clock Hand Area", "Region", player)
-    moving_line_route = (
-        state.can_reach("Tick Tock Clock Moving", "Region", player)
-        or (
-            state.can_reach("Tick Tock Clock Stopped", "Region", player)
-            and any(rules.has_action(state, player, action, level_name)
-                    for action in ("Ledge Grab", "Backflip", "Triple Jump", "Wall Kick"))
-        )
+    has_stopped_red_coin_route = (
+        state.can_reach("Tick Tock Clock Stopped", "Region", player)
+        and rules.has_simple_arbitrary_feature(state, player, "TTC_SPINNERS")
     )
-    trace.add_route("ttc_lower", "Lower region", has_lower, (
+    trace.add_sources("ttc_lower", "Lower region", has_lower, (
         coin_source("ttc_first_hand_block",
                 "3-Coin Block by the first moving hand", 3, has_three_coin_blocks),
-        coin_source("ttc_lower_red_coins", "Five lower Red Coins", 10, has_red_coins,
+        coin_source("ttc_lower_red_coins", "Five lower Red Coins", 10,
+                    has_red_coins and has_stopped_red_coin_route,
                     red_coin_ids=frozenset(range(1, 6))),
         coin_source(
             "ttc_spinner_red_coins",
             "Three Red Coins reached with the Spinners",
             6,
-            has_red_coins
-            and rules.has_simple_arbitrary_feature(state, player, "TTC_SPINNERS"),
+            has_red_coins and has_stopped_red_coin_route,
             red_coin_ids=frozenset({6, 7, 8}),
-        ),
-        coin_source(
-            "ttc_first_pole_coin_line",
-            "Slanted coin line by the first pole (moving time, or stopped-time movement)",
-            5,
-            has_horizontal_coin_lines and moving_line_route,
         ),
     ))
 
-    has_upper = state.can_reach(
-        "Tick Tock Clock - Moving Bars Area", "Region", player)
-    trace.add_route("ttc_upper", "Upper region", has_upper, (
+    has_roll_into_cage = state.can_reach(
+        "Tick Tock Clock - Roll Into the Cage Area", "Region", player)
+    trace.add_sources("ttc_roll_into_cage", "Roll Into the Cage Area", has_roll_into_cage, (
+        coin_source(
+            "ttc_first_pole_coin_line",
+            "Slanted coin line by the first pole",
+            5,
+            has_horizontal_coin_lines,
+        ),
+    ))
+
+    has_pit_and_pendulums = state.can_reach(
+        "Tick Tock Clock - The Pit and the Pendulums Area", "Region", player)
+    trace.add_sources("ttc_pit_and_pendulums", "The Pit and the Pendulums Area", has_pit_and_pendulums, (
         coin_source("ttc_heave_ho_blocks",
                 "Two 3-Coin Blocks by the Heave-Hos", 6, has_three_coin_blocks),
         coin_source(
@@ -3173,32 +3061,38 @@ def tick_tock_clock_coins(
         ),
     ))
 
-    has_top = state.can_reach("Tick Tock Clock - Top", "Region", player)
-    trace.add_route("ttc_top", "Top region", has_top, (
-        coin_source("ttc_timed_jumps_block",
-                "3-Coin Block above Timed Jumps on Moving Bars",
+    has_upper_moving_bars = state.can_reach(
+        "Tick Tock Clock - Upper Moving Bars Area", "Region", player)
+    trace.add_sources("ttc_upper_moving_bars", "Upper Moving Bars Area", has_upper_moving_bars, (
+        coin_source("ttc_past_three_spinners_block",
+                "Above Timed Jumps on Moving Bars 3-Coin Block",
                 3, has_three_coin_blocks),
-        coin_source("ttc_four_moving_bars_block",
-                "10-Coin Block above Four Moving Bars",
+    ))
+
+    has_more_moving_bars = state.can_reach(
+        "Tick Tock Clock - More Moving Bars Area", "Region", player)
+    trace.add_sources("ttc_more_moving_bars", "More Moving Bars Area", has_more_moving_bars, (
+        coin_source("ttc_top_clock_hand_block",
+                "Above Four Moving Bars 10-Coin Block",
                 10, has_ten_coin_blocks),
     ))
 
     has_top_past_spinners = state.can_reach(
         "Tick Tock Clock - Top Past Spinners", "Region", player)
-    trace.add_route(
+    trace.add_sources(
         "ttc_top_past_spinners", "Top Past Spinners region",
         has_top_past_spinners, (
-            coin_source("ttc_past_three_spinners_block",
-                    "3-Coin Block past the three spinners",
+            coin_source("ttc_timed_jumps_block",
+                    "Past Three Spinners 3-Coin Block",
                     3, has_three_coin_blocks),
             coin_source("ttc_beneath_thwomp_block",
                     "10-Coin Block beneath the Thwomp",
                     10, has_ten_coin_blocks),
-            coin_source("ttc_top_clock_hand_block",
-                    "10-Coin Block at the top clock hand",
-                    10, has_ten_coin_blocks),
             coin_source("ttc_top_central_platform_block",
-                    "10-Coin Block on the top central platform",
+                    "Top Clock Hand 10-Coin Block",
+                    10, has_ten_coin_blocks),
+            coin_source("ttc_four_moving_bars_block",
+                    "Top Central Platform 10-Coin Block",
                     10, has_ten_coin_blocks),
         ))
 
@@ -3234,6 +3128,7 @@ def rainbow_ride_coins(
     has_chuckya = rules.has_unlock(
         state, player, "enemy_unlocks",
         "Chuckyas", f"{level_name} - Chuckya")
+    has_cannon = state.has(f"{level_name} - Cannon Unlock", player)
     has_lakitus = rules.has_unlock(
         state, player, "enemy_unlocks",
         "Lakitus", f"{level_name} - Lakitus")
@@ -3251,7 +3146,7 @@ def rainbow_ride_coins(
         rules.can_use_logic_trick(
             state, player, "logic_rr_initial_coins_without_carpets", level_name)
     )
-    trace.add_route("rr_initial", "Starting region", True, (
+    trace.add_sources("rr_initial", "Starting region", True, (
         coin_source(
             "rr_first_platform_ring",
             "Coin ring at the first carpet platform",
@@ -3262,22 +3157,22 @@ def rainbow_ride_coins(
 
     has_beneath_pole = state.can_reach(
         "Rainbow Ride - Beneath the Pole", "Region", player)
-    trace.add_route("rr_beneath_pole", "Beneath the Pole region",
+    trace.add_sources("rr_beneath_pole", "Beneath the Pole region",
                     has_beneath_pole, (
         coin_source("rr_fly_guy_line", "Coin line by the Fly Guy",
                 5, has_horizontal_coin_lines),
         coin_source("rr_fly_guy", "Fly Guy", 2, has_fly_guy),
         coin_source("rr_first_swing_line",
-                "Vertical coin line by the first swing",
+                "First Swing Vertical Coin Line",
                 5, has_vertical_coin_lines),
         coin_source("rr_first_donut_lift_coins",
                 "Coins on the first Donut Lifts",
                 4, has_single_yellow_coins),
         coin_source("rr_second_swing_line",
-                "Coin line before the second swing",
+                "Swingin' in the Breeze Coin Line",
                 5, has_horizontal_coin_lines),
         coin_source("rr_tricky_triangles_line",
-                "Slanted coin line before Tricky Triangles",
+                "Tricky Triangles Coin Line",
                 5, has_horizontal_coin_lines),
         coin_source("rr_beneath_pole_goomba", "Goomba", 1, has_goomba),
     ))
@@ -3289,21 +3184,21 @@ def rainbow_ride_coins(
     has_maze_red_coin_trick = rules.can_use_logic_trick(
         state, player, "logic_rr_maze_coins_ledge_grab_and_carpets",
         "Rainbow Ride - Coins Amassed in a Maze")
-    trace.add_route("rr_maze", "Maze region", has_maze, (
+    trace.add_sources("rr_maze", "Maze region", has_maze, (
         coin_source("rr_maze_coin_rings",
                 "Two coin rings at the spinning platforms",
                 16, has_horizontal_coin_rings),
-        coin_source("rr_maze_lakitus", "Two Lakitus", 10, has_lakitus),
+        coin_source("rr_maze_lakitu", "Lakitu in the Maze", 5, has_lakitus),
         coin_source("rr_maze_bob_ombs", "Two Bob-ombs", 2, has_bob_ombs),
         coin_source("rr_maze_blue_coin",
-                "First Blue Coin from the Maze block",
+                "Blue Coin Block First Coin",
                 5, has_blue_coin_block and has_ground_pound),
         coin_source("rr_maze_wall_kick_blue_coins",
-                "Remaining Maze Blue Coins with Wall Kick",
+                "Blue Coin Block Upper Coins",
                 25, has_blue_coin_block and has_ground_pound and has_wall_kick),
         coin_source(
             "rr_maze_movement_red_coin",
-            "Maze Red Coin reached with Long Jump or Wall Kick",
+            "Maze Lone Ledge Red Coin",
             2,
             has_red_coins and (
                 rules.has_action(state, player, "Long Jump", level_name)
@@ -3313,7 +3208,7 @@ def rainbow_ride_coins(
         ),
         coin_source(
             "rr_other_red_coins",
-            "Seven remaining Red Coins",
+            "Seven Maze Red Coins",
             14,
             has_red_coins and (
                 has_wall_kick
@@ -3327,7 +3222,7 @@ def rainbow_ride_coins(
             red_coin_ids=frozenset(range(2, 9)),
         ),
     ))
-    trace.add_route(
+    trace.add_sources(
         "rr_carpets", "Carpets region",
         state.can_reach("Rainbow Ride - Carpets", "Region", player), (
             coin_source("rr_second_carpet_platform_coin",
@@ -3337,14 +3232,14 @@ def rainbow_ride_coins(
                     "Coin in the air along the second carpet",
                     1, has_single_yellow_coins),
         ))
-    trace.add_route(
+    trace.add_sources(
         "rr_house", "House region",
         state.can_reach("Rainbow Ride - House", "Region", player), (
             coin_source("rr_house_donut_lift_line",
                     "Vertical coin line on the House-path Donut Lifts",
                     5, has_vertical_coin_lines),
             coin_source("rr_house_floor_line",
-                    "Coin line on the Big House floor",
+                    "Coin Line in the Big House",
                     5, has_horizontal_coin_lines),
             coin_source("rr_house_glass_platform_line",
                     "Coin line on the second glass platform",
@@ -3353,23 +3248,22 @@ def rainbow_ride_coins(
                     "Airborne coin line before returning to the House",
                     5, has_horizontal_coin_lines),
         ))
-    trace.add_route(
+    trace.add_sources(
         "rr_cruiser", "Cruiser region",
         state.can_reach("Rainbow Ride - Cruiser", "Region", player), (
+            coin_source("rr_carpets_lakitu", "Lakitu in the Cruiser region", 5, has_lakitus),
             coin_source("rr_cruiser_bob_ombs", "Two Cruiser Bob-ombs",
                     2, has_bob_ombs),
-            coin_source("rr_ship_pole_ring", "Coin ring around the ship pole",
+            coin_source("rr_ship_pole_ring", "Cruiser Pole Coin Ring",
                     8, has_horizontal_coin_rings),
         ))
-    trace.add_route(
+    trace.add_sources(
         "rr_somewhere_over_the_rainbow",
         "Somewhere Over the Rainbow location route",
-        state.can_reach(
-            "Rainbow Ride - Somewhere Over the Rainbow", "Location", player),
+        state.can_reach("Rainbow Ride - Cruiser", "Region", player) and has_cannon,
         (coin_source("rr_somewhere_chuckya", "Chuckya", 5, has_chuckya),),
     )
 
-    assert coins <= 146
     return trace.evaluation()
 
 
@@ -3378,7 +3272,7 @@ def princess_secret_slide_coins(
     rules = _rules()
     level_name = "The Princess's Secret Slide"
     trace = CoinTraceBuilder()
-    trace.add_route("pss_course", "Secret Slide", True, (
+    trace.add_sources("pss_course", "Secret Slide", True, (
         coin_source(
             "pss_single_yellow_coins",
             "Single Yellow Coins",
@@ -3399,7 +3293,7 @@ def princess_secret_slide_coins(
         ),
         coin_source(
             "pss_blue_coin_block",
-            "Blue Coin Block with Ground Pound",
+            "Blue Coin Block",
             30,
             rules.has_action(state, player, "Ground Pound", level_name)
             and rules.has_unlock(
@@ -3416,7 +3310,7 @@ def secret_aquarium_coins(
         state: CollectionState, player: int, coins: int) -> CoinEvaluation:
     rules = _rules()
     trace = CoinTraceBuilder()
-    trace.add_route("sa_course", "Secret Aquarium", True, (
+    trace.add_sources("sa_course", "Secret Aquarium", True, (
         coin_source(
             "sa_red_coins", "Eight Red Coins", 16,
             rules.has_unlock(
@@ -3457,16 +3351,18 @@ def wing_mario_over_the_rainbow_coins(
     has_vertical_coin_rings = rules.has_unlock(
         state, player, "coin_object_unlocks",
         "Vertical Coin Rings", f"{level_name} - Vertical Coin Rings")
-    has_leap_of_faith = rules.has_logic_trick(
-        state, player, "logic_wmotr_leap_of_faith")
-    has_leap_without_ledge_grab = rules.has_logic_trick(
-        state, player, "logic_wmotr_leap_of_faith_without_ledge_grab")
-    can_long_jump_leap = (
-        rules.has_action(state, player, "Long Jump", level_name)
-        and (has_leap_of_faith or has_leap_without_ledge_grab)
+    has_leap_of_faith = rules.can_use_logic_trick(
+        state, player, "logic_wmotr_leap_of_faith", level_name)
+    has_leap_without_ledge_grab = rules.can_use_logic_trick(
+        state, player, "logic_wmotr_leap_of_faith_without_ledge_grab", level_name)
+    has_selected_leap_trick = (
+        rules.has_logic_trick(state, player, "logic_wmotr_leap_of_faith")
+        or rules.has_logic_trick(
+            state, player, "logic_wmotr_leap_of_faith_without_ledge_grab")
     )
+    can_long_jump_leap = has_leap_of_faith or has_leap_without_ledge_grab
     has_cannon_region = state.can_reach(
-        "Wing Mario Over the Rainbow - Cannon", "Region", player)
+        "Wing Mario Over the Rainbow - Upper", "Region", player)
     has_flight_route = (
         has_cannon_region
         or (
@@ -3476,19 +3372,19 @@ def wing_mario_over_the_rainbow_coins(
     )
 
     trace = CoinTraceBuilder()
-    trace.add_route("wmotr_initial", "Starting cloud", True, (
+    trace.add_sources("wmotr_initial", "Starting cloud", True, (
         coin_source("wmotr_initial_red_coin", "Initial Red Coin", 2, has_red_coins,
-                    red_coin_ids=frozenset({1})),
+                    red_coin_ids=frozenset({7})),
     ))
-    trace.add_route("wmotr_cannon_only", "Cannon region", has_cannon_region, (
+    trace.add_sources("wmotr_cannon_only", "Upper", has_cannon_region, (
         coin_source("wmotr_cannon_red_coins",
-                "Four Red Coins requiring the Cannon region",
-                8, has_red_coins, red_coin_ids=frozenset({2, 3, 4, 5})),
+                "Four Red Coins in Upper",
+                8, has_red_coins, red_coin_ids=frozenset({1, 2, 3, 8})),
     ))
 
-    trace.add_route("wmotr_flight_route", "Flight route", has_flight_route, (
-        coin_source("wmotr_flight_red_coins", "Three flight-path Red Coins",
-                6, has_red_coins, red_coin_ids=frozenset({6, 7, 8})),
+    trace.add_sources("wmotr_flight_route", "Flight route", has_flight_route, (
+        coin_source("wmotr_flight_red_coins", "Flight-path Red Coin",
+                2, has_red_coins, red_coin_ids=frozenset({4})),
         coin_source("wmotr_rainbow_coin_rings",
                 "Four vertical coin rings around the rainbows",
                 32, has_vertical_coin_rings),
@@ -3497,37 +3393,31 @@ def wing_mario_over_the_rainbow_coins(
                 8, has_horizontal_coin_rings),
     ))
 
-    fallback_selected = not has_flight_route
     long_jump_first_coin = has_red_coins and can_long_jump_leap
     long_jump_second_coin = (
         long_jump_first_coin
         and (
             has_leap_without_ledge_grab
-            or rules.has_action(state, player, "Ledge Grab", level_name)
+            or has_leap_of_faith
+            and rules.has_action(state, player, "Ledge Grab", level_name)
         )
     )
-    wing_cap_fallback_coin = (
-        not long_jump_first_coin
-        and has_red_coins
-        and has_wing_cap_item
-        and (has_leap_of_faith or has_leap_without_ledge_grab)
-    )
-    trace.add_route(
-        "wmotr_leap_fallback",
-        "Leap of Faith fallback (used only when the flight route is unavailable)",
-        True,
-        (
-            coin_source("wmotr_long_jump_first_red_coin",
-                    "First Long Jump Leap of Faith Red Coin",
-                    2, long_jump_first_coin, red_coin_ids=frozenset({6})),
-            coin_source("wmotr_long_jump_second_red_coin",
-                    "Second Long Jump Leap of Faith Red Coin",
-                    2, long_jump_second_coin, red_coin_ids=frozenset({7})),
-            coin_source("wmotr_wing_cap_fallback_red_coin",
-                    "Wing Cap slow-fall Leap of Faith Red Coin",
-                    2, wing_cap_fallback_coin, red_coin_ids=frozenset({6})),
+    trace.add(
+        "wmotr_long_jump_first_red_coin",
+        "Red Coin reached by flight or the first Leap of Faith",
+        2,
+        has_red_coins and (
+            has_flight_route or long_jump_first_coin
+            or (has_wing_cap_item and has_selected_leap_trick)
         ),
-        selected=fallback_selected,
+        red_coin_ids=frozenset({6}),
+    )
+    trace.add(
+        "wmotr_long_jump_second_red_coin",
+        "Red Coin reached by flight or the second Leap of Faith",
+        2,
+        has_red_coins and (has_flight_route or long_jump_second_coin),
+        red_coin_ids=frozenset({5}),
     )
 
     assert trace.reachable_coins <= 56
@@ -3538,12 +3428,8 @@ def tower_of_the_wing_cap_coins(
         state: CollectionState, player: int, coins: int) -> CoinEvaluation:
     rules = _rules()
     level_name = "Tower of the Wing Cap"
-    has_coin_mastery = rules.has_logic_trick(
-        state, player, "logic_totwc_coin_mastery")
-    uses_mastery_routes = (
-        has_coin_mastery
-        or rules.permanent_coin_collection_enabled(state, player)
-    )
+    # Permanent collection allows the ring coins to be accumulated over
+    # repeated attempts, so the former single-visit mastery cap does not apply.
     has_single_yellow_coins = rules.has_unlock(
         state, player, "coin_object_unlocks",
         "Single Yellow Coins", f"{level_name} - Single Yellow Coins")
@@ -3556,46 +3442,36 @@ def tower_of_the_wing_cap_coins(
     has_wing_cap_item = rules.has_wing_cap(state, player, level_name)
 
     trace = CoinTraceBuilder()
-    trace.add_route("totwc_course", "Course coin objects", True, (
+    trace.add_sources("totwc_course", "Course coin objects", True, (
         coin_source("totwc_single_yellow_coins",
                 "Single Yellow Coins", 15, has_single_yellow_coins),
         coin_source("totwc_red_coins", "Eight Red Coins", 16, has_red_coins,
                     red_coin_ids=frozenset(range(1, 9))),
     ))
-    trace.add_route(
-        "totwc_standard_ring_route",
-        "Coin rings without Coin Mastery",
-        not uses_mastery_routes,
-        (coin_source("totwc_standard_ring_coins",
-                 "Reachable vertical Coin Ring coins",
-                 16, has_vertical_coin_rings),),
-        selected=not uses_mastery_routes,
-    )
-    trace.add_route(
+    trace.add_sources(
         "totwc_mastery_ring_route",
-        "Coin Mastery route",
-        uses_mastery_routes,
+        "Coin ring sources across repeated attempts",
+        True,
         (
             coin_source("totwc_mastery_ring_coins",
-                    "Coin Ring coins reachable with Coin Mastery",
+                    "Coin Ring coins reachable across repeated attempts",
                     20, has_vertical_coin_rings),
             coin_source("totwc_mastery_wing_cap_ring_coins",
                     "Additional Coin Ring coins with Wing Cap",
                     12, has_vertical_coin_rings and has_wing_cap_item),
         ),
-        selected=uses_mastery_routes,
+        selected=True,
     )
 
     uncapped_coins = trace.reachable_coins
     assert uncapped_coins <= 63
-    logic_cap = 63 if uses_mastery_routes else 31
     option_cap = state.multiworld.worlds[
-        player].options.tower_of_the_wing_cap_coinsanity_max_coins.value
-    reachable_coins = min(uncapped_coins, logic_cap, option_cap)
+        player].options.tower_of_the_wing_cap_coin_count_max_coins.value
+    reachable_coins = min(uncapped_coins, option_cap)
     if reachable_coins < uncapped_coins:
         trace.add_source(
             "totwc_coin_cap",
-            f"Coins excluded by the {min(logic_cap, option_cap)}-coin logic/option cap",
+            f"Coins excluded by the {option_cap}-coin option cap",
             uncapped_coins - reachable_coins,
             True,
             counted=False,
@@ -3658,28 +3534,14 @@ def vanish_cap_under_the_moat_coins(
                 and has_single_yellow_coins
                 and rules.has_vanish_cap(state, player, level_name)),
     )
-    earlier_total = sum(source.coins for source in earlier_sources
-                        if source.available)
-    later_total = sum(source.coins for source in later_sources
-                      if source.available) if later_route else 0
-
-    combines_routes = has_movement or can_crawl_back_then_drop
-    drop_only = (
-        can_drop_to_checkerboards
-        and not combines_routes
-    )
-    earlier_selected = combines_routes or not drop_only or earlier_total >= later_total
-    later_selected = combines_routes or (drop_only and later_total > earlier_total)
-
     trace = CoinTraceBuilder()
-    trace.add_route(
+    trace.add_sources(
         "vcutm_earlier_slide_route",
         "Earlier slide route",
         True,
         earlier_sources,
-        selected=earlier_selected,
     )
-    trace.add_route(
+    trace.add_sources(
         "vcutm_later_checkerboard_route",
         (
             "Later checkerboard route "
@@ -3687,7 +3549,6 @@ def vanish_cap_under_the_moat_coins(
         ),
         later_route,
         later_sources,
-        selected=later_selected,
     )
 
     assert trace.reachable_coins <= 27
@@ -3719,7 +3580,7 @@ def cavern_of_the_metal_cap_coins(
     )
 
     trace = CoinTraceBuilder()
-    trace.add_route("cotmc_course", "Course route", True, (
+    trace.add_sources("cotmc_course", "Course route", True, (
         coin_source("cotmc_underwater_slope_line",
                 "Coin line under the water after the first Metal Cap Block",
                 5, has_horizontal_coin_lines),
@@ -3730,7 +3591,7 @@ def cavern_of_the_metal_cap_coins(
         coin_source("cotmc_initial_red_coins", "Four initial Red Coins",
                 8, has_red_coins, red_coin_ids=frozenset(range(1, 5))),
     ))
-    trace.add_route(
+    trace.add_sources(
         "cotmc_deep_water",
         "Deep underwater route (Metal Cap or Deep Underwater Coins trick)",
         has_deep_water_route,
@@ -3780,7 +3641,7 @@ def bowser_in_the_dark_world_coins(
     )
 
     trace = CoinTraceBuilder()
-    trace.add_route("bitdw_before_slope", "Before the Purple Switch slope", True, (
+    trace.add_sources("bitdw_before_slope", "Before the Purple Switch slope", True, (
         coin_source("bitdw_coin_rings", "Three rings of eight coins",
                 24, has_horizontal_coin_rings),
         coin_source("bitdw_coin_lines", "Two lines of five coins",
@@ -3791,11 +3652,11 @@ def bowser_in_the_dark_world_coins(
         coin_source("bitdw_three_coin_block", "3-Coin Block",
                 3, has_three_coin_block),
         coin_source("bitdw_goombas", "Six Goombas", 6, has_goombas),
-        coin_source("bitdw_red_coins_before_slope",
-                "Six Red Coins before the slope", 12, has_red_coins,
-                red_coin_ids=frozenset(range(1, 7))),
+        coin_source("bitdw_other_red_coins",
+                "Six Red Coins not requiring Purple Switches", 12, has_red_coins,
+                red_coin_ids=frozenset({2, 3, 4, 5, 6, 8})),
     ))
-    trace.add_route(
+    trace.add_sources(
         "bitdw_slope",
         "Purple Switch slope (Purple Switches or bypass trick)",
         has_slope_access,
@@ -3803,13 +3664,12 @@ def bowser_in_the_dark_world_coins(
                  "Three coins on the slope",
                  3, has_single_yellow_coins),),
     )
-    trace.add_route(
-        "bitdw_slope_red_coins",
-        "Final slope Red Coins (Purple Switches only)",
-        has_purple_switches,
-        (coin_source("bitdw_final_red_coins",
-                 "Final two Red Coins", 4, has_red_coins,
-                 red_coin_ids=frozenset({7, 8})),),
+    trace.add(
+        "bitdw_purple_switch_red_coins",
+        "Two opening Red Coins requiring Purple Switches",
+        4,
+        has_purple_switches and has_red_coins,
+        red_coin_ids=frozenset({1, 7}),
     )
     assert trace.reachable_coins <= 80
     return trace.evaluation()
@@ -3850,41 +3710,46 @@ def bowser_in_the_fire_sea_coins(
         state, player, "enemy_unlocks",
         "Goombas", f"{level_name} - Goombas")
     has_climb = rules.has_action(state, player, "Climb", level_name)
+    has_wall_kick = rules.has_action(state, player, "Wall Kick", level_name)
     has_lava_damage_boosting = rules.can_use_logic_trick(
         state, player, "logic_lava_damage_boosting",
         "Bowser in the Fire Sea - Coins Star")
 
     trace = CoinTraceBuilder()
-    trace.add_route("bitfs_start", "Starting section", True, (
+    trace.add_sources("bitfs_start", "Starting section", True, (
         coin_source("bitfs_start_single_coins",
-                "Coins on the first lava platforms",
+                "First Lava Platforms Coins",
                 2, has_single_yellow_coins),
         coin_source("bitfs_second_sinking_platform_line",
-                "Coin line on the second sinking platform",
+                "Sinking Platform Coins",
                 5, has_horizontal_coin_lines),
-        coin_source("bitfs_first_ring", "Coin ring by the first Bully",
+        coin_source("bitfs_wire_grid_ring", "Coin Ring by the First Bully",
                 8, has_horizontal_coin_rings),
         coin_source("bitfs_first_bully", "First Bully", 1, has_bullies),
         coin_source("bitfs_start_goombas", "Three Goombas", 3, has_goombas),
-        coin_source("bitfs_start_red_coins", "Two initial Red Coins",
-                4, has_red_coins, red_coin_ids=frozenset({1, 2})),
+        coin_source("bitfs_start_red_coins", "Wire Platform Red Coin",
+                2, has_red_coins, red_coin_ids=frozenset({2})),
     ))
-    trace.add_route(
+    trace.add_sources(
         "bitfs_rising_platform_block",
-        "3-Coin Block after the rising pole platform (Climb or Lava Damage Boosting)",
-        has_climb or has_lava_damage_boosting,
-        (coin_source("bitfs_three_coin_block",
-                 "3-Coin Block", 3, has_three_coin_block),),
+        "3-Coin Block after the rising pole platform (Climb, Wall Kick, or Lava Damage Boosting)",
+        has_climb or has_wall_kick or has_lava_damage_boosting,
+        (
+            coin_source("bitfs_three_coin_block",
+                    "3-Coin Block", 3, has_three_coin_block),
+            coin_source("bitfs_second_red_coin",
+                    "Seesaw Platform Red Coin", 2, has_red_coins, red_coin_ids=frozenset({3})),
+        ),
     )
-    trace.add_route("bitfs_climb", "Upper course reached with Climb", has_climb, (
+    trace.add_sources("bitfs_climb", "Upper course reached with Climb", has_climb, (
         coin_source("bitfs_elevator_line",
                 "Coin line after the elevator",
                 5, has_horizontal_coin_lines),
-        coin_source("bitfs_wire_grid_ring",
-                "Coin ring beneath the wire grid",
+        coin_source("bitfs_first_ring",
+                "Wire Platform Coin Ring",
                 8, has_horizontal_coin_rings),
         coin_source("bitfs_vertical_drop_line",
-                "Vertical coin line after the second block",
+                "Swaying Stairs Vertical Coin Line",
                 5, has_vertical_coin_lines),
         coin_source("bitfs_bob_omb_slope_line",
                 "Sloped coin line before the Bob-omb",
@@ -3893,13 +3758,13 @@ def bowser_in_the_fire_sea_coins(
                 "10-Coin Block by the Bob-omb",
                 10, has_ten_coin_block),
         coin_source("bitfs_third_sinking_platform_line",
-                "Coin line on the third sinking platform",
+                "Sinking Platforms Coin Line",
                 5, has_horizontal_coin_lines),
         coin_source("bitfs_bob_omb", "Bob-omb", 1, has_bob_omb),
         coin_source("bitfs_upper_bullies", "Three upper Bullies",
                 3, has_bullies),
         coin_source("bitfs_upper_red_coins", "Six upper Red Coins",
-                12, has_red_coins, red_coin_ids=frozenset(range(3, 9))),
+                12, has_red_coins, red_coin_ids=frozenset({1, 4, 5, 6, 7, 8})),
     ))
     assert trace.reachable_coins <= 80
     return trace.evaluation()
@@ -3937,7 +3802,7 @@ def bowser_in_the_sky_coins(
         state, player, "Ground Pound", level_name)
 
     trace = CoinTraceBuilder()
-    trace.add_route("bits_start", "Starting region", True, (
+    trace.add_sources("bits_start", "Starting region", True, (
         coin_source("bits_tilting_w_coins",
                 "Coins on the tilting W platform",
                 3, has_single_yellow_coins),
@@ -3951,24 +3816,23 @@ def bowser_in_the_sky_coins(
                 "Two coin lines beneath the Whomp",
                 10, has_horizontal_coin_lines),
         coin_source("bits_whomp_jump_coins",
-                "Whomp coins available without Ground Pound",
+                "Whomp Coins 1-5",
                 5, has_whomp),
         coin_source("bits_whomp_ground_pound_coins",
-                "Additional Whomp coins with Ground Pound",
+                "Whomp Coins 6-10",
                 5, has_whomp and has_ground_pound),
     ))
-    trace.add_route(
+    trace.add_sources(
         "bits_chuckya",
         "Chuckya region",
         state.can_reach("Bowser in the Sky - Chuckya", "Region", player),
         (
             coin_source("bits_chuckya_enemy", "Chuckya", 5, has_chuckya),
-            coin_source("bits_chuckya_goomba", "Goomba", 1, has_goombas),
             coin_source("bits_raised_steps_coins",
                     "Coins on the raised steps",
                     6, has_single_yellow_coins),
         ))
-    trace.add_route(
+    trace.add_sources(
         "bits_arrow_ride",
         "Arrow Ride region",
         state.can_reach(
@@ -3979,7 +3843,7 @@ def bowser_in_the_sky_coins(
                     5, has_horizontal_coin_lines),
             coin_source("bits_arrow_ride_red_coins",
                     "Three Arrow Ride Red Coins",
-                    6, has_red_coins, red_coin_ids=frozenset({4, 5, 6})),
+                    6, has_red_coins, red_coin_ids=frozenset({4, 5, 7})),
             coin_source("bits_spinning_platform_coins",
                     "Coins on the spinning platform after the fifth Red Coin",
                     3, has_single_yellow_coins),
@@ -3989,15 +3853,16 @@ def bowser_in_the_sky_coins(
                     "Arrow Ride Fire Piranha Plant",
                     1, has_fire_piranha_plants),
         ))
-    trace.add_route(
+    trace.add_sources(
         "bits_top",
         "Top region",
         state.can_reach("Bowser in the Sky - Top", "Region", player),
         (
-            coin_source("bits_top_goombas", "Four top Goombas", 4, has_goombas),
+            coin_source("bits_chuckya_goomba", "Top Goomba 1", 1, has_goombas),
+            coin_source("bits_top_goombas", "Top Goombas 2 through 5", 4, has_goombas),
             coin_source("bits_top_bob_ombs", "Two top Bob-ombs", 2, has_bob_ombs),
             coin_source("bits_top_red_coins", "Two top Red Coins",
-                    4, has_red_coins, red_coin_ids=frozenset({7, 8})),
+                    4, has_red_coins, red_coin_ids=frozenset({6, 8})),
             coin_source("bits_final_rotating_platform_line",
                     "Coin line before the final rotating platforms",
                     5, has_horizontal_coin_lines),
@@ -4022,6 +3887,40 @@ def _with_coin_rule_context(
             _coin_rule_context.reset(token)
 
     return evaluate
+
+
+def castle_coins(
+        state: CollectionState,
+        player: int,
+        _required_coins: int,
+) -> CoinEvaluation:
+    from . import Rules
+
+    level_name = "Castle"
+    has_single_yellow_coins = Rules.has_unlock(
+        state, player, "coin_object_unlocks",
+        "Single Yellow Coins", "Castle - Single Yellow Coins")
+    can_reach_bridge_coins = (
+        state.can_reach("Castle Basement - Drain the Moat", "Location", player)
+        and Rules.has_action(state, player, "Wall Kick", level_name)
+        and any(Rules.has_action(state, player, action, level_name)
+                for action in ("Triple Jump", "Side Flip"))
+    )
+    has_castle_boos = Rules.has_unlock(
+        state, player, "enemy_unlocks", "Boos", "Castle - Boos")
+
+    trace = CoinTraceBuilder()
+    trace.add_source(
+        "castle_grounds_bridge_coins", "Two coins under the Castle Grounds bridge", 2,
+        has_single_yellow_coins and can_reach_bridge_coins)
+    trace.add_source(
+        "castle_lobby_coins", "Four coins in the Castle Lobby", 4,
+        has_single_yellow_coins)
+    trace.add_source(
+        "castle_courtyard_boos", "Nine Boos in the Castle Courtyard", 9,
+        has_castle_boos)
+    assert trace.reachable_coins <= 15
+    return trace.evaluation()
 
 
 _RAW_COIN_EVALUATORS: dict[str, CoinTraceEvaluator] = {
@@ -4049,6 +3948,7 @@ _RAW_COIN_EVALUATORS: dict[str, CoinTraceEvaluator] = {
     "Bowser in the Dark World": bowser_in_the_dark_world_coins,
     "Bowser in the Fire Sea": bowser_in_the_fire_sea_coins,
     "Bowser in the Sky": bowser_in_the_sky_coins,
+    "Castle": castle_coins,
 }
 
 COIN_EVALUATORS: dict[str, CoinTraceEvaluator] = {
@@ -4132,55 +4032,44 @@ def _early_requirement_specs():
             BOB_TARGET, f"{{{BOB} - Island}}",
             ("Vertical Coin Rings", f"{BOB} - Vertical Coin Rings")),
 
-        (BOB, "island_without_cannon_route"): _spec(
-            BOB_TARGET, f"{{{BOB} - Island}} & logic_bob_mario_wings_to_the_sky_without_cannon"),
-        (BOB, "island_full_trick_vertical_ring_coins"): _spec(
-            BOB_TARGET, f"{{{BOB} - Island}} & logic_bob_mario_wings_to_the_sky_without_cannon",
-            ("Vertical Coin Rings", f"{BOB} - Vertical Coin Rings")),
-        (BOB, "island_full_trick_ring_center_coins"): _spec(
-            BOB_TARGET, f"{{{BOB} - Island}} & logic_bob_mario_wings_to_the_sky_without_cannon",
-            ("Single Yellow Coins", f"{BOB} - Single Yellow Coins")),
-        (BOB, "island_full_trick_red_coin"): _spec(
-            BOB_TARGET, f"{{{BOB} - Island}} & logic_bob_mario_wings_to_the_sky_without_cannon",
-            ("Red Coins", f"{BOB} - Red Coins")),
-
-        (BOB, "island_cannon_route"): _spec(
-            BOB_TARGET, f"{{{BOB} - Island}} & CANN & {{{{{BOB} - Mario Wings to the Sky}}}}"),
-        (BOB, "island_cannon_vertical_ring_coins"): _spec(
-            BOB_TARGET, f"{{{BOB} - Island}} & CANN & {{{{{BOB} - Mario Wings to the Sky}}}}",
-            ("Vertical Coin Rings", f"{BOB} - Vertical Coin Rings")),
-        (BOB, "island_cannon_ring_center_coins"): _spec(
-            BOB_TARGET, f"{{{BOB} - Island}} & CANN & {{{{{BOB} - Mario Wings to the Sky}}}}",
-            ("Single Yellow Coins", f"{BOB} - Single Yellow Coins")),
-        (BOB, "island_cannon_red_coin"): _spec(
-            BOB_TARGET, f"{{{BOB} - Island}} & CANN & {{{{{BOB} - Mario Wings to the Sky}}}}",
-            ("Red Coins", f"{BOB} - Red Coins")),
-
-        # The evaluator selects this route only when neither complete route is available.
-        # RuleFactory has no NOT operator, so that route-selection exclusion remains runtime logic.
-        (BOB, "island_partial_route"): _spec(BOB_TARGET, f"{{{BOB} - Island}}"),
         (BOB, "island_partial_flight_ring_coins"): _spec(
-            BOB_TARGET, f"{{{BOB} - Island}} & WC & TJ",
+            BOB_TARGET,
+            f"{{{BOB} - Island}} & (logic_bob_mario_wings_to_the_sky_without_cannon | "
+            f"CANN & (WC | logic_bob_mario_wings_capless) | WC & TJ)",
+            ("Vertical Coin Rings", f"{BOB} - Vertical Coin Rings")),
+        (BOB, "island_highest_flight_ring_coins"): _spec(
+            BOB_TARGET,
+            f"{{{BOB} - Island}} & (logic_bob_mario_wings_to_the_sky_without_cannon | "
+            f"CANN & (WC | logic_bob_mario_wings_capless))",
             ("Vertical Coin Rings", f"{BOB} - Vertical Coin Rings")),
         (BOB, "island_partial_flight_center_coins"): _spec(
-            BOB_TARGET, f"{{{BOB} - Island}} & WC & TJ",
+            BOB_TARGET,
+            f"{{{BOB} - Island}} & (logic_bob_mario_wings_to_the_sky_without_cannon | "
+            f"CANN & (WC | logic_bob_mario_wings_capless) | WC & TJ)",
             ("Single Yellow Coins", f"{BOB} - Single Yellow Coins")),
         (BOB, "island_partial_red_coin"): _spec(
             BOB_TARGET,
-            f"{{{BOB} - Island}} & CL/SF/BF/TJ | "
+            f"{{{BOB} - Island}} & (logic_bob_mario_wings_to_the_sky_without_cannon | "
+            f"CANN & (WC | logic_bob_mario_wings_capless) | CL/SF/BF/TJ) | "
             f"{{{BOB} - Island}} & logic_bob_island_red_coin_with_ground_pound | "
-            f"{{{BOB} - Island}} & logic_bob_island_koopa_shell",
+            f"{{{BOB} - Island}} & logic_bob_island_koopa_shell | "
+            f"{{{BOB} - Island}} & logic_bob_island_koopa_shell_wing_cap",
             ("Red Coins", f"{BOB} - Red Coins")),
         (BOB, "island_partial_first_ring_three_coins"): _spec(
             BOB_TARGET,
-            f"{{{BOB} - Island}} & SF/BF/TJ | "
+            f"{{{BOB} - Island}} & (logic_bob_mario_wings_to_the_sky_without_cannon | "
+            f"CANN & (WC | logic_bob_mario_wings_capless) | SF/BF/TJ) | "
             f"{{{BOB} - Island}} & logic_bob_island_red_coin_with_ground_pound",
             ("Vertical Coin Rings", f"{BOB} - Vertical Coin Rings")),
         (BOB, "island_partial_first_ring_two_coins"): _spec(
-            BOB_TARGET, f"{{{BOB} - Island}} & SF/BF/TJ",
+            BOB_TARGET,
+            f"{{{BOB} - Island}} & (logic_bob_mario_wings_to_the_sky_without_cannon | "
+            f"CANN & (WC | logic_bob_mario_wings_capless) | SF/BF/TJ)",
             ("Vertical Coin Rings", f"{BOB} - Vertical Coin Rings")),
-        (BOB, "island_partial_triple_jump_coin"): _spec(
-            BOB_TARGET, f"{{{BOB} - Island}} & TJ",
+        (BOB, "island_highest_ring_center_coin"): _spec(
+            BOB_TARGET,
+            f"{{{BOB} - Island}} & (logic_bob_mario_wings_to_the_sky_without_cannon | "
+            f"CANN & (WC | logic_bob_mario_wings_capless))",
             ("Single Yellow Coins", f"{BOB} - Single Yellow Coins")),
 
         # Whomp's Fortress
@@ -4205,7 +4094,7 @@ def _early_requirement_specs():
             WF_TARGET, "", (f"{WF} - Piranha Plants", f"{WF} - Piranha Plants")),
         (WF, "initial_red_coins"): _spec(WF_TARGET, "", ("Red Coins", f"{WF} - Red Coins")),
         (WF, "thwomp_red_coin"): _spec(
-            WF_TARGET, "", ("Red Coins", f"{WF} - Red Coins"), ("Thwomp", f"{WF} - Thwomp")),
+            WF_TARGET, "THWOMP/TJ", ("Red Coins", f"{WF} - Red Coins")),
         (WF, "wild_blue_route"): _spec(
             WF_TARGET,
             "CANN | logic_wf_into_the_wild_blue_yonder_wall_kick | "
@@ -4241,8 +4130,11 @@ def _early_requirement_specs():
             JRB_TARGET, "", ("Vertical Coin Rings", f"{JRB} - Vertical Coin Rings")),
         (JRB, "tall_spike_coin_ring"): _spec(
             JRB_TARGET, "", ("Horizontal Coin Rings", f"{JRB} - Horizontal Coin Rings")),
-        (JRB, "purple_switch_lower_coin_line"): _spec(
+        (JRB, "vertical_coin_line"): _spec(
             JRB_TARGET, "", ("Vertical Coin Lines", f"{JRB} - Vertical Coin Lines")),
+        (JRB, "vertical_coin_line_top"): _spec(
+            JRB_TARGET, f"TJ | {{{JRB} - Upper}}",
+            ("Vertical Coin Lines", f"{JRB} - Vertical Coin Lines")),
         (JRB, "jet_stream_coin_ring"): _spec(
             JRB_TARGET, "", ("Horizontal Coin Rings", f"{JRB} - Horizontal Coin Rings")),
         (JRB, "cave_chest_coin_ring"): _spec(
@@ -4255,8 +4147,6 @@ def _early_requirement_specs():
             JRB_TARGET, "CL | logic_jrb_pillar_red_coin_moves | logic_jrb_pillar_red_coin_cannon",
             ("Red Coins", f"{JRB} - Red Coins")),
         (JRB, "upper_region_sources"): _spec(JRB_TARGET, f"{{{JRB} - Upper}}"),
-        (JRB, "purple_switch_upper_coin_line"): _spec(
-            JRB_TARGET, f"{{{JRB} - Upper}}", ("Vertical Coin Lines", f"{JRB} - Vertical Coin Lines")),
         (JRB, "raised_ship_approach_coin_lines"): _spec(
             JRB_TARGET, f"{{{JRB} - Upper}}",
             ("Horizontal Coin Lines", f"{JRB} - Horizontal Coin Lines")),
@@ -4274,34 +4164,34 @@ def _early_requirement_specs():
 
         # Cool, Cool Mountain
         (CCM, "penguin_slide_yellow_coins"): _spec(
-            CCM_TARGET, "", ("Single Yellow Coins", f"{CCM} - Single Yellow Coins")),
+            CCM_TARGET, f"{{{CCM} - Secret Slide}}",
+            ("Single Yellow Coins", f"{CCM} - Single Yellow Coins")),
         (CCM, "penguin_slide_coin_lines"): _spec(
-            CCM_TARGET, "", ("Horizontal Coin Lines", f"{CCM} - Horizontal Coin Lines")),
+            CCM_TARGET, f"{{{CCM} - Secret Slide}}",
+            ("Horizontal Coin Lines", f"{CCM} - Horizontal Coin Lines")),
         (CCM, "chimney_vertical_coin_line"): _spec(
-            CCM_TARGET, "", ("Vertical Coin Lines", f"{CCM} - Vertical Coin Lines")),
+            CCM_TARGET, f"{{{CCM}}}", ("Vertical Coin Lines", f"{CCM} - Vertical Coin Lines")),
         (CCM, "main_mountain_coin_lines"): _spec(
-            CCM_TARGET, "", ("Horizontal Coin Lines", f"{CCM} - Horizontal Coin Lines")),
+            CCM_TARGET, f"{{{CCM}}}", ("Horizontal Coin Lines", f"{CCM} - Horizontal Coin Lines")),
         (CCM, "standard_mr_blizzard"): _spec(
-            CCM_TARGET, "", ("Mr Blizzards", f"{CCM} - Mr Blizzards")),
-        (CCM, "main_spindrifts"): _spec(CCM_TARGET, "", ("Spindrifts", f"{CCM} - Spindrifts")),
-        (CCM, "red_coins"): _spec(CCM_TARGET, "", ("Red Coins", f"{CCM} - Red Coins")),
+            CCM_TARGET, f"{{{CCM}}}", ("Mr Blizzards", f"{CCM} - Mr Blizzards")),
+        (CCM, "main_spindrifts"): _spec(
+            CCM_TARGET, f"{{{CCM}}}", ("Spindrifts", f"{CCM} - Spindrifts")),
+        (CCM, "red_coins"): _spec(
+            CCM_TARGET, f"{{{CCM}}}", ("Red Coins", f"{CCM} - Red Coins")),
         (CCM, "slide_blue_coin"): _spec(
-            CCM_TARGET, "", ("Single Blue Coins", f"{CCM} - Single Blue Coin")),
+            CCM_TARGET, f"{{{CCM} - Secret Slide}}",
+            ("Single Blue Coins", f"{CCM} - Single Blue Coin")),
         (CCM, "wall_kicks_route"): _spec(
-            CCM_TARGET, "CANN | logic_ccm_wall_kicks_will_work_spin_jump"),
+            CCM_TARGET, f"{{{CCM}}} & (CANN | logic_ccm_wall_kicks_will_work_spin_jump)"),
         (CCM, "wall_kicks_coin_arrow"): _spec(
-            CCM_TARGET, "CANN | logic_ccm_wall_kicks_will_work_spin_jump",
+            CCM_TARGET, f"{{{CCM}}} & (CANN | logic_ccm_wall_kicks_will_work_spin_jump)",
             ("Coin Arrows", f"{CCM} - Coin Arrows")),
         (CCM, "wall_kicks_spindrifts"): _spec(
-            CCM_TARGET, "CANN | logic_ccm_wall_kicks_will_work_spin_jump",
-            ("Spindrifts", f"{CCM} - Spindrifts")),
-        # This synthetic loss also requires: no Cannon, no Permanent Coins, and the Spin Jump route.
-        # Those negative/option predicates cannot be represented by a RuleFactory expression.
-        (CCM, "wall_kicks_spindrift_route_loss"): _spec(
-            CCM_TARGET, "logic_ccm_wall_kicks_will_work_spin_jump",
+            CCM_TARGET, f"{{{CCM}}} & (CANN | logic_ccm_wall_kicks_will_work_spin_jump)",
             ("Spindrifts", f"{CCM} - Spindrifts")),
         (CCM, "blue_coin_block"): _spec(
-            CCM_TARGET, "GP", ("Blue Coin Blocks", f"{CCM} - Blue Coin Block")),
+            CCM_TARGET, f"{{{CCM}}} & GP", ("Blue Coin Blocks", f"{CCM} - Blue Coin Block")),
 
         # Big Boo's Haunt
         (BBH, "mansion_ten_coin_block"): _spec(
@@ -4317,6 +4207,8 @@ def _early_requirement_specs():
             BBH_TARGET, "", (f"{BBH} - Flying Bookends", f"{BBH} - Flying Bookends")),
         (BBH, "first_floor_red_coins"): _spec(
             BBH_TARGET, "", ("Red Coins", f"{BBH} - Red Coins")),
+        (BBH, "first_floor_movement_red_coin"): _spec(
+            BBH_TARGET, "SF/BF/TJ/WK", ("Red Coins", f"{BBH} - Red Coins")),
         (BBH, "second_floor_sources"): _spec(BBH_TARGET, f"{{{BBH} - Second Floor}}"),
         (BBH, "second_floor_bookends"): _spec(
             BBH_TARGET, f"{{{BBH} - Second Floor}}",
@@ -4334,11 +4226,6 @@ def _early_requirement_specs():
         (BBH, "attic_blue_coin_block"): _spec(
             BBH_TARGET, f"{{{BBH} - Third Floor}} & GP",
             ("Blue Coin Blocks", f"{BBH} - Blue Coin Block")),
-        # This synthetic loss additionally requires no normal/Wall Kick route, No Despawns off,
-        # Permanent Coins off, and the Bookend route. RuleFactory cannot encode those negatives.
-        (BBH, "bookend_third_floor_route_loss"): _spec(
-            BBH_TARGET, f"{{{BBH} - Third Floor}} & logic_bbh_third_floor_side_flip",
-            (f"{BBH} - Flying Bookends", f"{BBH} - Flying Bookends")),
         (BBH, "merry_go_round_boos"): _spec(
             BBH_TARGET, "BBH_MERRY_GO_ROUND", ("Boos", f"{BBH} - Boos")),
     }
@@ -4383,52 +4270,41 @@ def _middle_requirement_specs():
 
     # Hazy Maze Cave
     HMC = "Hazy Maze Cave"
-    HMC_BASIC = "WK/LG/BF/SF/TJ"
-    HMC_PLATFORM = (
-        f"{HMC_BASIC} & CL | "
-        "logic_hmc_upper_red_coin_area_wall_kick"
-    )
-    HMC_PLATFORM_CHECKERBOARDS = (
-        f"{HMC_BASIC} & CL & CHECKERBOARD_PLATFORMS | "
-        "logic_hmc_upper_red_coin_area_wall_kick"
-    )
-
     _add(HMC, ("start_coin_line", "maze_entrance_coin_line"),
          unlocks=(_unlock("Horizontal Coin Lines", HMC),))
     _add(HMC, "rolling_rocks_coins", unlocks=(_unlock("Single Yellow Coins", HMC),))
-    _add(HMC, ("lake_approach_coin_ring",),
-         unlocks=(_unlock("Horizontal Coin Rings", HMC),))
+    _add(HMC, "lake_approach_coin_ring", "HMC_SWIMMING_BEAST | logic_hmc_elevator_clip",
+         (_unlock("Horizontal Coin Rings", HMC),))
     _add(HMC, ("first_room_scuttlebugs", "pit_room_scuttlebug", "red_coin_room_scuttlebugs"),
          unlocks=(_unlock("Scuttlebugs", HMC),))
-    _add(HMC, ("pit_room_swoop", "toxic_maze_swoops"),
+    _add(HMC, ("pit_island_room_swoop", "toxic_maze_swoops"),
          unlocks=(_unlock("Swoops", HMC),))
     _add(HMC, "toxic_maze_snufits", unlocks=(_unlock("Snufits", HMC),))
-    _add(HMC, "basic_movement_sources", HMC_BASIC)
-    _add(HMC, "lower_red_coin_room_coins", HMC_BASIC,
+    _add(HMC, "lower_red_coin_room_coins", f"{{{HMC} - Mid Red Coin Room}}",
          (_unlock("Red Coins", HMC),))
-    _add(HMC, "red_coin_room_mr_is", HMC_BASIC, (_unlock("Mr. Is", HMC),))
-    _add(HMC, "pit_island_room_swoops", HMC_BASIC, (_unlock("Swoops", HMC),))
+    _add(HMC, "red_coin_room_mr_is", f"{{{HMC} - Mid Red Coin Room}}",
+         (_unlock("Mr. Is", HMC),))
+    _add(HMC, ("amazing_emergency_exit_swoop_1", "amazing_emergency_exit_swoop_2"),
+         f"{{{HMC} - Pit Islands Elevator Room}}", (_unlock("Swoops", HMC),))
     _add(HMC, "upper_red_coin_pair_first",
-         f"{HMC_BASIC} & CL & LJ/CHECKERBOARD_PLATFORMS | "
-         "logic_hmc_upper_red_coin_area_wall_kick",
+         f"{{{HMC} - Upper Red Coin Room}} & LJ/CHECKERBOARD_PLATFORMS",
          (_unlock("Red Coins", HMC),))
     _add(HMC, "upper_red_coin_pair_checkerboards",
-         HMC_PLATFORM_CHECKERBOARDS,
+         f"{{{HMC} - Upper Red Coin Room}} & CHECKERBOARD_PLATFORMS",
          (_unlock("Red Coins", HMC),))
     _add(HMC, "upper_red_coin_swoops",
-         HMC_PLATFORM_CHECKERBOARDS,
+         f"{{{HMC} - Upper Red Coin Room}} & CHECKERBOARD_PLATFORMS",
          (_unlock("Swoops", HMC),))
-    _add(HMC, "pit_islands_ceiling_coin_line", f"{{{HMC} - Pit Islands}} & CL",
+    _add(HMC, "toxic_maze_star_coin_line", f"{{{HMC} - Pit Islands}} & CL & TJ/HMC_SIGNS",
          (_unlock("Horizontal Coin Lines", HMC),))
-    _add(HMC, "swimming_beast_coin_ring", "HMC_SWIMMING_BEAST | logic_hmc_elevator_clip",
-         (_unlock("Horizontal Coin Rings", HMC),))
+    _add(HMC, "swimming_beast_coin_ring",
+         unlocks=(_unlock("Horizontal Coin Rings", HMC),))
     _add(HMC, "navigating_toxic_maze_sources", f"{{{{{HMC} - Navigating the Toxic Maze}}}}")
-    _add(HMC, "toxic_maze_star_coin_line", f"{{{{{HMC} - Navigating the Toxic Maze}}}}",
+    _add(HMC, "pit_islands_ceiling_coin_line", f"{{{{{HMC} - Navigating the Toxic Maze}}}}",
          (_unlock("Horizontal Coin Lines", HMC),))
     _add(HMC, "toxic_maze_exit_swoops", f"{{{{{HMC} - Navigating the Toxic Maze}}}}",
          (_unlock("Swoops", HMC),))
-    _add(HMC, "metal_head_scuttlebug",
-         "PURPLE_SWITCHES & MC | PURPLE_SWITCHES & logic_hmc_metal_head_coin_route_capless",
+    _add(HMC, "metal_head_scuttlebug", f"{{{HMC} - Metal-Head Mario Can Move Room}}",
          (_unlock("Scuttlebugs", HMC),))
     _add(HMC, "toxic_maze_blue_coin_block", "GP",
          (_unlock("Blue Coin Blocks", HMC, f"{HMC} - Blue Coin Block"),))
@@ -4440,23 +4316,40 @@ def _middle_requirement_specs():
     LLL_HEALING = "SINGLE_YELLOW_COINS/HORIZONTAL_COIN_LINES/HORIZONTAL_COIN_RINGS/BULLIES/MR_IS"
 
     _add(LLL, (
-        "lll_tilting_platform_coin_line", "lll_first_big_bully_coin_line",
+        "lll_first_big_bully_coin_line",
         "lll_northwest_ramp_coin_line", "lll_north_volcano_coin_line",
-        "lll_volcano_first_ridge_coin_line", "lll_volcano_second_bully_coin_line",
     ), unlocks=(_unlock("Horizontal Coin Lines", LLL),))
+    _add(LLL, "lll_tilting_platform_coin_line",
+         "LLL_KOOPA_SHELL | logic_lava_damage_boosting",
+         (_unlock("Horizontal Coin Lines", LLL),))
+    _add(LLL, "lll_volcano_first_ridge_coin_line",
+         f"{{{LLL} - Volcano}}", (_unlock("Single Yellow Coins", LLL),))
+    _add(LLL, "lll_volcano_second_bully_coin_line",
+         f"{{{LLL} - Volcano}}", (_unlock("Horizontal Coin Lines", LLL),))
     _add(LLL, (
         "lll_grey_ramp_coins", "lll_sinking_platform_coins",
-        "lll_spinning_volcano_platform_coins", "lll_southeast_grey_ramp_coins",
+        "lll_spinning_volcano_platform_coins",
+    ), unlocks=(_unlock("Single Yellow Coins", LLL),))
+    _add(LLL, "lll_southeast_grey_ramp_coins",
+         "LLL_KOOPA_SHELL | WC+TJ | LJ | logic_lava_damage_boosting",
+         (_unlock("Single Yellow Coins", LLL),))
+    _add(LLL, (
         "lll_volcano_s_island_coins", "lll_volcano_second_ridge_coins",
         "lll_volcano_floating_platform_coins", "lll_volcano_post_platform_coin",
         "lll_volcano_checkerboard_lift_coin",
-    ), unlocks=(_unlock("Single Yellow Coins", LLL),))
+    ), f"{{{LLL} - Volcano}}", (_unlock("Single Yellow Coins", LLL),))
     _add(LLL, "lll_bowser_puzzle_coins",
          unlocks=((f"{LLL} - Bowser Puzzle", f"{LLL} - Bowser Puzzle"),))
     _add(LLL, (
         "lll_second_big_bully_coin_ring", "lll_two_bullies_coin_ring",
-        "lll_second_mr_i_coin_ring",
     ), unlocks=(_unlock("Horizontal Coin Rings", LLL),))
+    _add(LLL, "lll_second_mr_i_coin_ring",
+         "LJ | LLL_KOOPA_SHELL | WC+TJ | logic_lava_damage_boosting",
+         (_unlock("Horizontal Coin Rings", LLL),))
+    _add(LLL, "lll_second_mr_i_long_jump_route", "LJ")
+    _add(LLL, "lll_second_mr_i_koopa_shell_route", "LLL_KOOPA_SHELL")
+    _add(LLL, "lll_second_mr_i_wing_cap_triple_jump_route", "WC+TJ")
+    _add(LLL, "lll_second_mr_i_lava_damage_boosting_route", "logic_lava_damage_boosting")
     _add(LLL, "lll_crazy_box_coins", unlocks=(_unlock("Crazy Boxes", LLL, f"{LLL} - Crazy Box"),))
     _add(LLL, "lll_first_five_red_coins", LLL_RED_ROUTE, (_unlock("Red Coins", LLL),))
     _add(LLL, "lll_remaining_three_red_coins",
@@ -4465,9 +4358,14 @@ def _middle_requirement_specs():
          (_unlock("Red Coins", LLL),))
     _add(LLL, "lll_outside_bullies", unlocks=(_unlock("Bullies", LLL),))
     _add(LLL, "lll_mr_is", unlocks=(_unlock("Mr. Is", LLL),))
-    _add(LLL, "lll_under_bridge_coin_line", "LLL_KOOPA_SHELL | logic_lava_damage_boosting",
-         (_unlock("Single Yellow Coins", LLL),))
-    _add(LLL, "lll_volcano_bullies", unlocks=(_unlock("Bullies", LLL),))
+    _add(LLL, "lll_island_mr_i",
+         "LJ | LLL_KOOPA_SHELL | WC+TJ | logic_lava_damage_boosting",
+         (_unlock("Mr. Is", LLL),))
+    _add(LLL, "lll_under_bridge_coin_line",
+         "LLL_KOOPA_SHELL | WC+TJ | logic_lava_damage_boosting",
+         (_unlock("Horizontal Coin Lines", LLL),))
+    _add(LLL, "lll_volcano_bullies", f"{{{LLL} - Volcano}}",
+         (_unlock("Bullies", LLL),))
     _add(LLL, "lll_elevator_tour_platform_coins",
          f"{{{{{LLL} - Elevator Tour in the Volcano}}}}",
          (_unlock("Single Yellow Coins", LLL),))
@@ -4487,18 +4385,27 @@ def _middle_requirement_specs():
 
     # Shifting Sand Land
     SSL = "Shifting Sand Land"
-    _add(SSL, "ssl_throwable_cork_box",
+    SSL_MAIN = f"{{{SSL}}}"
+    _add(SSL, "ssl_throwable_cork_box", SSL_MAIN,
          unlocks=(_unlock("Throwable Cork Boxes", SSL, f"{SSL} - Throwable Cork Box"),))
-    _add(SSL, "ssl_pillar_and_pyramid_coins", unlocks=(_unlock("Single Yellow Coins", SSL),))
+    _add(SSL, "ssl_inside_pyramid_coins", f"{{{SSL} - Pyramid}}",
+         (_unlock("Single Yellow Coins", SSL),))
+    _add(SSL, "ssl_pillar_coins", SSL_MAIN, (_unlock("Single Yellow Coins", SSL),))
+    _add(SSL, "ssl_quicksand_pillar_coin",
+         f"{SSL_MAIN} & ({SSL_UPPER_PYRAMID_ENTRANCE_RULE})",
+         (_unlock("Single Yellow Coins", SSL),))
     _add(SSL, ("ssl_behind_pyramid_coin_line", "ssl_pyramid_side_coin_line"),
-         unlocks=(_unlock("Horizontal Coin Lines", SSL),))
-    _add(SSL, "ssl_fly_guys", unlocks=(_unlock("Fly Guys", SSL, f"{SSL} - Fly Guy"),))
-    _add(SSL, "ssl_crazy_boxes", unlocks=(_unlock("Crazy Boxes", SSL),))
-    _add(SSL, "ssl_bob_ombs", unlocks=(_unlock("Bob-ombs", SSL),))
-    _add(SSL, "ssl_pokeys", unlocks=(_unlock("Pokeys", SSL),))
-    _add(SSL, "ssl_goombas", unlocks=(_unlock("Goombas", SSL),))
-    _add(SSL, "ssl_low_red_coins", unlocks=(_unlock("Red Coins", SSL),))
-    _add(SSL, "ssl_first_wire_grid_coin_ring", "CL",
+         SSL_MAIN, (_unlock("Horizontal Coin Lines", SSL),))
+    _add(SSL, "ssl_fly_guys", SSL_MAIN,
+         (_unlock("Fly Guys", SSL, f"{SSL} - Fly Guys"),))
+    _add(SSL, "ssl_crazy_boxes", SSL_MAIN, (_unlock("Crazy Boxes", SSL),))
+    _add(SSL, "ssl_bob_ombs", SSL_MAIN, (_unlock("Bob-ombs", SSL),))
+    _add(SSL, "ssl_pokeys", SSL_MAIN, (_unlock("Pokeys", SSL),))
+    _add(SSL, "ssl_outside_goombas", SSL_MAIN, (_unlock("Goombas", SSL),))
+    _add(SSL, "ssl_pyramid_goombas", f"{{{SSL} - Pyramid}}",
+         (_unlock("Goombas", SSL),))
+    _add(SSL, "ssl_low_red_coins", SSL_MAIN, (_unlock("Red Coins", SSL),))
+    _add(SSL, "ssl_first_wire_grid_coin_ring", f"{{{SSL} - Pyramid}} & CL",
          (_unlock("Horizontal Coin Rings", SSL),))
     _add(SSL, "ssl_first_wire_grid_climb", "CL")
 
@@ -4506,27 +4413,32 @@ def _middle_requirement_specs():
     SSL_TWEESTER = "logic_ssl_three_red_coins_with_tweesters"
     SSL_SHY_GUY = "logic_ssl_one_red_coin_with_shy_guy_spin_jump"
     _add(SSL, "ssl_high_red_coins",
-         f"{SSL_NORMAL_HIGH} | {SSL_TWEESTER} | {SSL_SHY_GUY}",
+         f"{SSL_MAIN} & ({SSL_NORMAL_HIGH} | {SSL_TWEESTER} | {SSL_SHY_GUY})",
          (_unlock("Red Coins", SSL),))
-    _add(SSL, "ssl_normal_high_red_coin_route", SSL_NORMAL_HIGH,
+    _add(SSL, "ssl_high_red_coins_5_to_7", f"{SSL_NORMAL_HIGH} | {SSL_TWEESTER}",
          (_unlock("Red Coins", SSL),))
-    _add(SSL, "ssl_tweester_red_coin_route", SSL_TWEESTER,
+    _add(SSL, "ssl_high_red_coin_8", f"{SSL_NORMAL_HIGH} | {SSL_SHY_GUY}",
          (_unlock("Red Coins", SSL),))
-    _add(SSL, "ssl_shy_guy_red_coin_route", SSL_SHY_GUY,
-         (_unlock("Red Coins", SSL),))
-    # No Despawns controls whether this reachable Red Coin contributes its two coins;
-    # it is an option predicate and cannot be represented by a RuleFactory expression.
-    _add(SSL, "ssl_shy_guy_red_coin_no_despawns")
 
     _add(SSL, "ssl_upper_pyramid_access_for_lines", f"{{{SSL} - Upper Pyramid}}")
-    _add(SSL, ("ssl_second_wire_grid_coin_line", "ssl_pyramid_top_horizontal_coin_line"),
+    _add(SSL, "ssl_second_wire_grid_coin_line",
+         f"{{{SSL} - Upper Pyramid}} & CL", (_unlock("Horizontal Coin Lines", SSL),))
+    _add(SSL, "ssl_second_wire_grid_climb", "CL")
+    _add(SSL, "ssl_pyramid_top_horizontal_coin_line",
          f"{{{SSL} - Upper Pyramid}}", (_unlock("Horizontal Coin Lines", SSL),))
     _add(SSL, "ssl_pyramid_top_vertical_coin_line", f"{{{SSL} - Upper Pyramid}}",
          (_unlock("Vertical Coin Lines", SSL),))
+    _add(
+        SSL,
+        "ssl_pyramid_top_vertical_coin_line_top_coin",
+        f"{{{SSL} - Upper Pyramid}} & (SF/BF/TJ/WK/LG | "
+        f"{{{SSL} - Pyramid Top Entry}} & SSL_PYRAMID_ELEVATOR)",
+        (_unlock("Vertical Coin Lines", SSL),),
+    )
     _add(SSL, "ssl_upper_pyramid_single_coins", f"{{{SSL} - Upper Pyramid}}",
          (_unlock("Single Yellow Coins", SSL),))
     _add(SSL, "ssl_upper_pyramid_access_for_singles", f"{{{SSL} - Upper Pyramid}}")
-    _add(SSL, "ssl_blue_coin_block", "GP",
+    _add(SSL, "ssl_blue_coin_block", f"{{{SSL} - Pyramid}} & GP",
          (_unlock("Blue Coin Blocks", SSL, f"{SSL} - Blue Coin Block"),))
     _add(SSL, "ssl_blue_coin_block_ground_pound", "GP")
 
@@ -4566,7 +4478,9 @@ def _middle_requirement_specs():
     _add(SL, "sl_moneybags",
          unlocks=((f"{SL} - Moneybags", f"{SL} - Moneybags"),))
     _add(SL, "sl_fly_guy", unlocks=(_unlock("Fly Guys", SL, f"{SL} - Fly Guy"),))
-    _add(SL, "sl_whirl_red_coins", f"{{{SL} - Whirl from the Freezing Pond}}",
+    _add(SL, "sl_start_red_coins", unlocks=(_unlock("Red Coins", SL),))
+    _add(SL, "sl_whirl_red_coins",
+         f"{{{SL} - Whirl from the Freezing Pond}} & SL_KOOPA_SHELL",
          (_unlock("Red Coins", SL),))
     _add(SL, "sl_whirl_region_access_for_red_coins", f"{{{SL} - Whirl from the Freezing Pond}}")
 
@@ -4582,38 +4496,35 @@ def _middle_requirement_specs():
     _add(SL, "sl_whirl_mr_blizzard_cannon_route", "CANN")
     _add(SL, "sl_whirl_mr_blizzard_no_despawns_route")
 
-    _add(SL, "sl_upper_slope_coin_line", f"{{{SL} - Upper}}",
+    _add(SL, "sl_upper_slope_coin_line", f"{{{SL} - Igloo Entrance}}",
          (_unlock("Horizontal Coin Lines", SL),))
-    _add(SL, ("sl_upper_slope_single_coins", "sl_penguin_and_face_coins"),
-         f"{{{SL} - Upper}}", (_unlock("Single Yellow Coins", SL),))
-    _add(SL, "sl_upper_spindrifts", f"{{{SL} - Upper}}", (_unlock("Spindrifts", SL),))
-    _add(SL, "sl_upper_goombas", f"{{{SL} - Upper}}", (_unlock("Goombas", SL),))
-    _add(SL, "sl_upper_red_coins", f"{{{SL} - Upper}}", (_unlock("Red Coins", SL),))
+    _add(SL, "sl_upper_slope_single_coins", "", (_unlock("Single Yellow Coins", SL),))
+    _add(SL, "sl_highest_slope_single_coin", f"LJ | {{{SL} - Igloo Entrance}}",
+         (_unlock("Single Yellow Coins", SL),))
+    _add(SL, "sl_penguin_and_face_coins", f"{{{SL} - Upper}}",
+         (_unlock("Single Yellow Coins", SL),))
+    _add(SL, "sl_upper_spindrifts", unlocks=(_unlock("Spindrifts", SL),))
     _add(SL, "sl_snowman_head_plank_coins", f"{{{SL} - Top of Snowman's Head}}",
          (_unlock("Single Yellow Coins", SL),))
     _add(SL, "sl_snowman_head_region_access", f"{{{SL} - Top of Snowman's Head}}")
 
-    _add(SL, "sl_igloo_frozen_coin_lines", "VC",
+    _add(SL, "sl_igloo_frozen_coin_lines",
+         f"{{{SL} - Igloo}} & (VC & TJ/SF/BF/LG | logic_sl_igloo_vanish_block_with_spindrift)",
          (_unlock("Horizontal Coin Lines", SL),))
-    _add(SL, "sl_igloo_single_coins",
+    _add(SL, "sl_igloo_single_coins", f"{{{SL} - Igloo}}",
          unlocks=(_unlock("Single Yellow Coins", SL),))
-    _add(SL, "sl_igloo_three_coin_block",
+    _add(SL, "sl_igloo_three_coin_block", f"{{{SL} - Igloo}}",
          unlocks=(_unlock("3-Coin Blocks", SL, f"{SL} - 3-Coin Block"),))
-    _add(SL, "sl_igloo_route", f"{{{SL} - Igloo}}")
-    # Transition loss additionally depends on !Top, !Cannon, Spindrifts, !Permanent
-    # Coins, and the dynamically available Igloo total. Negation and option checks
-    # are outside RuleFactory's expression grammar.
-    _add(SL, "sl_igloo_transition_loss", f"{{{SL} - Igloo}}",
-         (_unlock("Spindrifts", SL),))
-
+    _add(SL, "sl_igloo_goombas", f"{{{SL} - Igloo}}", (_unlock("Goombas", SL),))
+    _add(SL, "sl_igloo_spindrifts", f"{{{SL} - Igloo}}", (_unlock("Spindrifts", SL),))
     _add(SL, "sl_impossible_coin", "logic_sl_impossible_coin",
          (_unlock("Single Yellow Coins", SL),))
     _add(SL, "sl_impossible_coin_trick", "logic_sl_impossible_coin")
 
 
-    del HMC, HMC_BASIC, HMC_PLATFORM, HMC_PLATFORM_CHECKERBOARDS
+    del HMC
     del LLL, LLL_RED_ROUTE, LLL_HEALING
-    del SSL, SSL_NORMAL_HIGH, SSL_TWEESTER, SSL_SHY_GUY
+    del SSL, SSL_MAIN, SSL_NORMAL_HIGH, SSL_TWEESTER, SSL_SHY_GUY
     del DDD, DDD_FIRST_RED_ROUTE, SL
     return COIN_REQUIREMENT_SPECS
 
@@ -4623,9 +4534,7 @@ def _late_requirement_specs():
 
     This module is intentionally data-only.  Rules are RuleFactory expressions and
     ``unlocks`` contains the global/per-level item pair represented by each unlock
-    token.  Route-selection remains CoinLogic's responsibility: WDW selects the
-    best reachable entrance variant without Permanent Coins, while THI additionally
-    models one-use mountain ascents and terminal areas.
+    token.
     """
 
 
@@ -4693,24 +4602,48 @@ def _late_requirement_specs():
 
     # Wet-Dry World
     WDW = "Wet-Dry World"
-    _add(WDW, "wdw_low_variant", "{Wet-Dry World Low}")
-    _add(WDW, "wdw_mid_variant", "{Wet-Dry World Middle}")
-    _add(WDW, "wdw_highest_variant", "{Wet-Dry World High}")
-    _add(WDW, "main_skeeters", "SKEETERS", _unlock("Skeeters", WDW))
-    _add(WDW, "amp_ring", "HORIZONTAL_COIN_RINGS", _unlock("Horizontal Coin Rings", WDW))
-    _add(WDW, "pillar_ten_coin_block", "TEN_COIN_BLOCKS", _unlock("10-Coin Blocks", WDW))
-    _add(WDW, "push_block_three_coin_block", "THREE_COIN_BLOCKS", _unlock("3-Coin Blocks", WDW))
+    _add(WDW, "main_skeeters", "{Wet-Dry World} & SKEETERS", _unlock("Skeeters", WDW))
+    _add(WDW, "amp_ring", "{Wet-Dry World - Near the Top} & HORIZONTAL_COIN_RINGS",
+         _unlock("Horizontal Coin Rings", WDW))
+    _add(WDW, "pillar_ten_coin_block",
+         "{Wet-Dry World - Near the Top} & {Wet-Dry World - Low Water} & HEAVE_HOS & logic_wdw_pedestal_heave_ho | "
+         "{Wet-Dry World - Near the Top} & {Wet-Dry World - Low Water} & SF/BF/TJ | "
+         "{Wet-Dry World - Near the Top} & {Wet-Dry World - Mid Water} & HEAVE_HOS & logic_wdw_pedestal_heave_ho | "
+         "{Wet-Dry World - Near the Top} & {Wet-Dry World - Mid Water} & SF/BF/TJ | "
+         "{Wet-Dry World - High Water} & LG | "
+         "{Wet-Dry World - Highest Water} | {Wet-Dry World - Top}",
+         _unlock("10-Coin Blocks", WDW))
+    _add(WDW, "push_block_three_coin_block",
+         "{Wet-Dry World - Near the Top} & THREE_COIN_BLOCKS", _unlock("3-Coin Blocks", WDW))
     _add(WDW, "low_breakable_boxes", "{Wet-Dry World - Low Water} & BREAKABLE_COIN_BOXES",
          _unlock("Breakable Coin Boxes", WDW))
     _add(WDW, "low_ten_coin_block", "{Wet-Dry World - Low Water} & TEN_COIN_BLOCKS",
          _unlock("10-Coin Blocks", WDW))
     _add(WDW, "low_blue_coins", "{Wet-Dry World - Low Water} & GP & BLUE_COIN_BLOCKS",
          _unlock("Blue Coin Blocks", WDW, "Blue Coin Block"))
-    _add(WDW, "wooden_structure_three_coin_block", "{Wet-Dry World - Mid Water} & THREE_COIN_BLOCKS",
+    _add(WDW, "wooden_structure_three_coin_block",
+         "{Wet-Dry World - Mid Water} | "
+         "{Wet-Dry World - Mid Water} & WK/TJ/SF/BF | "
+         "{Wet-Dry World - Low Water} & HEAVE_HOS & WK/TJ/SF/BF | "
+         "{Wet-Dry World - Mid-High Water} & HEAVE_HOS & WK/TJ/SF/BF | "
+         "{Wet-Dry World - High Water} & HEAVE_HOS & WK/TJ/SF/BF | "
+         "{Wet-Dry World - Mid Water} & PURPLE_SWITCHES & LJ | "
+         "{Wet-Dry World - Low Water} & HEAVE_HOS & PURPLE_SWITCHES & LJ | "
+         "{Wet-Dry World - Mid-High Water} & HEAVE_HOS & PURPLE_SWITCHES & LJ | "
+         "{Wet-Dry World - High Water} & HEAVE_HOS & PURPLE_SWITCHES & LJ | "
+         "{Wet-Dry World - Mid Water} & PURPLE_SWITCHES & "
+         "logic_wdw_express_elevator_to_top_no_movement | "
+         "{Wet-Dry World - Low Water} & HEAVE_HOS & PURPLE_SWITCHES & "
+         "logic_wdw_express_elevator_to_top_no_movement | "
+         "{Wet-Dry World - Mid-High Water} & HEAVE_HOS & PURPLE_SWITCHES & "
+         "logic_wdw_express_elevator_to_top_no_movement | "
+         "{Wet-Dry World - High Water} & HEAVE_HOS & PURPLE_SWITCHES & "
+         "logic_wdw_express_elevator_to_top_no_movement",
          _unlock("3-Coin Blocks", WDW))
     _add(WDW, "fourth_diamond_coin_line",
-         "{Wet-Dry World - Mid Water} | {Wet-Dry World - Highest Water} | "
-         "PURPLE_SWITCHES | TJ+DV", _unlock("Horizontal Coin Lines", WDW))
+         "{Wet-Dry World - Top} | TJ+DV | "
+         "{Wet-Dry World - Cannon} & LJ | PURPLE_SWITCHES",
+         _unlock("Horizontal Coin Lines", WDW))
     _add(WDW, "top_coin_line", "{Wet-Dry World - Top} & HORIZONTAL_COIN_LINES",
          _unlock("Horizontal Coin Lines", WDW))
     _add(WDW, "top_chuckya", "{Wet-Dry World - Top} & CHUCKYA", _unlock("Chuckyas", WDW, "Chuckya"))
@@ -4723,13 +4656,18 @@ def _late_requirement_specs():
         _add(WDW, _source, "{Wet-Dry World - Downtown} & HORIZONTAL_COIN_LINES",
              _unlock("Horizontal Coin Lines", WDW))
     _add(WDW, "downtown_skeeters", "{Wet-Dry World - Downtown} & SKEETERS", _unlock("Skeeters", WDW))
-    _add(WDW, "downtown_initial_red_coin", "{Wet-Dry World - Downtown} & RED_COINS",
-         _unlock("Red Coins", WDW))
     _add(WDW, "downtown_diamond_red_coins", "{Wet-Dry World - Downtown} & WDW_WATER_LEVEL_DIAMOND & RED_COINS",
          _unlock("Red Coins", WDW))
-    _add(WDW, "downtown_high_red_coins",
+    _add(WDW, "downtown_brown_brick_red_coin",
+         "{Wet-Dry World - Downtown} & WDW_WATER_LEVEL_DIAMOND & (LJ/DV/WK/logic_wdw_high_red_coins_triple_jump)",
+         _unlock("Red Coins", WDW))
+    _add(WDW, "downtown_beige_building_red_coin",
          "{Wet-Dry World - Downtown} & WDW_WATER_LEVEL_DIAMOND & WK | "
          "{Wet-Dry World - Downtown} & WDW_WATER_LEVEL_DIAMOND & logic_wdw_high_red_coins_triple_jump",
+         _unlock("Red Coins", WDW))
+    _add(WDW, "downtown_chapel_roof_red_coin",
+         "{Wet-Dry World - Downtown} & WK | "
+         "{Wet-Dry World - Downtown} & logic_wdw_high_red_coins_triple_jump",
          _unlock("Red Coins", WDW))
     _add(WDW, "wdw_all_red_coins_reachable",
          "{Wet-Dry World - Downtown} & WDW_WATER_LEVEL_DIAMOND & WK | "
@@ -4754,16 +4692,28 @@ def _late_requirement_specs():
     _add(TTM, "ttm_upper_bob_ombs", "{Tall, Tall Mountain - Upper} & BOB_OMBS", _unlock("Bob-ombs", TTM))
     _add(TTM, "ttm_upper_leaf_climb_route", "CL")
     _add(TTM, "ttm_upper_leaf_moveless_route", "logic_ttm_coins_without_climb")
+    _add(TTM, "ttm_upper_leaf_first_coin",
+         "{Tall, Tall Mountain - Upper} & HORIZONTAL_COIN_LINES",
+         _unlock("Horizontal Coin Lines", TTM))
     _add(TTM, "ttm_upper_leaf_coin_line",
          "{Tall, Tall Mountain - Upper} & CL | "
          "{Tall, Tall Mountain - Upper} & logic_ttm_coins_without_climb",
          _unlock("Horizontal Coin Lines", TTM))
-    _add(TTM, "ttm_slide_single_coins", "{Tall, Tall Mountain - Top} & SINGLE_YELLOW_COINS",
+    _add(TTM, "ttm_top_goombas", "{Tall, Tall Mountain - Top} & GOOMBAS", _unlock("Goombas", TTM))
+    _add(TTM, "ttm_hidden_coin_before_slide",
+         "{Tall, Tall Mountain - Secret Slide} & SINGLE_YELLOW_COINS",
          _unlock("Single Yellow Coins", TTM))
-    for _source in ("ttm_slide_coin_lines", "ttm_slide_entrance_coin_line", "ttm_waterfall_bridge_coin_line"):
+    _add(TTM, "ttm_slide_single_coins",
+         "{Tall, Tall Mountain - Secret Slide} & SINGLE_YELLOW_COINS",
+         _unlock("Single Yellow Coins", TTM))
+    _add(TTM, "ttm_slide_coin_lines",
+         "{Tall, Tall Mountain - Secret Slide} & HORIZONTAL_COIN_LINES",
+         _unlock("Horizontal Coin Lines", TTM))
+    for _source in ("ttm_slide_entrance_coin_line", "ttm_waterfall_bridge_coin_line"):
         _add(TTM, _source, "{Tall, Tall Mountain - Top} & HORIZONTAL_COIN_LINES",
              _unlock("Horizontal Coin Lines", TTM))
-    _add(TTM, "ttm_slide_blue_coins", "{Tall, Tall Mountain - Top} & SINGLE_BLUE_COINS",
+    _add(TTM, "ttm_slide_blue_coins",
+         "{Tall, Tall Mountain - Secret Slide} & SINGLE_BLUE_COINS",
          _unlock("Single Blue Coins", TTM))
     _add(TTM, "ttm_top_switch_base_coins", "{Tall, Tall Mountain - Top} & VERTICAL_COIN_LINES",
          _unlock("Vertical Coin Lines", TTM))
@@ -4784,9 +4734,7 @@ def _late_requirement_specs():
          _unlock("Vertical Coin Lines", TTM))
 
 
-    # Tiny-Huge Island. Static rules describe physical source access. CoinLogic must
-    # still select terminal groups according to Permanent Coins, repeatable ascents,
-    # and the number/value of one-use Koopa-shell and Fly-Guy ascents.
+    # Tiny-Huge Island physical source access.
     THI = "Tiny-Huge Island"
     _add(THI, "thi_tiny_variant", "{Tiny-Huge Island (Tiny)}")
     _add(THI, "thi_huge_variant", "{Tiny-Huge Island (Huge)}")
@@ -4801,7 +4749,7 @@ def _late_requirement_specs():
          _unlock("3-Coin Blocks", THI, "3-Coin Block"))
     _add(THI, "tiny_main_goombas", "{Tiny-Huge Island - Tiny Main} & GOOMBAS", _unlock("Goombas", THI))
     _add(THI, "tiny_main_koopa", "{Tiny-Huge Island - Tiny Main} & KOOPA_TROOPA",
-         _unlock("Koopa Troopas", THI, "Koopa Troopa"))
+         _unlock("Koopa Troopas", THI, "Koopa Troopas"))
     _add(THI, "tiny_impossible_coin",
          "{Tiny-Huge Island - Tiny Main} & SINGLE_YELLOW_COINS & logic_thi_impossible_coin",
          _unlock("Single Yellow Coins", THI))
@@ -4811,15 +4759,17 @@ def _late_requirement_specs():
 
     _thi_huge_main = "{Tiny-Huge Island (Huge)}"
     for _source, _token, _global, _local in (
-            ("huge_lower_giant_goombas", "GOOMBAS", "Goombas", None),
+            ("huge_start_giant_goombas", "GOOMBAS", "Goombas", None),
+            ("near_cannon_giant_goomba", "GOOMBAS", "Goombas", None),
             ("huge_start_post", "WOODEN_POSTS", "Wooden Posts", None),
             ("huge_beach_coins", "SINGLE_YELLOW_COINS", "Single Yellow Coins", None),
-            ("huge_lower_fly_guys", "FLY_GUY", "Fly Guys", "Fly Guy"),
+            ("huge_beach_fly_guy", "FLY_GUY", "Fly Guys", "Fly Guys"),
+            ("huge_near_cannon_fly_guy", "FLY_GUY", "Fly Guys", "Fly Guys"),
             ("huge_lakitu", "LAKITU", "Lakitus", "Lakitu"),
-            ("huge_koopa_troopa", "KOOPA_TROOPA", "Koopa Troopas", "Koopa Troopa")):
+            ("huge_koopa_troopa", "KOOPA_TROOPA", "Koopa Troopas", "Koopa Troopas")):
         _add(THI, _source, f"{_thi_huge_main} & {_token}", _unlock(_global, THI, _local))
     _add(THI, "huge_lakitu_island_post",
-         "{Tiny-Huge Island (Huge)} & CANN | {Tiny-Huge Island - Huge Top} & LJ",
+         "{Tiny-Huge Island (Huge)} & CANN | {Tiny-Huge Island - Koopa the Quick} & LJ",
          _unlock("Wooden Posts", THI))
     _add(THI, "huge_windswept_line", "{Tiny-Huge Island - Windswept Valley} & HORIZONTAL_COIN_LINES",
          _unlock("Horizontal Coin Lines", THI))
@@ -4828,30 +4778,49 @@ def _late_requirement_specs():
     _add(THI, "huge_cannonball_line", "{Tiny-Huge Island - Cannonball} & HORIZONTAL_COIN_LINES",
          _unlock("Horizontal Coin Lines", THI))
     _add(THI, "huge_cannonball_fly_guy", "{Tiny-Huge Island - Cannonball} & FLY_GUY",
-         _unlock("Fly Guys", THI, "Fly Guy"))
+         _unlock("Fly Guys", THI, "Fly Guys"))
     _add(THI, "huge_koopa_region_line", "{Tiny-Huge Island - Koopa the Quick} & HORIZONTAL_COIN_LINES",
          _unlock("Horizontal Coin Lines", THI))
     _add(THI, "huge_koopa_region_giant_goombas", "{Tiny-Huge Island - Koopa the Quick} & GOOMBAS",
          _unlock("Goombas", THI))
-    for _source in ("huge_top_wooden_plank_line", "huge_top_curved_plank_line"):
-        _add(THI, _source, "{Tiny-Huge Island - Huge Top} & HORIZONTAL_COIN_LINES",
-             _unlock("Horizontal Coin Lines", THI))
+    _add(THI, "huge_top_wooden_plank_line", "{Tiny-Huge Island - Huge Top} & HORIZONTAL_COIN_LINES",
+         _unlock("Horizontal Coin Lines", THI))
     _add(THI, "huge_top_chuckya", "{Tiny-Huge Island - Huge Top} & CHUCKYA", _unlock("Chuckyas", THI, "Chuckya"))
 
-    _add(THI, "thi_red_coins_area", "{Tiny-Huge Island - Red Coins Area}")
-    _add(THI, "red_area_giant_goombas", "{Tiny-Huge Island - Red Coins Area} & GOOMBAS", _unlock("Goombas", THI))
-    _add(THI, "red_area_red_coins", "{Tiny-Huge Island - Red Coins Area} & RED_COINS", _unlock("Red Coins", THI))
-    _add(THI, "red_area_wall_kick_red_coin", "{Tiny-Huge Island - Red Coins Area} & RED_COINS & WK",
+    _add(THI, "thi_red_coins_area", "{Tiny-Huge Island - Huge Tree Area}")
+    _add(THI, "red_area_giant_goombas", "{Tiny-Huge Island - Huge Tree Area} & GOOMBAS", _unlock("Goombas", THI))
+    _add(THI, "red_area_plank_line", "{Tiny-Huge Island - Huge Tree Area} & HORIZONTAL_COIN_LINES",
+         _unlock("Horizontal Coin Lines", THI))
+    _add(THI, "thi_red_coin_cave", "{Tiny-Huge Island - Red Coin Cave}")
+    _add(THI, "red_area_red_coins", "{Tiny-Huge Island - Red Coin Cave} & RED_COINS", _unlock("Red Coins", THI))
+    _add(THI, "red_area_movement_red_coin",
+         "{Tiny-Huge Island - Red Coin Cave} & RED_COINS & TJ/WK/SF", _unlock("Red Coins", THI))
+    _add(THI, "red_area_wall_kick_red_coin", "{Tiny-Huge Island - Red Coin Cave} & RED_COINS & WK",
          _unlock("Red Coins", THI))
-    _add(THI, "red_area_blue_coins", "{Tiny-Huge Island - Red Coins Area} & GP & BLUE_COIN_BLOCKS",
+    _add(THI, "red_area_blue_coins",
+         "{Tiny-Huge Island - Red Coin Cave} & GP & BLUE_COIN_BLOCKS & TJ/WK/SF",
          _unlock("Blue Coin Blocks", THI, "Blue Coin Block"))
-    _add(THI, "thi_wiggler_cave", "{Tiny-Huge Island - Tiny Main} & WARP_PIPES & GP")
+    _add(THI, "thi_wiggler_cave", "{Tiny-Huge Island - Wiggler's Cave}")
     _add(THI, "wiggler_cave_coin_lines",
-         "{Tiny-Huge Island - Tiny Main} & WARP_PIPES & GP & HORIZONTAL_COIN_LINES",
+         "{Tiny-Huge Island - Wiggler's Cave} & HORIZONTAL_COIN_LINES",
          _unlock("Horizontal Coin Lines", THI))
     _add(THI, "thi_huge_piranha_area", "{Tiny-Huge Island - Huge Piranha Area}")
     _add(THI, "huge_piranha_area_plants", "{Tiny-Huge Island - Huge Piranha Area} & FIRE_PIRANHA_PLANTS",
          _unlock("Fire Piranha Plants", THI))
+
+    for _source in (
+            "huge_start_giant_goombas", "near_cannon_giant_goomba", "huge_windswept_giant_goombas",
+            "huge_koopa_region_giant_goombas", "red_area_giant_goombas"):
+        _base = COIN_REQUIREMENT_SPECS[THI, _source]
+        COIN_REQUIREMENT_SPECS[THI, f"{_source}_yellow"] = dict(_base)
+        COIN_REQUIREMENT_SPECS[THI, f"{_source}_blue"] = {
+            **_base,
+            "rule": f"{_base['rule']} & GP",
+        }
+    COIN_REQUIREMENT_SPECS[THI, "near_cannon_giant_goomba_blue"] = {
+        **COIN_REQUIREMENT_SPECS[THI, "near_cannon_giant_goomba"],
+        "rule": f"{_thi_huge_main} & GOOMBAS & GP/FLY_GUY",
+    }
 
 
     # Tick Tock Clock
@@ -4864,27 +4833,39 @@ def _late_requirement_specs():
     _add(TTC, "ttc_lower", "{Tick Tock Clock - First Clock Hand Area}")
     _add(TTC, "ttc_first_hand_block", "{Tick Tock Clock - First Clock Hand Area} & THREE_COIN_BLOCKS",
          _unlock("3-Coin Blocks", TTC))
-    _add(TTC, "ttc_lower_red_coins", "{Tick Tock Clock - First Clock Hand Area} & RED_COINS", _unlock("Red Coins", TTC))
-    _add(TTC, "ttc_spinner_red_coins", "{Tick Tock Clock - First Clock Hand Area} & RED_COINS & TTC_SPINNERS",
+    _add(TTC, "ttc_lower_red_coins",
+         "{Tick Tock Clock - First Clock Hand Area} & {Tick Tock Clock Stopped} & RED_COINS & TTC_SPINNERS",
+         _unlock("Red Coins", TTC))
+    _add(TTC, "ttc_spinner_red_coins",
+         "{Tick Tock Clock - First Clock Hand Area} & {Tick Tock Clock Stopped} & RED_COINS & TTC_SPINNERS",
          _unlock("Red Coins", TTC))
     _add(TTC, "ttc_first_pole_coin_line",
-         "{Tick Tock Clock - First Clock Hand Area} & {Tick Tock Clock Moving} | "
-         "{Tick Tock Clock - First Clock Hand Area} & {Tick Tock Clock Stopped} & LG/BF/TJ/WK",
+         "{Tick Tock Clock - Roll Into the Cage Area} & HORIZONTAL_COIN_LINES",
          _unlock("Horizontal Coin Lines", TTC))
     _add(TTC, "ttc_upper", "{Tick Tock Clock - Moving Bars Area}")
-    _add(TTC, "ttc_heave_ho_blocks", "{Tick Tock Clock - Moving Bars Area} & THREE_COIN_BLOCKS",
+    _add(TTC, "ttc_heave_ho_blocks",
+         "{Tick Tock Clock - The Pit and the Pendulums Area} & THREE_COIN_BLOCKS",
          _unlock("3-Coin Blocks", TTC))
-    _add(TTC, "ttc_blue_coin_block", "{Tick Tock Clock - Moving Bars Area} & GP & BLUE_COIN_BLOCKS",
+    _add(TTC, "ttc_blue_coin_block",
+         "{Tick Tock Clock - The Pit and the Pendulums Area} & GP & BLUE_COIN_BLOCKS",
          _unlock("Blue Coin Blocks", TTC, "Blue Coin Block"))
-    _add(TTC, "ttc_top", "{Tick Tock Clock - Top}")
-    _add(TTC, "ttc_timed_jumps_block", "{Tick Tock Clock - Top} & THREE_COIN_BLOCKS",
+    _add(TTC, "ttc_upper_moving_bars", "{Tick Tock Clock - Upper Moving Bars Area}")
+    _add(TTC, "ttc_past_three_spinners_block",
+         "{Tick Tock Clock - Upper Moving Bars Area} & THREE_COIN_BLOCKS",
          _unlock("3-Coin Blocks", TTC))
-    _add(TTC, "ttc_four_moving_bars_block", "{Tick Tock Clock - Top} & TEN_COIN_BLOCKS",
+    _add(TTC, "ttc_more_moving_bars", "{Tick Tock Clock - More Moving Bars Area}")
+    _add(TTC, "ttc_top_clock_hand_block",
+         "{Tick Tock Clock - More Moving Bars Area} & TEN_COIN_BLOCKS",
          _unlock("10-Coin Blocks", TTC))
     _add(TTC, "ttc_top_past_spinners", "{Tick Tock Clock - Top Past Spinners}")
-    _add(TTC, "ttc_past_three_spinners_block", "{Tick Tock Clock - Top Past Spinners} & THREE_COIN_BLOCKS",
+    _add(TTC, "ttc_timed_jumps_block",
+         "{Tick Tock Clock - Top Past Spinners} & THREE_COIN_BLOCKS",
          _unlock("3-Coin Blocks", TTC))
-    for _source in ("ttc_beneath_thwomp_block", "ttc_top_clock_hand_block", "ttc_top_central_platform_block"):
+    for _source in (
+            "ttc_beneath_thwomp_block",
+            "ttc_four_moving_bars_block",
+            "ttc_top_central_platform_block",
+    ):
         _add(TTC, _source, "{Tick Tock Clock - Top Past Spinners} & TEN_COIN_BLOCKS",
              _unlock("10-Coin Blocks", TTC))
 
@@ -4908,19 +4889,19 @@ def _late_requirement_specs():
     _add(RR, "rr_maze", "{Rainbow Ride - Maze}")
     _add(RR, "rr_maze_coin_rings", "{Rainbow Ride - Maze} & HORIZONTAL_COIN_RINGS",
          _unlock("Horizontal Coin Rings", RR))
-    _add(RR, "rr_maze_lakitus", "{Rainbow Ride - Maze} & LAKITU", _unlock("Lakitus", RR))
+    _add(RR, "rr_maze_lakitu", "{Rainbow Ride - Maze} & LAKITU", _unlock("Lakitus", RR))
+    _add(RR, "rr_carpets_lakitu", "{Rainbow Ride - Cruiser} & LAKITU", _unlock("Lakitus", RR))
     _add(RR, "rr_maze_bob_ombs", "{Rainbow Ride - Maze} & BOB_OMBS", _unlock("Bob-ombs", RR))
     _add(RR, "rr_maze_blue_coin", "{Rainbow Ride - Maze} & BLUE_COIN_BLOCKS & GP",
          _unlock("Blue Coin Blocks", RR, "Blue Coin Block"))
     _add(RR, "rr_maze_wall_kick_blue_coins", "{Rainbow Ride - Maze} & BLUE_COIN_BLOCKS & GP & WK",
          _unlock("Blue Coin Blocks", RR, "Blue Coin Block"))
     _add(RR, "rr_maze_movement_red_coin",
-         "{Rainbow Ride - Maze} & LJ/WK | "
-         "{Rainbow Ride - Maze} & logic_rr_maze_coins_ledge_grab_and_carpets",
+         "{Rainbow Ride - Maze} & (LJ/WK/logic_rr_maze_coins_ledge_grab_and_carpets)",
          _unlock("Red Coins", RR))
     _add(RR, "rr_other_red_coins",
-         "{Rainbow Ride - Maze} & WK | {Rainbow Ride - Maze} & LJ & SF/BF/TJ | "
-         "{Rainbow Ride - Maze} & logic_rr_maze_coins_ledge_grab_and_carpets",
+         "{Rainbow Ride - Maze} & "
+         "(WK | LJ & (SF/BF/TJ) | logic_rr_maze_coins_ledge_grab_and_carpets)",
          _unlock("Red Coins", RR))
     _add(RR, "rr_carpets", "{Rainbow Ride - Carpets}")
     for _source in ("rr_second_carpet_platform_coin", "rr_second_carpet_air_coin"):
@@ -4936,7 +4917,7 @@ def _late_requirement_specs():
     _add(RR, "rr_ship_pole_ring", "{Rainbow Ride - Cruiser} & HORIZONTAL_COIN_RINGS",
          _unlock("Horizontal Coin Rings", RR))
     _add(RR, "rr_somewhere_over_the_rainbow", "{{Rainbow Ride - Somewhere Over the Rainbow}}")
-    _add(RR, "rr_somewhere_chuckya", "{Rainbow Ride - Cruiser} & CHUCKYA",
+    _add(RR, "rr_somewhere_chuckya", "{Rainbow Ride - Cruiser} & CANN & CHUCKYA",
          _unlock("Chuckyas", RR, "Chuckya"))
     return COIN_REQUIREMENT_SPECS
 
@@ -4968,6 +4949,7 @@ def _secrets_requirement_specs():
     BITDW = "Bowser in the Dark World"
     BITFS = "Bowser in the Fire Sea"
     BITS = "Bowser in the Sky"
+    CASTLE = "Castle"
 
 
     def _target(course: str) -> str:
@@ -4999,35 +4981,28 @@ def _secrets_requirement_specs():
         (WMOTR, "wmotr_initial"): _spec(_target(WMOTR)),
         (WMOTR, "wmotr_initial_red_coin"): _spec(
             _target(WMOTR), "", ("Red Coins", f"{WMOTR} - Red Coins")),
-        (WMOTR, "wmotr_cannon_only"): _spec(_target(WMOTR), f"{{{WMOTR} - Cannon}}"),
+        (WMOTR, "wmotr_cannon_only"): _spec(_target(WMOTR), f"{{{WMOTR} - Upper}}"),
         (WMOTR, "wmotr_cannon_red_coins"): _spec(
-            _target(WMOTR), f"{{{WMOTR} - Cannon}}", ("Red Coins", f"{WMOTR} - Red Coins")),
-        (WMOTR, "wmotr_flight_route"): _spec(
-            _target(WMOTR), f"{{{WMOTR} - Cannon}} | WC+TJ"),
+            _target(WMOTR), f"{{{WMOTR} - Upper}}", ("Red Coins", f"{WMOTR} - Red Coins")),
         (WMOTR, "wmotr_flight_red_coins"): _spec(
-            _target(WMOTR), f"{{{WMOTR} - Cannon}} | WC+TJ", ("Red Coins", f"{WMOTR} - Red Coins")),
+            _target(WMOTR), f"{{{WMOTR} - Upper}} | WC+TJ", ("Red Coins", f"{WMOTR} - Red Coins")),
         (WMOTR, "wmotr_rainbow_coin_rings"): _spec(
-            _target(WMOTR), f"{{{WMOTR} - Cannon}} | WC+TJ",
+            _target(WMOTR), f"{{{WMOTR} - Upper}} | WC+TJ",
             ("Vertical Coin Rings", f"{WMOTR} - Vertical Coin Rings")),
         (WMOTR, "wmotr_cloud_coin_ring"): _spec(
-            _target(WMOTR), f"{{{WMOTR} - Cannon}} | WC+TJ",
+            _target(WMOTR), f"{{{WMOTR} - Upper}} | WC+TJ",
             ("Horizontal Coin Rings", f"{WMOTR} - Horizontal Coin Rings")),
-        # This route is selected only while the flight route is unavailable. RuleFactory expressions
-        # cannot represent that non-monotonic selection condition.
-        (WMOTR, "wmotr_leap_fallback"): _spec(_target(WMOTR)),
         (WMOTR, "wmotr_long_jump_first_red_coin"): _spec(
             _target(WMOTR),
-            "LJ & logic_wmotr_leap_of_faith | LJ & logic_wmotr_leap_of_faith_without_ledge_grab",
+            f"{{{WMOTR} - Upper}} | WC+TJ | "
+            "logic_wmotr_leap_of_faith | logic_wmotr_leap_of_faith_without_ledge_grab | "
+            "WC & SELECTED_TRICK:logic_wmotr_leap_of_faith | "
+            "WC & SELECTED_TRICK:logic_wmotr_leap_of_faith_without_ledge_grab",
             ("Red Coins", f"{WMOTR} - Red Coins")),
         (WMOTR, "wmotr_long_jump_second_red_coin"): _spec(
             _target(WMOTR),
-            "LJ & logic_wmotr_leap_of_faith_without_ledge_grab | "
-            "LJ+LG & logic_wmotr_leap_of_faith",
-            ("Red Coins", f"{WMOTR} - Red Coins")),
-        # The evaluator additionally suppresses this source when the Long Jump fallback is available.
-        (WMOTR, "wmotr_wing_cap_fallback_red_coin"): _spec(
-            _target(WMOTR),
-            "WC & logic_wmotr_leap_of_faith | WC & logic_wmotr_leap_of_faith_without_ledge_grab",
+            f"{{{WMOTR} - Upper}} | WC+TJ | "
+            "logic_wmotr_leap_of_faith_without_ledge_grab | LG & logic_wmotr_leap_of_faith",
             ("Red Coins", f"{WMOTR} - Red Coins")),
 
         # Tower of the Wing Cap
@@ -5036,12 +5011,6 @@ def _secrets_requirement_specs():
             _target(TOTWC), "", ("Single Yellow Coins", f"{TOTWC} - Single Yellow Coins")),
         (TOTWC, "totwc_red_coins"): _spec(
             _target(TOTWC), "", ("Red Coins", f"{TOTWC} - Red Coins")),
-        # Standard and mastery routes are mutually selected by Coin Mastery or Permanent Coins.
-        # The absence of both settings cannot be encoded as a positive RuleFactory expression.
-        (TOTWC, "totwc_standard_ring_route"): _spec(_target(TOTWC)),
-        (TOTWC, "totwc_standard_ring_coins"): _spec(
-            _target(TOTWC), "", ("Vertical Coin Rings", f"{TOTWC} - Vertical Coin Rings")),
-        # Route selection is handled by the evaluator because Permanent Coins is not a RuleFactory token.
         (TOTWC, "totwc_mastery_ring_route"): _spec(_target(TOTWC)),
         (TOTWC, "totwc_mastery_ring_coins"): _spec(
             _target(TOTWC), "",
@@ -5054,15 +5023,10 @@ def _secrets_requirement_specs():
         (TOTWC, "totwc_coin_cap"): _spec(_target(TOTWC)),
 
         # Vanish Cap Under the Moat
-        (VCUTM, "vcutm_earlier_slide_route"): _spec(_target(VCUTM)),
         (VCUTM, "vcutm_bottom_slide_line"): _spec(
             _target(VCUTM), "", ("Horizontal Coin Lines", f"{VCUTM} - Horizontal Coin Lines")),
         (VCUTM, "vcutm_earlier_red_coins"): _spec(
             _target(VCUTM), "", ("Red Coins", f"{VCUTM} - Red Coins")),
-        (VCUTM, "vcutm_later_checkerboard_route"): _spec(
-            _target(VCUTM),
-            "TJ/LG/SF/BF/WK | logic_vcutm_drop_to_checkerboard_platforms | "
-            "logic_vcutm_drop_to_checkerboard_platforms_after_crawling_back_up"),
         (VCUTM, "vcutm_turning_lifts_block"): _spec(
             _target(VCUTM),
             "TJ/LG/SF/BF/WK | logic_vcutm_drop_to_checkerboard_platforms | "
@@ -5120,15 +5084,14 @@ def _secrets_requirement_specs():
             _target(BITDW), "", ("3-Coin Blocks", f"{BITDW} - 3-Coin Block")),
         (BITDW, "bitdw_goombas"): _spec(
             _target(BITDW), "", ("Goombas", f"{BITDW} - Goombas")),
-        (BITDW, "bitdw_red_coins_before_slope"): _spec(
+        (BITDW, "bitdw_other_red_coins"): _spec(
             _target(BITDW), "", ("Red Coins", f"{BITDW} - Red Coins")),
         (BITDW, "bitdw_slope"): _spec(
             _target(BITDW), "PURPLE_SWITCHES | logic_bitdw_purple_switch_bypass"),
         (BITDW, "bitdw_slope_single_coins"): _spec(
             _target(BITDW), "PURPLE_SWITCHES | logic_bitdw_purple_switch_bypass",
             ("Single Yellow Coins", f"{BITDW} - Single Yellow Coins")),
-        (BITDW, "bitdw_slope_red_coins"): _spec(_target(BITDW), "PURPLE_SWITCHES"),
-        (BITDW, "bitdw_final_red_coins"): _spec(
+        (BITDW, "bitdw_purple_switch_red_coins"): _spec(
             _target(BITDW), "PURPLE_SWITCHES", ("Red Coins", f"{BITDW} - Red Coins")),
 
         # Bowser in the Fire Sea
@@ -5138,7 +5101,7 @@ def _secrets_requirement_specs():
         (BITFS, "bitfs_second_sinking_platform_line"): _spec(
             _target(BITFS), "", ("Horizontal Coin Lines", f"{BITFS} - Horizontal Coin Lines")),
         (BITFS, "bitfs_first_ring"): _spec(
-            _target(BITFS), "", ("Horizontal Coin Rings", f"{BITFS} - Horizontal Coin Rings")),
+            _target(BITFS), "CL", ("Horizontal Coin Rings", f"{BITFS} - Horizontal Coin Rings")),
         (BITFS, "bitfs_first_bully"): _spec(
             _target(BITFS), "", ("Bullies", f"{BITFS} - Bullies")),
         (BITFS, "bitfs_start_goombas"): _spec(
@@ -5146,15 +5109,18 @@ def _secrets_requirement_specs():
         (BITFS, "bitfs_start_red_coins"): _spec(
             _target(BITFS), "", ("Red Coins", f"{BITFS} - Red Coins")),
         (BITFS, "bitfs_rising_platform_block"): _spec(
-            _target(BITFS), "CL | logic_lava_damage_boosting"),
+            _target(BITFS), "CL | WK | logic_lava_damage_boosting"),
         (BITFS, "bitfs_three_coin_block"): _spec(
-            _target(BITFS), "CL | logic_lava_damage_boosting",
+            _target(BITFS), "CL | WK | logic_lava_damage_boosting",
             ("3-Coin Blocks", f"{BITFS} - 3-Coin Block")),
+        (BITFS, "bitfs_second_red_coin"): _spec(
+            _target(BITFS), "CL | WK | logic_lava_damage_boosting",
+            ("Red Coins", f"{BITFS} - Red Coins")),
         (BITFS, "bitfs_climb"): _spec(_target(BITFS), "CL"),
         (BITFS, "bitfs_elevator_line"): _spec(
             _target(BITFS), "CL", ("Horizontal Coin Lines", f"{BITFS} - Horizontal Coin Lines")),
         (BITFS, "bitfs_wire_grid_ring"): _spec(
-            _target(BITFS), "CL", ("Horizontal Coin Rings", f"{BITFS} - Horizontal Coin Rings")),
+            _target(BITFS), "", ("Horizontal Coin Rings", f"{BITFS} - Horizontal Coin Rings")),
         (BITFS, "bitfs_vertical_drop_line"): _spec(
             _target(BITFS), "CL", ("Vertical Coin Lines", f"{BITFS} - Vertical Coin Lines")),
         (BITFS, "bitfs_bob_omb_slope_line"): _spec(
@@ -5190,7 +5156,7 @@ def _secrets_requirement_specs():
         (BITS, "bits_chuckya_enemy"): _spec(
             _target(BITS), f"{{{BITS} - Chuckya}}", ("Chuckyas", f"{BITS} - Chuckya")),
         (BITS, "bits_chuckya_goomba"): _spec(
-            _target(BITS), f"{{{BITS} - Chuckya}}", ("Goombas", f"{BITS} - Goombas")),
+            _target(BITS), f"{{{BITS} - Top}}", ("Goombas", f"{BITS} - Goombas")),
         (BITS, "bits_raised_steps_coins"): _spec(
             _target(BITS), f"{{{BITS} - Chuckya}}",
             ("Single Yellow Coins", f"{BITS} - Single Yellow Coins")),
@@ -5218,6 +5184,15 @@ def _secrets_requirement_specs():
         (BITS, "bits_final_rotating_platform_line"): _spec(
             _target(BITS), f"{{{BITS} - Top}}",
             ("Horizontal Coin Lines", f"{BITS} - Horizontal Coin Lines")),
+
+        # Castle Grounds, interior, and courtyard. These have no Coin Count Checks.
+        (CASTLE, "castle_grounds_bridge_coins"): _spec(
+            "Castle Grounds - Bridge Coins 1-Up", "{{Castle Basement - Drain the Moat}} & WK & TJ/SF",
+            ("Single Yellow Coins", "Castle - Single Yellow Coins")),
+        (CASTLE, "castle_lobby_coins"): _spec(
+            "Castle", "", ("Single Yellow Coins", "Castle - Single Yellow Coins")),
+        (CASTLE, "castle_courtyard_boos"): _spec(
+            "Castle Courtyard", "", ("Boos", "Castle - Boos")),
     }
     return COIN_REQUIREMENT_SPECS
 
@@ -5284,7 +5259,7 @@ def _build_expression_rule(rf, expression: str, target_name: str, arbitrary_item
     if not expression:
         return True_()
 
-    alternatives = _split_top_level(expression, "|/")
+    alternatives = _split_top_level(expression, "|")
     if alternatives:
         return Or(*(_build_expression_rule(rf, part, target_name, arbitrary_item_names)
                     for part in alternatives))
@@ -5294,7 +5269,27 @@ def _build_expression_rule(rf, expression: str, target_name: str, arbitrary_item
         return And(*(_build_expression_rule(rf, part, target_name, arbitrary_item_names)
                      for part in requirements))
 
+    choices = _split_top_level(expression, "/")
+    if choices:
+        return Or(*(_build_expression_rule(rf, part, target_name, arbitrary_item_names)
+                    for part in choices))
+
     atom = _TOKEN_ALIASES.get(expression, expression)
+    selected_trick_prefix = "SELECTED_TRICK:"
+    if atom.startswith(selected_trick_prefix):
+        from .LogicTricks import logic_tricks
+
+        internal_id = atom[len(selected_trick_prefix):]
+        option_key = next(
+            key for key, data in logic_tricks.items()
+            if data["internal_id"] == internal_id
+        )
+        world = rf.multiworld.worlds[rf.player]
+        if getattr(world, internal_id, False):
+            return LogicTrick(option_key, True_())
+        if getattr(world, f"{internal_id}_ut_glitch", False):
+            return LogicTrick(option_key, True_(), ut_glitched=True)
+        return False_()
     result = rf.make_rule(
         atom,
         rf.get_cannon_item_name(target_name),
@@ -5353,5 +5348,10 @@ def get_coin_requirement_rule(
         rule &= HasUnlock(global_item_name, per_level_item_name)
 
     resolved = rule.resolve(world)
+    # These rules are evaluated dynamically from inside coin evaluators rather
+    # than as children of the enclosing force-recalculated coin rule. Keeping
+    # their independent cache would preserve the first result across later
+    # inventory and region changes.
+    object.__setattr__(resolved, "caching_enabled", False)
     cache[cache_key] = resolved
     return resolved

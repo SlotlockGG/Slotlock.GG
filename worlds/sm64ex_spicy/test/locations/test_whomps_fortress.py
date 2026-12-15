@@ -3,8 +3,7 @@ from ... import Options
 
 
 WF_OPTIONS = {
-    "area_rando": Options.AreaRandomizer.option_Off,
-    "blocksanity": Options.Blocksanity.option_true,
+        "blocksanity": Options.Blocksanity.option_true,
     "buddy_checks": Options.BuddyChecks.option_true,
     "one_up_checks": Options.OneUpChecks.option_true,
     "one_up_unlocks": Options.OneUpUnlocks.option_per_level,
@@ -12,7 +11,7 @@ WF_OPTIONS = {
     "enemy_unlocks": Options.EnemyUnlocks.option_per_level,
     "level_features": Options.LevelFeatures.option_per_level,
         "bobomb_buddies": Options.BobombBuddies.option_per_level,
-    "per_level_cap_items": Options.PerLevelCapItems.option_true,
+    "cap_items": Options.CapItems.option_per_level,
     "triple_jump": Options.TripleJump.option_global,
     "long_jump": Options.LongJump.option_global,
     "backflip": Options.Backflip.option_global,
@@ -64,7 +63,7 @@ class TestWhompsFortressLocations(SM64TestBase):
              TOP + ["Whomp's Fortress - Fortress"]],
             ["Whomp's Fortress - Red Coins on the Floating Isle", False, TOP],
             ["Whomp's Fortress - Red Coins on the Floating Isle", True,
-             TOP + ["Whomp's Fortress - Red Coins", "Whomp's Fortress - Thwomp"]],
+             TOP + ["Whomp's Fortress - Red Coins", "Whomp's Fortress - Thwomps"]],
 
             ["Whomp's Fortress - Flagpole 1-Up", False, TOP + TRIGGER_1UPS],
             ["Whomp's Fortress - Flagpole 1-Up", True,
@@ -102,7 +101,7 @@ class TestWhompsFortressTricks(SM64TestBase):
              ["Whomp's Fortress - Red Coins"]],
             ["Whomp's Fortress - Red Coins on the Floating Isle", True,
              ["Whomp's Fortress - Cannon Unlock", "Whomp's Fortress - Red Coins",
-              "Whomp's Fortress - Thwomp"]],
+              "Whomp's Fortress - Thwomps"]],
         ], starting_regions=["Whomp's Fortress"])
 
     def test_top_with_whomp_and_triple_jump(self):

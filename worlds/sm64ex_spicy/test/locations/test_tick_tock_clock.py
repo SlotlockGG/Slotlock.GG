@@ -3,8 +3,7 @@ from ... import Options
 
 
 SHUFFLED_TTC_OPTIONS = {
-    "area_rando": Options.AreaRandomizer.option_Off,
-    "blocksanity": Options.Blocksanity.option_true,
+        "blocksanity": Options.Blocksanity.option_true,
     "one_up_checks": Options.OneUpChecks.option_true,
     "one_up_unlocks": Options.OneUpUnlocks.option_not_shuffled,
     "coin_object_unlocks": Options.CoinObjectUnlocks.option_per_level,
@@ -48,7 +47,7 @@ class TestTickTockClockMovingLocations(SM64TestBase):
             ["Tick Tock Clock - Above Red Coin Spinners 3 Coins Block", True,
              LOWER + ["Tick Tock Clock - 3-Coin Blocks"]],
             ["Tick Tock Clock - Stop Time for Red Coins", False, PAST_SPINNERS],
-            ["Tick Tock Clock - Stop Time for Red Coins", True,
+            ["Tick Tock Clock - Stop Time for Red Coins", False,
              PAST_SPINNERS + ["Tick Tock Clock - Spinners", "Tick Tock Clock - Red Coins"]],
 
             ["Tick Tock Clock - The Pit and the Pendulums", False, LOWER],
@@ -68,13 +67,13 @@ class TestTickTockClockMovingLocations(SM64TestBase):
             ["Tick Tock Clock - Moving Bars Platform 1-Up", True, MID],
             ["Tick Tock Clock - Above Timed Jumps on Moving Bars 3 Coins Block", False, MID],
             ["Tick Tock Clock - Above Timed Jumps on Moving Bars 3 Coins Block", True,
-             MID + ["Tick Tock Clock - 3-Coin Blocks"]],
+             TOP + ["Tick Tock Clock - 3-Coin Blocks"]],
             ["Tick Tock Clock - Above Four Moving Bars 10 Coins Block", False, MID],
             ["Tick Tock Clock - Above Four Moving Bars 10 Coins Block", True,
-             MID + ["Tick Tock Clock - 10-Coin Blocks"]],
+             TOP + ["Tick Tock Clock - 10-Coin Blocks"]],
 
-            ["Tick Tock Clock - Midway Up Block 1-Up", True, PAST_SPINNERS],
-            ["Tick Tock Clock - Midway Up 1-Up Block", True, PAST_SPINNERS],
+            ["Tick Tock Clock - Three Spinners Block 1-Up", True, PAST_SPINNERS],
+            ["Tick Tock Clock - Three Spinners 1-Up Block", True, PAST_SPINNERS],
             ["Tick Tock Clock - Past Three Spinners 3 Coins Block", False, TOP],
             ["Tick Tock Clock - Past Three Spinners 3 Coins Block", True,
              PAST_SPINNERS + ["Tick Tock Clock - 3-Coin Blocks"]],
@@ -100,8 +99,8 @@ class TestTickTockClockMovingLocations(SM64TestBase):
 
     def test_top_past_spinners_location_placement(self):
         for location_name in (
-                "Tick Tock Clock - Midway Up Block 1-Up",
-                "Tick Tock Clock - Midway Up 1-Up Block",
+                "Tick Tock Clock - Three Spinners Block 1-Up",
+                "Tick Tock Clock - Three Spinners 1-Up Block",
                 "Tick Tock Clock - Past Three Spinners 3 Coins Block"):
             with self.subTest(location=location_name):
                 location = self.multiworld.get_location(location_name, self.player)
@@ -109,9 +108,51 @@ class TestTickTockClockMovingLocations(SM64TestBase):
                     "Tick Tock Clock - Top Past Spinners",
                     location.parent_region.name)
 
+    def test_upper_moving_bars_block_placement(self):
+        expected_regions = {
+            "Tick Tock Clock - Above Timed Jumps on Moving Bars 3 Coins Block":
+                "Tick Tock Clock - Upper Moving Bars Area",
+            "Tick Tock Clock - Above Four Moving Bars 10 Coins Block":
+                "Tick Tock Clock - More Moving Bars Area",
+        }
+        for location_name, region_name in expected_regions.items():
+            with self.subTest(location=location_name):
+                self.assertEqual(
+                    self.multiworld.get_location(location_name, self.player).parent_region.name,
+                    region_name,
+                )
+
+    def test_roll_into_the_cage_area_location_placement(self):
+        self.assertEqual(
+            "Tick Tock Clock - Roll Into the Cage Area",
+            self.multiworld.get_location(
+                "Tick Tock Clock - Roll into the Cage", self.player).parent_region.name,
+        )
+
+    def test_get_a_hand_requires_moving_time_or_roll_into_the_cage_area(self):
+        self.run_location_tests([
+            ["Tick Tock Clock - Get a Hand", False, []],
+            ["Tick Tock Clock - Get a Hand", True, ["Ledge Grab"]],
+        ], starting_regions=["Tick Tock Clock - First Clock Hand Area"])
+
+    def test_upper_moving_bars_requires_triple_jump_and_ledge_grab(self):
+        block = "Tick Tock Clock - Above Timed Jumps on Moving Bars 3 Coins Block"
+        unlock = "Tick Tock Clock - 3-Coin Blocks"
+        self.run_location_tests([
+            [block, False, [unlock, "Triple Jump"]],
+            [block, False, [unlock, "Ledge Grab"]],
+            [block, True, [unlock, "Triple Jump", "Ledge Grab"]],
+        ], starting_regions=["Tick Tock Clock - Moving Bars Area"])
+
+    def test_moving_time_and_side_flip_reach_upper_moving_bars(self):
+        self.run_location_tests([
+            ["Tick Tock Clock - Above Timed Jumps on Moving Bars 3 Coins Block", True,
+             ["Side Flip", "Tick Tock Clock - 3-Coin Blocks"]],
+        ], starting_regions=["Tick Tock Clock - Moving Bars Area", "Tick Tock Clock Moving"])
+
     def test_moving_time_and_side_flip_reach_top(self):
         self.run_location_tests([
-            ["Tick Tock Clock - Midway Up Block 1-Up", True,
+            ["Tick Tock Clock - Three Spinners Block 1-Up", True,
              ["Side Flip", "Climb"]],
         ], starting_regions=["Tick Tock Clock Moving"])
 
@@ -133,6 +174,16 @@ class TestTickTockClockStoppedLocations(SM64TestBase):
              ]],
         ], starting_regions=["Tick Tock Clock Stopped"])
 
+    def test_red_coin_star_requires_spinners_and_red_coins(self):
+        self.run_location_tests([
+            ["Tick Tock Clock - Stop Time for Red Coins", False,
+             ["Tick Tock Clock - Red Coins"]],
+            ["Tick Tock Clock - Stop Time for Red Coins", False,
+             ["Tick Tock Clock - Spinners"]],
+            ["Tick Tock Clock - Stop Time for Red Coins", True,
+             ["Tick Tock Clock - Red Coins", "Tick Tock Clock - Spinners"]],
+        ], starting_regions=["Tick Tock Clock Stopped"])
+
 
 class TestTickTockClockTopPastSpinnersWallKickTrick(SM64TestBase):
     run_default_tests = False
@@ -143,8 +194,22 @@ class TestTickTockClockTopPastSpinnersWallKickTrick(SM64TestBase):
 
     def test_wall_kick_reaches_top_and_past_spinners(self):
         self.run_location_tests([
-            ["Tick Tock Clock - Midway Up Block 1-Up", True, ["Wall Kick"]],
+            ["Tick Tock Clock - Three Spinners Block 1-Up", True, ["Wall Kick"]],
         ], starting_regions=["Tick Tock Clock - Moving Bars Area"])
+
+
+class TestTickTockClockTopPastSpinnersSideFlipTrick(SM64TestBase):
+    run_default_tests = False
+    options = {
+        **SHUFFLED_TTC_OPTIONS,
+        "logic_tricks": {"Tick Tock Clock Top Past Spinners with Side Flip"},
+    }
+
+    def test_side_flip_reaches_past_spinners_without_ledge_grab(self):
+        self.run_location_tests([
+            ["Tick Tock Clock - Three Spinners Block 1-Up", False, []],
+            ["Tick Tock Clock - Three Spinners Block 1-Up", True, ["Side Flip"]],
+        ], starting_regions=["Tick Tock Clock - Top"])
 
 
 class TestTickTockClockWallKickStompTrick(SM64TestBase):

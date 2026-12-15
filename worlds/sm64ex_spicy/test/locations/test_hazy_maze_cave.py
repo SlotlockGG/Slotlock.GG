@@ -3,8 +3,7 @@ from ... import Options
 
 
 HMC_OPTIONS = {
-    "area_rando": Options.AreaRandomizer.option_Off,
-    "blocksanity": Options.Blocksanity.option_true,
+        "blocksanity": Options.Blocksanity.option_true,
     "buddy_checks": Options.BuddyChecks.option_true,
     "coin_object_unlocks": Options.CoinObjectUnlocks.option_per_level,
     "enemy_unlocks": Options.EnemyUnlocks.option_per_level,
@@ -13,7 +12,8 @@ HMC_OPTIONS = {
         "bobomb_buddies": Options.BobombBuddies.option_per_level,
     "one_up_checks": Options.OneUpChecks.option_true,
     "one_up_unlocks": Options.OneUpUnlocks.option_per_level,
-    "per_level_cap_items": Options.PerLevelCapItems.option_true,
+    "sign_unlocks": Options.SignUnlocks.option_per_level,
+    "cap_items": Options.CapItems.option_per_level,
     "triple_jump": Options.TripleJump.option_global,
     "long_jump": Options.LongJump.option_global,
     "backflip": Options.Backflip.option_global,
@@ -40,8 +40,17 @@ class TestHazyMazeCaveLocations(SM64TestBase):
             "Wall Kick",
         ]
         pit_islands = ["Triple Jump", "Climb"]
+        climb_without_height = ["Backflip", "Climb"]
+        climb_with_sign = climb_without_height + ["Hazy Maze Cave - Signs"]
+        blocks = ["Hazy Maze Cave - 1-Up Blocks"]
 
         self.run_location_tests([
+            ["Hazy Maze Cave - A-Maze-Ing Emergency Exit", False, climb_without_height],
+            ["Hazy Maze Cave - A-Maze-Ing Emergency Exit", True, climb_with_sign],
+            ["Hazy Maze Cave - Above Pit 1-Up Block", False, climb_without_height + blocks],
+            ["Hazy Maze Cave - Above Pit 1-Up Block", True, climb_with_sign + blocks],
+            ["Hazy Maze Cave - Above Pit Block 1-Up", False, climb_without_height + blocks],
+            ["Hazy Maze Cave - Above Pit Block 1-Up", True, climb_with_sign + blocks],
             ["Hazy Maze Cave - Swimming Beast in the Cavern", False, []],
             ["Hazy Maze Cave - Swimming Beast in the Cavern", True,
              ["Hazy Maze Cave - Swimming Beast"]],
@@ -93,7 +102,7 @@ class TestHazyMazeCaveLocations(SM64TestBase):
              ["Hazy Maze Cave - Metal Cap"]],
             ["Hazy Maze Cave - Metal-Head Mario Can Move Metal Cap Block", False, []],
             ["Hazy Maze Cave - Metal-Head Mario Can Move Metal Cap Block", True,
-             ["Hazy Maze Cave - Metal Cap"]],
+             ["Hazy Maze Cave - Metal Cap", "Hazy Maze Cave - Purple Switch"]],
             ["Hazy Maze Cave - Toxic Maze Near Empty Alcove Metal Cap Block", False, []],
             ["Hazy Maze Cave - Toxic Maze Near Empty Alcove Metal Cap Block", True,
              ["Hazy Maze Cave - Metal Cap"]],
@@ -107,4 +116,30 @@ class TestHazyMazeCaveLocations(SM64TestBase):
             ["Hazy Maze Cave - Coins Star", False, [],
              ["Hazy Maze Cave - Red Coins"]],
             ["Hazy Maze Cave - Coins Star", True, [], ALL_ITEMS],
+        ], starting_regions=["Hazy Maze Cave"])
+
+
+class TestHazyMazeCavePitIslandsLongJumpTrick(SM64TestBase):
+    run_default_tests = False
+    options = {
+        **HMC_OPTIONS,
+        "logic_tricks": {"Hazy Maze Cave Pit Islands with Long Jump"},
+    }
+
+    def test_long_jump_reaches_pit_islands_from_elevator_room(self):
+        self.run_location_tests([
+            ["Hazy Maze Cave - A-Maze-Ing Emergency Exit", True, ["Triple Jump", "Long Jump"]],
+        ], starting_regions=["Hazy Maze Cave"])
+
+
+class TestHazyMazeCavePitIslandsWallKickTrick(SM64TestBase):
+    run_default_tests = False
+    options = {
+        **HMC_OPTIONS,
+        "logic_tricks": {"Hazy Maze Cave Pit Islands with Wall Kick"},
+    }
+
+    def test_wall_kick_route_connects_main_region_directly_to_pit_islands(self):
+        self.run_location_tests([
+            ["Hazy Maze Cave - A-Maze-Ing Emergency Exit", True, ["Wall Kick", "Long Jump"]],
         ], starting_regions=["Hazy Maze Cave"])
