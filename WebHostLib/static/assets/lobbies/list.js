@@ -34,7 +34,7 @@
             ? el('span', { class: full ? 'chip warn' : 'chip ok' }, full ? 'Full' : 'Open')
             : el('span', { class: lobby.state === 'generating' ? 'chip info spin' : 'chip' },
                 lobby.state === 'generating' ? 'Generating' : 'Locked');
-        const percent = lobby.players ? Math.round(100 * lobby.ready / Math.max(1, lobby.players)) : 0;
+        const percent = lobby.with_yamls ? Math.round(100 * lobby.ready / lobby.with_yamls) : 0;
         const games = lobby.games.length
             ? `${lobby.games.length} game${lobby.games.length === 1 ? '' : 's'}: ${lobby.games.join(', ')}`
             : 'No YAMLs yet';
@@ -47,7 +47,7 @@
                 lobby.has_password ? el('span', { class: 'chip plain' }, '🔒 Password') : null,
                 lobby.labels.map((label) => el('span', { class: 'chip plain' }, label))),
             el('div', { class: 'games' }, games),
-            el('div', { class: 'lb-meter', title: `${lobby.ready} of ${lobby.players} ready` },
+            el('div', { class: 'lb-meter', title: `${lobby.ready} of ${lobby.with_yamls} players with a YAML ready` },
                 el('span', { style: `width:${percent}%` })),
             el('div', { class: 'row small muted' },
                 el('span', {}, `${lobby.players}${lobby.max_players ? `/${lobby.max_players}` : ''} players`),

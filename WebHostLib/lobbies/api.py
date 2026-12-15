@@ -215,6 +215,7 @@ def list_lobbies() -> list[dict[str, Any]]:
             "players": len(players),
             "max_players": settings["max_players"],
             "ready": sum(1 for m in players if m.ready and m.entries),
+            "with_yamls": sum(1 for m in players if m.entries),
             "entries": len(lobby.entries),
             "games": games,
             "has_password": bool(lobby.password_hash),
