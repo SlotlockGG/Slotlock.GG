@@ -784,7 +784,7 @@ def run_gui(launch_components: list["Component"], args: Any) -> None:
             if subtitle is not None and self._loading_overlay_subtitle_label is not None:
                 self._loading_overlay_subtitle_label.text = subtitle
 
-        def _show_loading_overlay(self, text: str = "Loading games\u2026") -> None:
+        def _show_loading_overlay(self, text: str = "Filling the rubber room with rats") -> None:
             if self._loading_overlay is not None:
                 self._set_loading_overlay_text(text=text)
                 return

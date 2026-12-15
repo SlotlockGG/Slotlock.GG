@@ -119,7 +119,58 @@ def _scan_world_sources() -> List[WorldSource]:
                 elif entry.is_file() and entry.name.endswith(".apworld"):
                     scanned_world_sources.append(WorldSource(file_name, is_zip=True, relative=relative))
     scanned_world_sources.sort()
-    return scanned_world_sources
+    return _prefer_newer_custom_worlds(scanned_world_sources)
+
+
+def _source_game_and_version(world_source: WorldSource) -> tuple[str | None, Version | None]:
+    try:
+        if world_source.is_zip:
+            with ZipFile(world_source.resolved_path) as zf:
+                names = [name for name in zf.namelist() if name.endswith("archipelago.json")]
+                if not names:
+                    return None, None
+                manifest = json.loads(zf.read(min(names, key=lambda name: name.count("/"))))
+            minimum = manifest.get("minimum_ap_version")
+            maximum = manifest.get("maximum_ap_version")
+            if minimum and tuplize_version(minimum) > version_tuple:
+                return None, None
+            if maximum and tuplize_version(maximum) < version_tuple:
+                return None, None
+        else:
+            manifest_path = os.path.join(world_source.resolved_path, "archipelago.json")
+            if not os.path.isfile(manifest_path):
+                return None, None
+            with open(manifest_path, encoding="utf-8") as manifest_file:
+                manifest = json.load(manifest_file)
+        version = manifest.get("world_version")
+        return manifest.get("game"), tuplize_version(version) if version else None
+    except Exception as exc:
+        logging.debug(f"Could not read the manifest of {world_source.resolved_path}: {exc}")
+        return None, None
+
+
+def _prefer_newer_custom_worlds(sources: List[WorldSource]) -> List[WorldSource]:
+    custom_versions: dict[str, Version] = {}
+    for source in sources:
+        if source.relative or not source.is_zip:
+            continue
+        game, version = _source_game_and_version(source)
+        if game and version and version > custom_versions.get(game, Version(0, 0, 0)):
+            custom_versions[game] = version
+    if not custom_versions:
+        return sources
+
+    kept: List[WorldSource] = []
+    for source in sources:
+        if source.relative:
+            game, version = _source_game_and_version(source)
+            if game in custom_versions and version and custom_versions[game] > version:
+                logging.info(f"Using {game} {custom_versions[game].as_simple_string()} from custom_worlds "
+                             f"instead of the included {version.as_simple_string()}.")
+                continue
+        kept.append(source)
+    return kept
+
 
 world_sources: List[WorldSource] = _scan_world_sources()
 

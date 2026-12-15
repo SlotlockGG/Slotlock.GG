@@ -261,6 +261,15 @@ def _install_apworld(apworld_src: str = "") -> Optional[tuple[pathlib.Path, path
         if module_name == loaded_name:
             found_already_loaded = True
             break
+    if not found_already_loaded:
+        try:
+            from worlds.Files import APWorldContainer
+            from worlds.AutoWorld import AutoWorldRegister
+            container = APWorldContainer(str(target))
+            container.read()
+            found_already_loaded = container.game in AutoWorldRegister.world_types
+        except Exception:
+            pass
     if found_already_loaded and is_kivy_running():
         raise APWorldInstallRestartRequired(module_name)
     world_source = worlds.WorldSource(str(target), is_zip=True, relative=False)
