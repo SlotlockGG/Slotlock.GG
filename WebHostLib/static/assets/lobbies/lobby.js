@@ -151,11 +151,17 @@
 
     const renderAccess = () => {
         const member = Boolean(me());
-        $('lobby-unlock').hidden = !snap.locked_out;
         $('lobby-banned').hidden = !snap.banned;
-        const canJoin = !snap.locked_out && !member && !snap.banned && snap.state === 'open';
+        const canJoin = !member && !snap.banned && snap.state === 'open';
         $('lobby-join').hidden = !canJoin;
-        $('join-password').hidden = true;
+        $('lobby-closed-to-new').hidden = !(snap.locked_out && !snap.banned && snap.state !== 'open');
+        $('join-password').hidden = !snap.has_password;
+        $('join-password').querySelector('input').required = Boolean(canJoin && snap.has_password);
+        const adult = canJoin ? snap.adult : null;
+        $('join-adult').hidden = !adult;
+        $('join-adult-check').hidden = !adult;
+        $('join-adult-check').querySelector('input').required = Boolean(adult);
+        $('join-adult-kind').textContent = adult || '';
         $('lobby-main').hidden = Boolean(snap.locked_out);
         $('lobby-tabs').hidden = Boolean(snap.locked_out);
         $('leave-lobby').hidden = !member || isHost() || snap.state === 'generating';
@@ -574,18 +580,11 @@
         const form = event.target;
         const result = await call('POST', '/join', { name: form.elements.name.value, password: form.elements.password.value }, { quiet: true });
         if (result.error) {
-            if (result.status === 403 && snap.has_password) $('join-password').hidden = false;
             toast(result.error, true);
             return;
         }
         localStorage.setItem('lobbyName', form.elements.name.value.trim());
         connect();
-    });
-
-    $('unlock-form').addEventListener('submit', async (event) => {
-        event.preventDefault();
-        const result = await call('POST', '/unlock', { password: event.target.elements.password.value });
-        if (!result.error) connect();
     });
 
     $('leave-lobby').addEventListener('click', async () => {

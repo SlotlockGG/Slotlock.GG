@@ -17,20 +17,10 @@ from .service import LobbyError
 from .. import app, limiter
 from ..models import GameLobby, LobbyEntry, LobbyMember, LobbyWorldFile
 
-UNLOCKED_KEY = "lobbies_unlocked"
 
 
 def session_id() -> UUID:
     return session["_id"]
-
-
-def unlocked(lobby: GameLobby) -> bool:
-    return str(lobby.id) in session.get(UNLOCKED_KEY, [])
-
-
-def remember_unlocked(lobby: GameLobby) -> None:
-    known = [key for key in session.get(UNLOCKED_KEY, []) if key != str(lobby.id)]
-    session[UNLOCKED_KEY] = (known + [str(lobby.id)])[-20:]
 
 
 def get_lobby(lobby_id: UUID) -> GameLobby:
@@ -77,8 +67,16 @@ def require_member(lobby: GameLobby) -> LobbyMember:
 
 
 def require_view(lobby: GameLobby) -> None:
-    if not service.can_view(lobby, session_id(), unlocked(lobby)):
-        raise LobbyError("This lobby has a password.", 403)
+    if not service.can_view(lobby, session_id()):
+        raise LobbyError("Join the lobby first.", 403)
+
+
+def _adult_content(settings: dict[str, Any]) -> str | None:
+    if settings["nsfw"]:
+        return "NSFW"
+    if settings["after_dark"]:
+        return "After Dark (PEGI 18)"
+    return None
 
 
 def _time(value: Any) -> str:
@@ -102,8 +100,8 @@ def snapshot(lobby: GameLobby) -> dict[str, Any]:
         "banned": bool(LobbyMember.get(lobby=lobby, session_id=sid, banned=True)),
         "live": live.running(),
     }
-    if not service.can_view(lobby, sid, unlocked(lobby)):
-        return {**base, "locked_out": True}
+    if not service.can_view(lobby, sid):
+        return {**base, "locked_out": True, "adult": _adult_content(settings)}
 
     if me is not None and utcnow() - me.seen_at > timedelta(minutes=1):
         me.seen_at = utcnow()
@@ -254,17 +252,6 @@ def api_lobby_revision(lobby_id: UUID) -> Response:
     return jsonify(revision=lobby.revision)
 
 
-@app.route("/api/lobbies/<suuid:lobby_id>/unlock", methods=["POST"])
-@limiter.limit("20/minute")
-@action
-def api_lobby_unlock(lobby_id: UUID) -> Any:
-    lobby = get_lobby(lobby_id)
-    if not service.check_password(lobby, str(body().get("password", ""))):
-        raise LobbyError("That password isn't right.", 403)
-    remember_unlocked(lobby)
-    return lobby
-
-
 @app.route("/api/lobbies/<suuid:lobby_id>", methods=["PATCH"])
 @action
 def api_lobby_update(lobby_id: UUID) -> Any:
@@ -281,9 +268,7 @@ def api_lobby_verb(lobby_id: UUID, verb: str) -> Any:
     data = body()
     sid = session_id()
     if verb == "join":
-        service.join(lobby, sid, data.get("name", ""), str(data.get("password", "")), unlocked=unlocked(lobby))
-        if lobby.password_hash:
-            remember_unlocked(lobby)
+        service.join(lobby, sid, data.get("name", ""), str(data.get("password", "")))
     elif verb == "leave":
         service.leave(lobby, require_member(lobby))
     elif verb == "rename":

@@ -28,24 +28,27 @@
             </div>
         </header>
 
-        <section class="lb-panel lb-join" id="lobby-unlock" hidden>
-            <h2>This lobby has a password</h2>
-            <form id="unlock-form" class="row" style="margin-top:10px">
-                <input type="password" name="password" placeholder="Password" autocomplete="off" style="flex:1">
-                <button type="submit" class="primary">Enter</button>
-            </form>
-        </section>
-
         <section class="lb-panel lb-join" id="lobby-join" hidden>
             <h2>Join this lobby</h2>
-            <p class="muted small" id="join-note">Pick the name others will see. Your YAMLs can use any slot name.</p>
+            <p class="muted small" id="join-note">Join to see the players, YAMLs and chat. Pick the name others will see; your YAMLs can use any slot name.</p>
+            <div class="lb-adult" id="join-adult" hidden>
+                <strong>18+</strong>
+                <p>This lobby allows <span id="join-adult-kind"></span> games, which can have content for adults only. Only join if you're 18 or older.</p>
+            </div>
             <form id="join-form" style="margin-top:10px">
                 <label class="field"><span>Your name</span>
                     <input type="text" name="name" maxlength="32" required autocomplete="nickname"></label>
                 <label class="field" id="join-password" hidden><span>Lobby password</span>
                     <input type="password" name="password" autocomplete="off"></label>
+                <label class="check" id="join-adult-check" hidden>
+                    <input type="checkbox" name="adult"> I'm 18 or older</label>
                 <button type="submit" class="primary">Join</button>
             </form>
+        </section>
+
+        <section class="lb-panel lb-join" id="lobby-closed-to-new" hidden>
+            <h2>This lobby isn't taking new players</h2>
+            <p class="muted">Only players who joined before can see it.</p>
         </section>
 
         <section class="lb-panel lb-join" id="lobby-banned" hidden>

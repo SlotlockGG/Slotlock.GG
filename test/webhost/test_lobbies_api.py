@@ -144,8 +144,7 @@ class TestLobbyBasics(LobbyTestBase):
         self.assertTrue(snap["locked_out"])
         self.assertNotIn("entries", snap)
         self.act(self.player, "POST", f"/api/lobbies/{lobby}/join", json={"name": "P", "password": "nope"}, expect=403)
-        self.act(self.player, "POST", f"/api/lobbies/{lobby}/unlock", json={"password": "hunter2"})
-        snap = self.join(lobby)
+        snap = self.act(self.player, "POST", f"/api/lobbies/{lobby}/join", json={"name": "Playa", "password": "hunter2"})
         self.assertFalse(snap["locked_out"])
         self.assertEqual(snap["me"]["name"], "Playa")
 
@@ -196,8 +195,24 @@ class TestLobbyBasics(LobbyTestBase):
         self.add(self.player, lobby, yaml_for("Alice"))
         snap = self.act(self.player, "POST", f"/api/lobbies/{lobby}/leave")
         self.assertIsNone(snap["me"])
-        self.assertEqual(snap["entries"], [])
+        self.assertTrue(snap["locked_out"])
+        self.assertEqual(self.host.get(f"/api/lobbies/{lobby}").get_json()["entries"], [])
         self.act(self.host, "POST", f"/api/lobbies/{lobby}/leave", expect=409)
+
+    def test_only_members_see_the_lobby(self) -> None:
+        lobby = self.create()
+        snap = self.player.get(f"/api/lobbies/{lobby}").get_json()
+        self.assertTrue(snap["locked_out"])
+        self.assertNotIn("members", snap)
+        self.assertIsNone(snap["adult"])
+        self.assertEqual(self.player.get(f"/api/lobbies/{lobby}/yamls.zip").status_code, 403)
+        self.assertFalse(self.join(lobby)["locked_out"])
+
+    def test_adult_lobby_is_flagged_before_joining(self) -> None:
+        lobby = self.create(settings={"after_dark": True})
+        self.assertEqual(self.player.get(f"/api/lobbies/{lobby}").get_json()["adult"], "After Dark (PEGI 18)")
+        lobby = self.create(settings={"after_dark": True, "nsfw": True})
+        self.assertEqual(self.player.get(f"/api/lobbies/{lobby}").get_json()["adult"], "NSFW")
 
     def test_pages(self) -> None:
         lobby = self.create()

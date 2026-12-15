@@ -46,10 +46,8 @@ def is_host(lobby: GameLobby, session_id: UUID | None) -> bool:
     return session_id is not None and lobby.host == session_id
 
 
-def can_view(lobby: GameLobby, session_id: UUID | None, unlocked: bool = False) -> bool:
-    if member_of(lobby, session_id) or is_host(lobby, session_id):
-        return True
-    return not lobby.password_hash or unlocked
+def can_view(lobby: GameLobby, session_id: UUID | None) -> bool:
+    return bool(member_of(lobby, session_id) or is_host(lobby, session_id))
 
 
 def check_password(lobby: GameLobby, password: str) -> bool:
@@ -236,7 +234,7 @@ def _player_count(lobby: GameLobby) -> int:
     return LobbyMember.select(lambda m: m.lobby == lobby and not m.banned).count()
 
 
-def join(lobby: GameLobby, session_id: UUID, name: str, password: str = "", unlocked: bool = False) -> LobbyMember:
+def join(lobby: GameLobby, session_id: UUID, name: str, password: str = "") -> LobbyMember:
     name = _clean_name(name)
     existing = LobbyMember.get(lobby=lobby, session_id=session_id)
     if existing and existing.banned:
@@ -244,7 +242,7 @@ def join(lobby: GameLobby, session_id: UUID, name: str, password: str = "", unlo
     if existing:
         return existing
     _require_state(lobby, OPEN, action="join")
-    if not unlocked and not check_password(lobby, password):
+    if not check_password(lobby, password):
         raise LobbyError("That password isn't right.", 403)
     limit = settings_of(lobby)["max_players"]
     if limit and _player_count(lobby) >= limit:
