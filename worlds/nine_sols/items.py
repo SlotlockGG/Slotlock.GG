@@ -72,6 +72,15 @@ def get_item_classification(name: str, world: "NineSolsWorld") -> ItemClassifica
     while isinstance(item_type, dict):
         option_name = item_type["option"]
         option_str_value = getattr(world.options, option_name).current_key
+
+        # Unfortunately UT doesn't do a second generation for glitch logic; it only adds a "glitch item".
+        # Thus, any items that would be prog on the next higher difficulty need to actually be prog in UT.
+        if world.using_ut and option_name == "logic_difficulty":
+            if option_str_value == "vanilla":
+                option_str_value = "medium"
+            elif option_str_value == "medium":
+                option_str_value = "ledge_storage"
+
         if option_str_value in item_type:
             item_type = item_type[option_str_value]
         elif "default" in item_type:
