@@ -208,6 +208,8 @@ def _copy_code(target: str, skipped_worlds: set[str]) -> None:
                 if relative == "worlds" and name.endswith(".apworld") and name[:-8] in skipped_worlds:
                     continue
                 _link(os.path.join(directory, name), os.path.join(target, relative, name))
+    for folder in ("Players", os.path.join("data", "sprites"), os.path.join("data", "lua")):
+        os.makedirs(os.path.join(target, folder), exist_ok=True)
 
 
 def _link(source: str, destination: str) -> None:
