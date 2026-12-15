@@ -1696,7 +1696,7 @@ class ClientMessageProcessor(CommonCommandProcessor):
             self.output("Slot passwords are turned off on this server.")
             return False
         key = (self.client.team, self.client.slot)
-        if password:
+        if password and password != "None":
             self.ctx.slot_password_hashes[key] = hash_slot_password(password)
             self.output("Your slot password was set. Use it the next time you connect.")
         else:
@@ -2192,7 +2192,10 @@ async def process_client_cmd(ctx: Context, client: Client, args: dict):
             return
 
         errors = set()
+        # Some clients send the text "None" when no password was typed: treat exactly "None" as no password.
         supplied_password = args['password'] or ""
+        if supplied_password == "None":
+            supplied_password = ""
         claimed_hash = None
         if ctx.slot_passwords and isinstance(args.get('name'), str) and args['name'] in ctx.connect_names:
             claimed_hash = ctx.slot_password_hashes.get(ctx.connect_names[args['name']])
@@ -2200,7 +2203,7 @@ async def process_client_cmd(ctx: Context, client: Client, args: dict):
             # a claimed slot needs its own password, which replaces the room password
             if not check_slot_password(supplied_password, claimed_hash):
                 errors.add('InvalidPassword')
-        elif ctx.password and args['password'] != ctx.password:
+        elif ctx.password and supplied_password != ctx.password:
             errors.add('InvalidPassword')
 
         if args['name'] not in ctx.connect_names:
@@ -2262,8 +2265,7 @@ async def process_client_cmd(ctx: Context, client: Client, args: dict):
                 reply.append({"cmd": 'ReceivedItems', "index": 0, "items": start_inventory + items})
                 client.send_index = len(start_inventory) + len(items)
             if ctx.slot_passwords and claimed_hash is None:
-                # "None" is what room links without a password used to send, not a password the player picked.
-                if supplied_password and supplied_password != "None":
+                if supplied_password:
                     ctx.slot_password_hashes[team, slot] = hash_slot_password(supplied_password)
                     ctx.save()
                     reply.append({"cmd": "PrintJSON", "type": "CommandResult", "data": [{"text":
