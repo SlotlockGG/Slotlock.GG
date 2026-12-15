@@ -7,6 +7,12 @@ from . import runner, service
 from ..models import GameLobby, LobbyEntry
 
 
+def missing_games(lobby: GameLobby, entry: LobbyEntry, sources: dict[str, Any]) -> list[str]:
+    return [game for game in json.loads(entry.games)
+            if game not in sources and not service.site_has_game(game)
+            and not any(w.game == game and w.status == "pending" for w in lobby.world_files)]
+
+
 def entry_problems(lobby: GameLobby, entry: LobbyEntry, sources: dict[str, Any]) -> tuple[list[str], list[str]]:
     blockers: list[str] = []
     warnings: list[str] = []
@@ -41,7 +47,8 @@ def report(lobby: GameLobby) -> dict[str, Any]:
         entry_reports = []
         for entry in entries:
             entry_blockers, entry_warnings = entry_problems(lobby, entry, sources)
-            entry_reports.append({"id": entry.id, "blockers": entry_blockers, "warnings": entry_warnings})
+            entry_reports.append({"id": entry.id, "blockers": entry_blockers, "warnings": entry_warnings,
+                                  "missing_games": missing_games(lobby, entry, sources)})
             blockers.extend(f"{entry.slot_name}: {problem}" for problem in entry_blockers)
         if entries:
             players_with_entries += 1

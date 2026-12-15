@@ -303,11 +303,31 @@
                 el('span', { class: 'lb-entry-games' }, entry.games.join(' / ')),
                 checkChip(entry),
                 el('span', { class: 'lb-entry-tools' },
+                    neededWorldButton(entry),
                     el('button', { type: 'button', class: 'ghost', title: canEdit ? 'Edit' : 'View',
                         onclick: () => openEntry(entry, canEdit) }, canEdit ? 'Edit' : 'View'),
                     canRemove ? el('button', { type: 'button', class: 'ghost', title: 'Remove',
                         onclick: () => removeEntry(entry) }, '✕') : null)),
             problems.length ? el('ul', { class: 'lb-entry-problems' }, problems) : null);
+    };
+
+    const canAddWorlds = () => {
+        const policy = snap.settings.custom_worlds;
+        return Boolean(me()) && editable() && (policy === 'open' || policy === 'approval' || (policy === 'host' && isHost()));
+    };
+
+    const neededWorldButton = (entry) => {
+        const missing = entry.missing_games || [];
+        if (!missing.length || !(entry.mine || isHost()) || !canAddWorlds()) return null;
+        return el('button', { type: 'button', class: 'primary small',
+            title: `Upload the APWorld for ${missing.join(' and ')}`,
+            onclick: () => {
+                const input = el('input', { type: 'file', accept: '.apworld' });
+                input.addEventListener('change', () => {
+                    if (input.files.length) uploadWorld(input.files[0], isHost());
+                });
+                input.click();
+            } }, 'Upload Needed APWorld');
     };
 
     const kick = async (member) => {
@@ -341,8 +361,7 @@
 
     const renderWorlds = () => {
         const worlds = snap.worlds || [];
-        const policy = snap.settings.custom_worlds;
-        const canAdd = Boolean(me()) && editable() && (policy === 'open' || policy === 'approval' || (policy === 'host' && isHost()));
+        const canAdd = canAddWorlds();
         $('worlds').hidden = !canAdd && !worlds.length;
         $('worlds-note').textContent = worldPolicyNote();
         $('world-upload-label').hidden = !canAdd;
@@ -486,10 +505,11 @@
         }
     };
 
-    const uploadWorld = async (file) => {
+    const uploadWorld = async (file, forEveryone) => {
         const data = new FormData();
         data.append('file', file);
-        data.append('for_everyone', $('world-everyone-box').checked ? '1' : '0');
+        const everyone = forEveryone === undefined ? $('world-everyone-box').checked : forEveryone;
+        data.append('for_everyone', everyone ? '1' : '0');
         toast(`Uploading ${file.name}…`);
         const result = await call('POST', '/worlds', data);
         if (!result.error) toast(`${file.name} added.`);
@@ -500,7 +520,7 @@
         const worlds = files.filter((file) => file.name.toLowerCase().endsWith('.apworld'));
         const yamls = files.filter((file) => !file.name.toLowerCase().endsWith('.apworld'));
         if (yamls.length) uploadYamls(yamls);
-        worlds.forEach(uploadWorld);
+        worlds.forEach((file) => uploadWorld(file));
     };
 
     $('yaml-file').addEventListener('change', (event) => {

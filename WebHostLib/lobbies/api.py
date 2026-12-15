@@ -127,7 +127,7 @@ def snapshot(lobby: GameLobby) -> dict[str, Any]:
     entries = []
     for entry in sorted(lobby.entries, key=lambda e: e.id):
         check = entry.check
-        problems = entry_reports.get(entry.id, {"blockers": [], "warnings": []})
+        problems = entry_reports.get(entry.id, {"blockers": [], "warnings": [], "missing_games": []})
         entries.append({
             "id": entry.id,
             "member_id": entry.member.id,
@@ -141,6 +141,7 @@ def snapshot(lobby: GameLobby) -> dict[str, Any]:
             if check else None,
             "blockers": problems["blockers"],
             "warnings": problems["warnings"],
+            "missing_games": problems.get("missing_games", []),
         })
     worlds = []
     for world in sorted(lobby.world_files, key=lambda w: w.id):

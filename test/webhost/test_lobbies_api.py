@@ -100,6 +100,9 @@ class TestLobbyBasics(LobbyTestBase):
         snap = self.add(self.player, lobby, yaml_for("Alice", "Not A Real Game"))
         self.assertIn("Alice: Not A Real Game needs an APWorld.", snap["readiness"]["blockers"])
         self.assertEqual(snap["members"][1]["status"], "blocked")
+        self.assertEqual(snap["entries"][0]["missing_games"], ["Not A Real Game"])
+        known = self.add(self.player, lobby, yaml_for("Bob"))["entries"]
+        self.assertEqual([e["missing_games"] for e in known if e["slot_name"] == "Bob"], [[]])
 
     def test_edit_and_remove_own_yaml_only(self) -> None:
         lobby = self.create()
