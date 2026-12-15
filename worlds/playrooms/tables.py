@@ -85,6 +85,12 @@ for _name, _ref in TRAPS.items():
 # Added after the traps so earlier item ids stay the same.
 FILLER["Ball Pick Up"] = "pickup:20"
 _add("Ball Pick Up", IC.filler, "Filler", "pickup:20")
+# Added after Ball Pick Up so earlier item ids stay the same.
+SCARE_TRAP = "Scare Trap"
+_add(SCARE_TRAP, IC.trap, "Traps", "trap:scare")
+# Added after the Scare Trap so earlier item ids stay the same.
+BALLIE = "Ballie"
+_add(BALLIE, IC.progression, "Ballie", "ballie")
 
 ITEM_NAME_TO_ID = {k: v.id for k, v in item_table.items()}
 ITEM_GROUPS: Dict[str, set] = {}

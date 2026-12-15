@@ -145,6 +145,19 @@ class BallPalette(Choice):
     default = 1
 
 
+class EquipmentColors(Choice):
+    """Colours of the equipment: robot vacuums, charging stations, ball vacuums and the hand vacuum (cosmetic only).
+    Every copy gets its own colour, and a seed always uses the same colours.
+    vanilla: the game's own colours.
+    random_colors: random colours.
+    match_ball_palette: colours from the seed's ball palette (vanilla if the ball palette is vanilla)."""
+    display_name = "Equipment Colors"
+    option_vanilla = 0
+    option_random_colors = 1
+    option_match_ball_palette = 2
+    default = 1
+
+
 class EarlyHandVacuum(Choice):
     """Force the Hand Vacuum into the first sphere of the multiworld.
     off: placed normally.
@@ -305,6 +318,7 @@ class PlayroomsOptions(PerGameCommonOptions):
     start_with_hand_upgrades: StartWithHandUpgrades
     early_hand_vacuum: EarlyHandVacuum
     ball_palette: BallPalette
+    equipment_colors: EquipmentColors
     sparrowsanity: Sparrowsanity
     scaresanity: Scaresanity
     scare_items: ScareItems
@@ -331,5 +345,5 @@ option_groups = [
                           SkillProgression]),
     OptionGroup("Item Pool", [BallVacuumCount, RobotVacuumCount, ChargingStationCount,
                               TrapPercentage, CashWeight, BonusBallsWeight, BuffWeight, BallPickUpWeight]),
-    OptionGroup("Game", [GameMode, DeathLink, BallPalette, BuffDurationMode, BuffDuration]),
+    OptionGroup("Game", [GameMode, DeathLink, BallPalette, EquipmentColors, BuffDurationMode, BuffDuration]),
 ]

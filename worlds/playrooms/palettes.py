@@ -81,3 +81,9 @@ def random_colors(random, count: int = 8) -> List[str]:
         (s_lo, s_hi), (v_lo, v_hi) = _STYLES[styles[i % len(styles)]]
         out.append(_hsv(h / 360, random.uniform(s_lo, s_hi), random.uniform(v_lo, v_hi)))
     return out
+
+
+def equipment_colors(random, count: int = 40) -> List[str]:
+    """Bright random colours for tinting equipment. The game multiplies the model by the colour, so dark
+    values would turn the equipment black."""
+    return [_hsv(random.random(), random.uniform(0.45, 0.9), random.uniform(0.7, 1.0)) for _ in range(count)]
