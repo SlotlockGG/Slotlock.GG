@@ -10,26 +10,28 @@
 {% block body %}
     {% include 'header/oceanIslandHeader.html' %}
     <div id="landing-wrapper">
-        <div id="landing-header">
-            <img id="landing-logo" src="static/static/branding/landing-logo.png" alt="Slotlock.GG Logo" />
-        </div>
-        <div id="landing-links">
-            <a href="/games" id="far-left-button">Included<br />Games</a>
-            <a href="/tutorial" id="mid-left-button">Setup Guides</a>
-            <a href="/start-playing" id="mid-button">Start<br />Playing</a>
-            <a href="/faq/en/" id="mid-right-button">F.A.Q.</a>
-            <a href="https://discord.gg/yUGyhP7YrD" id="far-right-button" target="_blank">Join<br />Discord</a>
-        </div>
-        <div id="landing-clouds">
-            <img id="cloud1" src="/static/static/backgrounds/clouds/cloud-0001.png"/>
-            <img id="cloud2" src="/static/static/backgrounds/clouds/cloud-0002.png"/>
-            <img id="cloud3" src="/static/static/backgrounds/clouds/cloud-0003.png"/>
-            <img id="cloud4" src="/static/static/backgrounds/clouds/cloud-0004.png"/>
-        </div>
+        <section id="landing-hero">
+            <img id="landing-logo" src="static/static/branding/landing-logo.png" alt="Slotlock.GG" />
+            <p id="landing-tagline">Randomize your games together. Every player's items can turn up in anyone's world.</p>
+            <nav id="landing-links">
+                <a href="/start-playing" class="landing-button primary">Start playing</a>
+                <a href="/tutorial" class="landing-button">Setup guides</a>
+                <a href="/games" class="landing-button">Included games</a>
+                <a href="/faq/en/" class="landing-button">FAQ</a>
+                <a href="{{ url_for("submit_apworld") }}" class="landing-button">Submit an APWorld</a>
+                <a href="https://discord.gg/yUGyhP7YrD" class="landing-button" target="_blank">Discord</a>
+            </nav>
+        </section>
+        <section id="landing-stats">
+            <a href="/games"><strong>{{ games }}</strong><span>games to play</span></a>
+            <a href="{{ url_for("stats") }}"><strong>{{ seeds }}</strong><span>games generated this week</span></a>
+            <a href="{{ url_for("stats") }}"><strong>{{ rooms }}</strong><span>rooms hosted this week</span></a>
+            <a href="{{ url_for("lobby_list") }}"><strong>{{ lobbies }}</strong><span>{% if lobbies == 1 %}lobby{% else %}lobbies{% endif %} open now</span></a>
+        </section>
         <div id="landing" class="grass-island">
             <div id="landing-body">
                 <p id="first-line">Welcome to Slotlock.GG!</p>
-                <h5 style="color: #167D8D">A multi-game multiworld randomizer</h5>
+                <h5 style="color: #6cc8d2">A multi-game multiworld randomizer</h5>
                 <p>
                     This is a cross-game system which randomizes different games, then uses the result to
                     build a single unified multi-player game. Items from one game may be present in another, and
@@ -49,16 +51,6 @@
                     Found a bug? Please contact <b>us</b> first through <a href="https://discord.gg/yUGyhP7YrD">Discord</a> to minimize support load for the developers.
                 </p>
 
-                <p>
-                    <a href="{{ url_for("stats") }}">{{ seeds }}</a>
-                    games were generated and
-                    <a href="{{ url_for("stats") }}">{{ rooms }}</a>
-                    were hosted in the last 7 days.
-                    <br />
-                    <a href="{{ url_for("lobby_list") }}">{{ open_lobbies }}</a> 
-                    {% if open_lobbies == 1 %}lobby is{% else %}lobbies are{% endif %} 
-                    open right now.
-                </p>
             </div>
         </div>
     </div>

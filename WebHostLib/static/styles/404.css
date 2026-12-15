@@ -8,3 +8,10 @@
 #page-not-found h1{
     margin-bottom: 0.5rem;
 }
+
+@media (max-width: 767px){
+    #page-not-found{
+        width: auto;
+        padding: 0 16px;
+    }
+}

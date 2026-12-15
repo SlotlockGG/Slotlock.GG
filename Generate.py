@@ -426,7 +426,7 @@ def update_weights(weights: dict, new_weights: dict, update_type: str, name: str
 def apply_meta_weights(weights_cache: dict[str, tuple[dict, ...]], meta_weights: dict) -> None:
     """Roll each meta override once, then apply it to every matching player before rolling settings.
 
-    The caller removes meta_description. Shared by CLI and web lobby generation.
+    The caller removes meta_description.
     """
     from worlds import AutoWorldRegister, ensure_worlds_loaded
     ensure_worlds_loaded()

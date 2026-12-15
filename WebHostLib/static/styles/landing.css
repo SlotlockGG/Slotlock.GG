@@ -5,331 +5,150 @@ html{
 #landing-wrapper{
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    flex-wrap: wrap;
+    align-items: center;
+    gap: 36px;
+    padding: 0 16px;
     margin-bottom: 50px;
 }
 
-#landing-header{
-    margin-left: auto;
-    margin-right: auto;
-    margin-bottom: 50px;
+#landing-hero{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     text-align: center;
+    margin-top: 28px;
 }
 
-#landing-header #landing-logo{
-    margin-left: auto;
-    margin-right: auto;
-    margin-top: 10px;
-    height: 300px;
+#landing-logo{
+    height: 240px;
+    max-width: 100%;
+    object-fit: contain;
 }
 
-#landing-header h4{
-    color: #ffffff;
-    font-size: 36px;
-    margin-top: -10px;
-    margin-bottom: 0;
-    text-shadow: 1px 1px 7px #000000;
-    font-kerning: none;
-    z-index: 10;
+#landing-tagline{
+    max-width: 560px;
+    margin: 18px 0 26px;
+    font-family: Rubik, sans-serif;
+    font-size: 19px;
+    line-height: 28px;
+    color: #b7c4d2;
 }
 
 #landing-links{
-    margin-left: auto;
-    margin-right: auto;
-    height: 175px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
 }
 
-#landing-links a{
-    position: absolute;
-    display: block;
-    text-align: center;
-    background-repeat: no-repeat;
-    font-kerning: none;
+.landing-button{
+    display: inline-block;
+    padding: 11px 20px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 8px;
+    font-family: Rubik, sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 20px;
+    color: #e8eef4;
     text-decoration: none;
-    text-shadow: 1px 1px 7px #000000;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+
+.landing-button:hover{
+    background-color: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.4);
+    text-decoration: none;
+}
+
+.landing-button.primary{
+    background-color: #6cc8d2;
+    border-color: #6cc8d2;
+    color: #08202a;
+}
+
+.landing-button.primary:hover{
+    background-color: #8ad6de;
+    border-color: #8ad6de;
+}
+
+#landing-stats{
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    width: 100%;
+    max-width: 860px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    background-color: rgba(5, 18, 30, 0.7);
+}
+
+#landing-stats a{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 16px 18px;
+    text-decoration: none;
+    border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#landing-stats a:first-child{
+    border-left: none;
+}
+
+#landing-stats a:hover{
+    background-color: rgba(255, 255, 255, 0.04);
+}
+
+#landing-stats strong{
+    font-size: 26px;
+    line-height: 32px;
+    font-weight: 600;
     color: #ffffff;
-    font-size: 19px;
-    text-transform: uppercase;
-    font-family: Inter-Light, sans-serif;
 }
 
-#far-left-button{
-    top: 160px;
-    left: calc(50% - 416px - 200px - 15px);
-    background-image: url("/static/static/button-images/island-button-a.png");
-    background-size: 200px auto;
-    width: 200px;
-    height: calc(156px - 40px);
-    padding-top: 40px;
-    cursor: pointer;
-}
-
-#mid-left-button{
-    top: 345px;
-    left: calc(50% - 416px - 200px + 140px);
-    background-image: url("/static/static/button-images/island-button-b.png");
-    background-size: 260px auto;
-    width: 260px;
-    height: calc(130px - 35px);
-    padding-top: 41px;
-}
-
-#mid-button{
-    top: 480px;
-    left: calc(50% - 100px);
-    background-image: url("/static/static/button-images/island-button-a.png");
-    background-size: 200px auto;
-    width: 200px;
-    height: calc(156px - 38px);
-    padding-top: 40px;
-}
-
-#mid-right-button{
-    top: 345px;
-    left: calc(50% + 416px - 196px);
-    background-image: url("/static/static/button-images/island-button-b.png");
-    background-size: 260px auto;
-    width: 260px;
-    height: calc(130px - 35px);
-    padding-top: 38px;
-}
-
-#far-right-button{
-    left: calc(50% + 416px + 15px);
-    top: 160px;
-    background-image: url("/static/static/button-images/island-button-a.png");
-    background-size: 200px auto;
-    width: 200px;
-    height: calc(156px - 40px);
-    padding-top: 37px;
-    cursor: pointer;
-}
-
-#landing-clouds{
-    z-index: 5;
-}
-
-#landing-clouds #cloud1{
-    position: absolute;
-    left: 10px;
-    top: 395px;
-    width: 400px;
-    height: 350px;
-
-    animation-name: c1-float;
-    animation-duration: 20s;
-    animation-iteration-count: infinite;
-}
-
-#landing-clouds #cloud2{
-    position: absolute;
-    right: 82px;
-    top: 350px;
-    width: 300px;
-    height: 300px;
-
-    animation-name: c2-float;
-    animation-duration: 20s;
-    animation-iteration-count: infinite;
-}
-
-#landing-clouds #cloud3{
-    position: absolute;
-    right: 24px;
-    top: 620px;
-    width: 200px;
-    height: 325px;
-
-    animation-name: c3-float;
-    animation-duration: 20s;
-    animation-iteration-count: infinite;
-}
-
-#landing-clouds #cloud4{
-    position: absolute;
-    left: 95px;
-    top: 670px;
-    width: 300px;
-    height: 300px;
-
-    animation-name: c4-float;
-    animation-duration: 20s;
-    animation-iteration-count: infinite;
-}
-
-#landing #first-line{
-    font-family: Inter-Light, sans-serif;
-    font-size: 25px;
-    margin: 8px 0;
-    text-transform: uppercase;
-}
-
-@keyframes c1-float{
-    from{
-        left: 10px;
-        top: 365px;
-    }
-    25%{
-        left: 14px;
-        top: 367px;
-    }
-    50%{
-        left: 17px;
-        top: 365px;
-    }
-    75%{
-        left: 14px;
-        top: 362px;
-    }
-    to{
-        left: 10px;
-        top: 365px;
-    }
-}
-
-@keyframes c2-float {
-    from{
-        right: 82px;
-        top: 320px;
-    }
-    25%{
-        right: 85px;
-        top: 323px;
-    }
-    50%{
-        right: 81px;
-        top: 326px;
-    }
-    75%{
-        right: 79px;
-        top: 326px;
-    }
-    to{
-        right: 82px;
-        top: 320px;
-    }
-}
-
-@keyframes c3-float {
-    from{
-        right: 24px;
-        top: 570px;
-    }
-    25%{
-        right: 26px;
-        top: 567px;
-    }
-    50%{
-        right: 25px;
-        top: 570px;
-    }
-    75%{
-        right: 22px;
-        top: 572px;
-    }
-    to{
-        right: 24px;
-        top: 570px;
-    }
-}
-
-@keyframes c4-float {
-    from{
-        left: 95px;
-        top: 620px;
-    }
-    25%{
-        left: 98px;
-        top: 617px;
-    }
-    50%{
-        left: 94px;
-        top: 620px;
-    }
-    75%{
-        left: 92px;
-        top: 622px;
-    }
-    to{
-        left: 95px;
-        top: 620px;
-    }
+#landing-stats span{
+    font-size: 14px;
+    line-height: 18px;
+    color: #8fa0b2;
 }
 
 #landing{
     max-width: 800px;
-    min-height: 280px;
-    margin-left: auto;
-    margin-right: auto;
+    min-height: 0;
+    margin: 0 auto;
 }
 
 #landing-body{
-    font-family: Inter-Light, sans-serif;
+    font-family: Rubik, sans-serif;
     font-size: 18px;
     color: #ffffff;
     line-height: 25px;
 }
 
-
-.landing-deco{
-    position: absolute;
+#landing #first-line{
+    font-family: Rubik, sans-serif;
+    font-size: 25px;
+    margin: 8px 0;
 }
 
-.landing-deco.deco-island{
-    width: 110px;
-}
-
-.landing-deco.deco-rock{
-    width: 30px;
-}
-
-#landing-deco-1{
-    top: 525px;
-    left: calc(50% - 276px);
-}
-
-#landing-deco-2{
-    top: 355px;
-    left: calc(50% + 110px);
-}
-
-#landing-deco-3{
-    top: 395px;
-    left: calc(50% - 150px);
-}
-
-#landing-deco-4{
-    top: 335px;
-    left: calc(50% - 580px);
-}
-
-#landing-deco-5{
-    top: 135px;
-    left: calc(50% + 450px);
-}
-
-#landing-deco-6{
-    top: 507px;
-    left: calc(50% + 196px);
-}
-
-@media all and (max-width: 1580px){
-    #landing-clouds #cloud1, #landing-clouds #cloud2, #landing-clouds #cloud3, #landing-clouds #cloud4{
-        display: none;
+@media all and (max-width: 700px){
+    #landing-logo{
+        height: 170px;
     }
 
-    #landing-header{ order: 1; }
-    #landing-links{ order: 3; }
-    #landing-clouds{ order: 4; }
-    #decorations{ order: 5; }
-    #landing{ order: 2; }
-
-    #landing-links{
-        display: none;
+    #landing-tagline{
+        font-size: 17px;
     }
 
-    .landing-deco{
-        display: none;
+    #landing-stats{
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    #landing-stats a:nth-child(3){
+        border-left: none;
+    }
+
+    #landing-stats a:nth-child(n+3){
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
     }
 }

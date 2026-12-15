@@ -1,0 +1,100 @@
+{% macro mode_select(key, label, modes, help) %}
+    <label class="field"><span>{{ label }}</span>
+        <select data-setting="{{ key }}">
+            {% for mode in modes %}<option value="{{ mode }}">{{ help.get(mode, mode) }}</option>{% endfor %}
+        </select>
+    </label>
+{% endmacro %}
+
+{% set release_help = {"disabled": "Never", "enabled": "Whenever the player wants",
+                       "auto": "Automatically after goal", "auto-enabled": "Automatically after goal, or whenever",
+                       "goal": "Only after goal"} %}
+{% set remaining_help = {"disabled": "Never", "enabled": "Whenever the player wants", "goal": "Only after goal"} %}
+{% set countdown_help = {"disabled": "Never", "enabled": "Anyone, anytime", "auto": "Only with 2+ players"} %}
+{% set hint_help = {"default": "Everyone sees all hints", "own": "Only own hints", "all": "Everyone sees hints for everyone"} %}
+
+<details open>
+    <summary>Players</summary>
+    <div class="grid-3">
+        <label class="field"><span>Maximum players (0: no limit)</span>
+            <input type="number" min="0" max="1000" data-setting="max_players"></label>
+        <label class="field"><span>YAMLs per player</span>
+            <input type="number" min="1" max="25" data-setting="max_entries"></label>
+        <label class="field"><span>Close after idle (hours)</span>
+            <input type="number" min="1" max="672" data-setting="idle_hours"></label>
+    </div>
+    <label class="field"><span>Games the website doesn't have</span>
+        <select data-setting="custom_worlds">
+            <option value="open">Anyone can add an APWorld</option>
+            <option value="approval">Anyone can add an APWorld, the host approves it</option>
+            <option value="host">Only the host adds APWorlds</option>
+            <option value="off">Only the website's games</option>
+        </select>
+    </label>
+    <label class="check"><input type="checkbox" data-setting="after_dark">
+        <span>Allow games tagged After Dark (PEGI 18)</span></label>
+    <label class="check"><input type="checkbox" data-setting="nsfw">
+        <span>Allow games tagged NSFW (needs After Dark)</span></label>
+</details>
+
+<details>
+    <summary>Extra slots</summary>
+    <label class="check"><input type="checkbox" data-setting="extra.slotlock">
+        <span><strong>SlotLock</strong>: every player's slot starts locked; unlock items are shuffled into the
+        multiworld.</span></label>
+    <div class="grid-2">
+        <label class="field"><span>Slots unlocked at the start</span>
+            <input type="number" min="1" max="100" data-setting="extra.slotlock_unlocked"></label>
+        <label class="field"><span>Copies of each unlock item</span>
+            <input type="number" min="1" max="10" data-setting="extra.slotlock_copies"></label>
+    </div>
+    <label class="check"><input type="checkbox" data-setting="extra.no_logic">
+        <span><strong>No Logic</strong>: add a No Logic slot.</span></label>
+</details>
+
+<details>
+    <summary>Server</summary>
+    <div class="grid-2">
+        {{ mode_select("server.release_mode", "Release", release_modes, release_help) }}
+        {{ mode_select("server.collect_mode", "Collect", release_modes, release_help) }}
+        {{ mode_select("server.remaining_mode", "Remaining", remaining_modes, remaining_help) }}
+        {{ mode_select("server.countdown_mode", "Countdown", countdown_modes, countdown_help) }}
+        {{ mode_select("server.hint_mode", "Hints", hint_modes, hint_help) }}
+        <label class="field"><span>Hint cost (% of checks)</span>
+            <input type="number" min="0" max="100" data-setting="server.hint_cost"></label>
+        <label class="field"><span>Release threshold (% of checks)</span>
+            <input type="number" min="0" max="100" data-setting="server.release_threshold"></label>
+        <label class="field"><span>Server password (optional)</span>
+            <input type="text" maxlength="64" autocomplete="off" data-setting="server.server_password"></label>
+    </div>
+    <label class="check"><input type="checkbox" data-setting="server.item_cheat">
+        <span>Allow the !getitem cheat command</span></label>
+</details>
+
+<details>
+    <summary>Generation</summary>
+    <div class="grid-2">
+        <label class="field"><span>Spoiler log</span>
+            <select data-setting="generator.spoiler" data-number>
+                <option value="0">None</option>
+                <option value="1">Basic</option>
+                <option value="2">With playthrough</option>
+                <option value="3">Full</option>
+            </select>
+        </label>
+        <label class="field"><span>Progression balancing between players (0–100)</span>
+            <input type="number" min="0" max="100" data-setting="generator.progression_equalization"></label>
+    </div>
+    <label class="check"><input type="checkbox" data-setting="generator.race">
+        <span><strong>Race mode</strong>: no spoiler, no cheats, no !remaining, and seeds are obfuscated.</span></label>
+    <div class="row small" style="margin-bottom:8px">
+        <span class="muted">Plando:</span>
+        {% for kind in plando_kinds %}
+            <label class="check" style="margin:0"><input type="checkbox" data-setting="generator.plando"
+                                                         data-list-value="{{ kind }}"> {{ kind }}</label>
+        {% endfor %}
+    </div>
+    <label class="field"><span>meta.yaml for everyone (optional)</span>
+        <textarea rows="5" data-setting="meta_yaml" spellcheck="false"
+                  placeholder="meta_description: …"></textarea></label>
+</details>

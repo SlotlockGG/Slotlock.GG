@@ -1,25 +1,12 @@
 @font-face {
-  font-family: Inter-ExtraLight;
-  src: url("../../static/static/fonts/InterTight-ExtraLight.ttf");
-}
-
-@font-face {
-  font-family: Inter-Light;
-  src: url("../../static/static/fonts/InterTight-Light.ttf");
-}
-
-@font-face {
-  font-family: Inter-Regular;
-  src: url("../../static/static/fonts/InterTight-Regular.ttf");
-}
-
-@font-face {
-  font-family: Inter-Medium;
-  src: url("../../static/static/fonts/InterTight-Medium.ttf");
+  font-family: Rubik;
+  src: url("../../static/static/fonts/Rubik.ttf") format("truetype");
+  font-weight: 300 900;
+  font-display: swap;
 }
 
 html {
-  font-family: Inter-ExtraLight, sans-serif;
+  font-family: Rubik, sans-serif;
   font-size: 1.1rem;
   color: #000000;
 }
@@ -36,33 +23,49 @@ main {
 }
 
 a {
-  color: #167D8D;
+  color: #6cc8d2;
   text-decoration: none;
-  font-family: Inter-Regular, sans-serif;
+  font-family: Rubik, sans-serif;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 button,
 input[type="submit"] {
   font-weight: 500;
   font-size: 0.9rem;
-  padding: 10px 17px 11px 16px; /* top right bottom left */
-  border-radius: 4px;
-  border-top: 1px solid rgba(0, 0, 0, 0.5);
-  border-left: 1px solid rgba(0, 0, 0, 0.5);
-  border-right: 2px solid rgba(0, 0, 0, 0.5);
-  border-bottom: 2px solid rgba(0, 0, 0, 0.5);
+  padding: 9px 16px;
+  border-radius: 8px;
   font-kerning: auto;
   cursor: pointer;
 }
 
-button:active,
-input[type="submit"]:active {
-  border-right: 1px solid rgba(0, 0, 0, 0.5);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.5);
-  padding-right: 16px;
-  margin-right: 2px;
-  padding-bottom: 10px;
-  margin-bottom: 2px;
+:where(button, input[type="submit"]) {
+  background-color: rgba(255, 255, 255, 0.06);
+  color: #e8eef4;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+:where(button, input[type="submit"]):hover {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+:where(input:not([type]), input[type="text"], input[type="search"], input[type="password"], input[type="number"], textarea) {
+  background-color: rgba(3, 12, 22, 0.55);
+  color: #e8eef4;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+
+:where(input:not([type]), input[type="text"], input[type="search"], input[type="password"], input[type="number"], textarea):focus {
+  outline: none;
+  border-color: #6cc8d2;
 }
 
 button.button-grass,
@@ -81,9 +84,9 @@ h3,
 h4,
 h5,
 h6 {
-  font-weight: normal;
+  font-weight: 500;
   margin: 0;
-  color: #618d63;
+  color: #e8eef4;
 }
 
 h1 {
@@ -113,43 +116,37 @@ h6 {
   text-align: center;
   margin-left: auto;
   margin-right: auto;
-  color: #000000;
-  border-radius: 4px;
+  color: #e8eef4;
+  border-radius: 8px;
   margin-bottom: 20px;
-  background-color: #ffff00;
+  background-color: #0b2135;
+  border: 1px solid #6cc8d2;
 }
 .user-message a {
-  color: #ff7700;
+  color: #6cc8d2;
 }
 
 .interactive {
-  color: #167D8D;
+  color: #6cc8d2;
 }
 
 #generate-game-button,
 #host-game-button,
 input[name="intent-export"],
-input[name="intent-generate"],
-input[name="intent-add-to-lobby"] {
-  align-items: center;
-  background-color: #167D8D;
-  border-radius: 42px;
-  border-width: 0;
-  color: #ffffff;
+input[name="intent-generate"] {
+  background-color: #6cc8d2;
+  border: 1px solid #6cc8d2;
+  border-radius: 8px;
+  color: #08202a;
   cursor: pointer;
-  font-size: 18px;
-  font-weight: 700;
-  justify-content: center;
-  line-height: 16px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 20px;
   margin: 0;
-  padding: 8px 8px;
+  padding: 11px 22px;
   text-align: center;
   text-decoration: none;
-  text-shadow:
-    rgba(255, 255, 255, 0.4) 0 0 4px,
-    rgba(255, 255, 255, 0.2) 0 0 12px,
-    rgba(7, 27, 43, 0.6) 1px 1px 4px,
-    rgba(7, 27, 43, 0.32) 4px 4px 16px;
+  transition: background-color 0.15s, border-color 0.15s;
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;
@@ -159,9 +156,19 @@ input[name="intent-add-to-lobby"] {
 #generate-game-button:hover,
 #host-game-button:hover,
 input[name="intent-export"]:hover,
-input[name="intent-generate"]:hover,
-input[name="intent-add-to-lobby"]:hover {
-  background-image: linear-gradient(#167D8D, #167D8D 50%);
+input[name="intent-generate"]:hover {
+  background-color: #8ad6de;
+  border-color: #8ad6de;
+}
+
+#generate-game-button:active,
+#host-game-button:active,
+input[name="intent-export"]:active,
+input[name="intent-generate"]:active {
+  background-color: #5bb5bf;
+  border: 1px solid #5bb5bf;
+  margin: 0;
+  padding: 11px 22px;
 }
 
 @media (min-width: 768px) {
@@ -169,14 +176,17 @@ input[name="intent-add-to-lobby"]:hover {
   #host-game-button,
   input[name="intent-export"],
   input[name="intent-generate"],
-  input[name="intent-add-to-lobby"] {
-    font-size: 21px;
-    padding: 18px 34px;
+  #generate-game-button:active,
+  #host-game-button:active,
+  input[name="intent-export"]:active,
+  input[name="intent-generate"]:active {
+    font-size: 18px;
+    padding: 14px 30px;
   }
 }
 
 input[type="checkbox"] {
-  accent-color: #167D8D;
+  accent-color: #6cc8d2;
 }
 
 input[type="range"] {
@@ -250,13 +260,13 @@ input[type="range"]::-webkit-slider-runnable-track {
   box-shadow:
     1px 1px 1px #000000,
     0px 0px 1px #0d0d0d;
-  background: #167D8D;
+  background: #6cc8d2;
   border-radius: 1.3px;
   border: 0.2px solid #010101;
 }
 
 input[type="range"]:focus::-webkit-slider-runnable-track {
-  background: #167D8D;
+  background: #6cc8d2;
 }
 
 input[type="range"]::-moz-range-track {
@@ -266,7 +276,7 @@ input[type="range"]::-moz-range-track {
   box-shadow:
     1px 1px 1px #000000,
     0px 0px 1px #0d0d0d;
-  background: #167D8D;
+  background: #6cc8d2;
   border-radius: 1.3px;
   border: 0.2px solid #010101;
 }
@@ -281,7 +291,7 @@ input[type="range"]::-ms-track {
   color: transparent;
 }
 input[type="range"]::-ms-fill-lower {
-  background: #167D8D;
+  background: #6cc8d2;
   border: 0.2px solid #010101;
   border-radius: 2.6px;
   box-shadow:
@@ -289,10 +299,10 @@ input[type="range"]::-ms-fill-lower {
     0px 0px 1px #0d0d0d;
 }
 input[type="range"]:focus::-ms-fill-lower {
-  background: #167D8D;
+  background: #6cc8d2;
 }
 input[type="range"]::-ms-fill-upper {
-  background: #167D8D;
+  background: #6cc8d2;
   border: 0.2px solid #010101;
   border-radius: 2.6px;
   box-shadow:
@@ -300,7 +310,7 @@ input[type="range"]::-ms-fill-upper {
     0px 0px 1px #0d0d0d;
 }
 input[type="range"]:focus::-ms-fill-upper {
-  background: #167D8D;
+  background: #6cc8d2;
 }
 .author_credit,
 .world_version {
@@ -320,5 +330,12 @@ input[type="range"]:focus::-ms-fill-upper {
 @media (max-width: 767px) {
   h1 {
     font-size: 2rem;
+  }
+}
+
+@media (max-width: 767px) {
+  html,
+  body {
+    overflow-x: clip;
   }
 }

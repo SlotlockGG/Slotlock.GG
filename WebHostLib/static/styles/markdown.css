@@ -5,10 +5,11 @@
     margin-left: auto;
     margin-right: auto;
     margin-bottom: 30px;
-    background-color: rgba(0, 0, 0, 0.15);
-    border-radius: 8px;
+    background-color: #0b2135;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
     padding: 25px 30px 30px;
-    font-family: Inter-Light, sans-serif;
+    font-family: Rubik, sans-serif;
     font-size: 19px;
 }
 
@@ -24,26 +25,24 @@
 .markdown a{}
 
 .markdown h1, .markdown details summary.h1{
-    font-size: 52px;
-    font-weight: normal;
-    font-family: Inter-Regular, sans-serif;
+    font-size: 42px;
+    font-weight: 500;
+    font-family: Rubik, sans-serif;
     width: 100%;
-    text-shadow: 1px 1px 4px #000000;
 }
 
 .markdown h2, .markdown details summary.h2{
     font-size: 30px;
-    font-weight: normal;
-    font-family: Inter-Light, sans-serif;
+    font-weight: 500;
+    font-family: Rubik, sans-serif;
     width: 100%;
     margin-top: 20px;
     margin-bottom: 0.5rem;
-    text-shadow: 1px 1px 2px #000000;
 }
 
 .markdown h3, .markdown details summary.h3{
     font-size: 26px;
-    font-family: Inter-Regular, sans-serif;
+    font-family: Rubik, sans-serif;
     text-transform: none;
     text-align: left;
     width: 100%;
@@ -51,20 +50,20 @@
 }
 
 .markdown h4, .markdown details summary.h4{
-    font-family: Inter-Regular, sans-serif;
+    font-family: Rubik, sans-serif;
     text-transform: none;
     font-size: 24px;
     margin-bottom: 24px;
 }
 
 .markdown h5, .markdown details summary.h5{
-    font-family: Inter-Regular, sans-serif;
+    font-family: Rubik, sans-serif;
     text-transform: none;
     font-size: 20px;
 }
 
 .markdown h6, .markdown details summary.h6{
-    font-family: Inter-Regular, sans-serif;
+    font-family: Rubik, sans-serif;
     text-transform: none;
     font-size: 18px;
 }
@@ -116,7 +115,7 @@
     padding: 10px;
     border: 1px solid white;
     font-size: 20px;
-    font-family: Inter-Regular, sans-serif;
+    font-family: Rubik, sans-serif;
 }
 
 .markdown table td{
@@ -130,6 +129,6 @@
 }
 
 strong{
-    font-family: Inter-Medium, sans-serif;
+    font-family: Rubik, sans-serif; font-weight: 500;
     font-weight: normal;
 }

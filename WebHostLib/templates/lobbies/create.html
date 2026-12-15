@@ -1,0 +1,81 @@
+{% extends 'pageWrapper.html' %}
+
+{% block head %}
+    <title>Open a lobby · Slotlock.GG</title>
+    <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='styles/lobbies.css') }}" />
+    <script defer src="{{ url_for('static', filename='assets/lobbies/settings.js') }}"></script>
+{% endblock %}
+
+{% block body %}
+    {% include 'header/oceanIslandHeader.html' %}
+    <div class="lb lb-create">
+        <form class="lb-panel" id="create-lobby" novalidate>
+            <h1>Open a lobby</h1>
+            <p class="muted">You'll get a link to share. You can change all of this later.</p>
+
+            <div class="grid-2" style="margin-top:14px">
+                <label class="field"><span>Lobby title</span>
+                    <input type="text" name="title" maxlength="60" required autofocus
+                           placeholder="Friday async"></label>
+                <label class="field"><span>Your name in the lobby</span>
+                    <input type="text" name="name" maxlength="32" required autocomplete="nickname"></label>
+                <label class="field"><span>Password (optional)</span>
+                    <input type="password" name="password" autocomplete="new-password"
+                           placeholder="Anyone with the link can join"></label>
+                <label class="field"><span>Visibility</span>
+                    <select name="listed">
+                        <option value="1">Listed on the Lobbies page</option>
+                        <option value="0">Only people with the link</option>
+                    </select>
+                </label>
+            </div>
+
+            {% include 'lobbies/settingsForm.html' %}
+
+            <div class="lb-error" id="create-error" hidden></div>
+            <div class="row" style="margin-top:16px">
+                <span class="spacer"></span>
+                <a class="lb-button" href="{{ url_for('lobby_list') }}">Cancel</a>
+                <button type="submit" class="primary big">Open lobby</button>
+            </div>
+        </form>
+        <script id="lobby-defaults" type="application/json">{{ defaults | tojson }}</script>
+    </div>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const form = document.getElementById('create-lobby');
+            const error = document.getElementById('create-error');
+            const nameField = form.elements.name;
+            nameField.value = localStorage.getItem('lobbyName') || '';
+            LobbySettings.fill(form, JSON.parse(document.getElementById('lobby-defaults').textContent));
+            LobbySettings.watch(form);
+            form.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                error.hidden = true;
+                const button = form.querySelector('button[type="submit"]');
+                button.disabled = true;
+                try {
+                    const response = await fetch('/api/lobbies', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-Lobby': '1' },
+                        body: JSON.stringify({
+                            title: form.elements.title.value,
+                            name: nameField.value,
+                            password: form.elements.password.value,
+                            listed: form.elements.listed.value === '1',
+                            settings: LobbySettings.read(form),
+                        }),
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) throw new Error(data.error || `The website answered ${response.status}.`);
+                    localStorage.setItem('lobbyName', nameField.value.trim());
+                    location.href = data.url;
+                } catch (problem) {
+                    error.textContent = problem.message;
+                    error.hidden = false;
+                    button.disabled = false;
+                }
+            });
+        });
+    </script>
+{% endblock %}

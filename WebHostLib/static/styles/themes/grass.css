@@ -13,7 +13,9 @@ body{
 }
 
 .markdown {
-    background-color: rgba(0, 0, 0, 0.30) !important;
+    background-color: #0b2135;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
 }
 
 h1{
@@ -26,7 +28,6 @@ h2{
 
 h3, h4, h5,h6{
     color: #ffffff;
-    text-shadow: 1px 1px 1px rgba(0, 0, 0, 0.5);
 }
 
 table th{
@@ -38,28 +39,30 @@ table td{
 }
 
 a{
-    color: #167D8D !important;
+    color: #6cc8d2 !important;
 }
 
 pre{
     margin-top: 0;
-    padding: 0.5rem 0.25rem;
-    background-color: lightblue;
-    border: 1px solid #0e2a4b;
-    border-radius: 6px;
-    color: #000000;
+    padding: 0.6rem 0.8rem;
+    background-color: rgba(3, 12, 22, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    color: #e8eef4;
 }
 
 pre code{
     border: none;
     display: block;
+    background: none;
+    padding: 0;
 }
 
 code{
-    background-color: lightblue;
+    background-color: rgba(255, 255, 255, 0.08);
     border-radius: 4px;
-    border: 1px solid #0e2a4b;
-    padding-left: 0.25rem;
-    padding-right: 0.25rem;
-    color: #000000;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    padding-left: 0.3rem;
+    padding-right: 0.3rem;
+    color: #e8eef4;
 }

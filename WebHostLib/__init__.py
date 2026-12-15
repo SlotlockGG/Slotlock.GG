@@ -17,8 +17,6 @@ from .cli import CLI
 UPLOAD_FOLDER = os.path.relpath('uploads')
 LOGS_FOLDER = os.path.relpath('logs')
 os.makedirs(LOGS_FOLDER, exist_ok=True)
-LOBBY_APWORLD_FOLDER = os.path.join(UPLOAD_FOLDER, "lobby_apworlds")                                                   
-os.makedirs(LOBBY_APWORLD_FOLDER, exist_ok=True)
 
 app = Flask(__name__)
 Pony(app)
@@ -31,11 +29,6 @@ app.jinja_env.filters['get_file_safe_name'] = get_file_safe_name
 app.config["DEBUG"] = False
 app.config["PORT"] = 80
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
-app.config["LOBBY_APWORLD_PATH"] = os.path.abspath(LOBBY_APWORLD_FOLDER)
-# YAML game-name prefixes allowed up to five auxiliary APWorlds per world per lobby.
-app.config["LOBBY_AUXILIARY_APWORLD_GAMES"] = []
-# Exact YAML game names whose lobby uploads show a licensing disclaimer.
-app.config["REMOVED_WORLD_LOBBY_INFO"] = []
 app.config["MAX_CONTENT_LENGTH"] = 64 * 1024 * 1024  # 64 megabyte limit
 # if you want to deploy, make sure you have a non-guessable secret key
 app.config["SECRET_KEY"] = bytes(socket.gethostname(), encoding="utf-8")
@@ -75,9 +68,7 @@ app.config["PONY"] = {
     'filename': os.path.abspath('ap.db3'),
     'create_db': True
 }
-app.config["MAX_ROLL"] = 20  # players per game on the generate page (lobbies have no limit)
-# Lobbies with more YAMLs than this must be generated locally; 0 means no limit
-app.config["LOBBY_SERVER_GENERATION_YAML_LIMIT"] = 0
+app.config["MAX_ROLL"] = 20
 app.config["CACHE_TYPE"] = "SimpleCache"
 app.config["CACHE_DEFAULT_TIMEOUT"] = 300  # 5 minutes default
 app.config["CACHE_KEY_PREFIX"] = "multiworld_"
@@ -85,26 +76,25 @@ app.config["HOST_ADDRESS"] = ""
 app.config["ASSET_RIGHTS"] = False
 app.config["MONITORING_ADMIN_TOKEN"] = None  # Admin token for monitoring API endpoints
 
+LOBBY_FILES_FOLDER = os.path.abspath("lobby_files")
+app.config["LOBBY_FILES_PATH"] = LOBBY_FILES_FOLDER
+app.config["LOBBY_LIVE_PORT"] = 0
+app.config["LOBBY_RUNNER"] = "off"
+app.config["LOBBY_RUNNER_DOCKER"] = "docker"
+app.config["LOBBY_RUNNER_IMAGE"] = "slotlock-lobby-runner:latest"
+app.config["LOBBY_RUNNER_VENV"] = ""
+app.config["LOBBY_RUNNER_WORKDIR"] = ""
+app.config["LOBBY_CHECKS_ENABLED"] = True
+app.config["LOBBY_CHECK_TIMEOUT"] = 300
+app.config["LOBBY_CHECK_ATTEMPTS"] = 3
+app.config["LOBBY_CHECK_CPUS"] = 1
+app.config["LOBBY_CHECK_MEMORY"] = "1g"
+app.config["LOBBY_GENERATION_TIMEOUT"] = 1200
+app.config["LOBBY_GENERATION_CPUS"] = 2
+app.config["LOBBY_GENERATION_MEMORY"] = "3g"
+
 # Apworld submissions: visitors upload an .apworld, which is tested in a Docker container
 # (deploy/apworld-tester) with the Archipelago Index's unit tests and fuzz checks.
-# Lobbies with custom APWorlds: generated on the website in a container (deploy/lobby-generator) without network
-# access, instead of only locally from the lobby package.
-app.config["LOBBY_SANDBOX_ENABLED"] = False
-app.config["LOBBY_SANDBOX_RUNNER"] = "docker"  # "docker", or "local" for development only: runs the code unsandboxed
-app.config["LOBBY_SANDBOX_DOCKER"] = "docker"  # docker command
-app.config["LOBBY_SANDBOX_IMAGE"] = "slotlock-lobby-generator:latest"
-app.config["LOBBY_SANDBOX_VENV"] = ""  # the website's virtualenv, mounted read-only; empty: the running one
-app.config["LOBBY_SANDBOX_WORKDIR"] = ""  # temporary job folders, on the same disk as the website for hard links
-app.config["LOBBY_SANDBOX_CPUS"] = 3  # container CPU limit
-app.config["LOBBY_SANDBOX_MEMORY"] = "3g"  # container memory limit
-app.config["LOBBY_SANDBOX_TIMEOUT"] = 900  # seconds per generation
-app.config["LOBBY_SANDBOX_CONCURRENCY"] = 1  # generations at the same time; more wait their turn
-# With the sandbox on, every lobby YAML is also test generated on its own (see WebHostLib/lobby_tests.py)
-app.config["LOBBY_YAML_TESTS_ENABLED"] = True
-app.config["LOBBY_YAML_TEST_TIMEOUT"] = 300  # seconds
-app.config["LOBBY_YAML_TEST_CPUS"] = 2
-app.config["LOBBY_YAML_TEST_MEMORY"] = "2g"
-app.config["LOBBY_YAML_TEST_ATTEMPTS"] = 3  # tries for a YAML that fails by chance (a fill error), each a new seed
 
 app.config["APWORLD_TESTS_ENABLED"] = False
 # "docker"; "github": on GitHub Actions, every check on its own runner (see WebHostLib/apworld_github.py);
@@ -164,7 +154,6 @@ cache = Cache()
 Compress(app)
 CLI(app)
 
-# Basic Rate Limiter for lobbies
 limiter = Limiter(
     key_func=lambda s=session: s.get("_id", "") or "",
     app=app,

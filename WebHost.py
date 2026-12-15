@@ -48,7 +48,6 @@ def get_app() -> "Flask":
         app.config["HOST_ADDRESS"] = Utils.get_public_ipv4()
         logging.info(f"HOST_ADDRESS was set to {app.config['HOST_ADDRESS']}")
 
-    os.makedirs(app.config["LOBBY_APWORLD_PATH"], exist_ok=True)
     ensure_worlds_loaded()
     register()
     cache.init_app(app)
@@ -175,13 +174,8 @@ if __name__ == "__main__":
         autohost(app.config)
     if app.config["SELFGEN"]:
         autogen(app.config)
-    if app.config["LOBBY_SANDBOX_ENABLED"]:
-        from WebHostLib import lobby_sandbox
-        reopened = lobby_sandbox.recover_interrupted()
-        if reopened:
-            logging.info(f"Reopened {reopened} lobbies whose generation a restart interrupted.")
-        from WebHostLib import lobby_tests
-        lobby_tests.recover(app.config)
+    from WebHostLib import lobbies
+    lobbies.start_background(app)
     if app.config["APWORLD_TESTS_ENABLED"]:
         from WebHostLib import apworld_tester
         apworld_tester.start(app.config)

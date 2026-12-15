@@ -2,11 +2,12 @@
     width: 60%;
     margin-left: auto;
     margin-right: auto;
-    background-color: rgba(0, 0, 0, 0.15);
-    border-radius: 8px;
-    padding: 1rem;
-    color: #eeffeb;
-    font-family: Inter-Light, sans-serif;
+    background-color: #0b2135;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    color: #e8eef4;
+    font-family: Rubik, sans-serif;
     line-height: 24px;
 }
 
@@ -15,13 +16,15 @@
 }
 
 #host-room a{
-    color: #167D8D;
+    color: #6cc8d2;
 }
 
 #host-room input[type=text]{
-    border: 1px solid #000000;
-    padding: 3px;
-    border-radius: 3px;
+    background-color: rgba(3, 12, 22, 0.55);
+    color: #e8eef4;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    padding: 6px 8px;
+    border-radius: 6px;
     width: 50%;
     margin-top: 25px;
     margin-bottom: 6px;
@@ -37,13 +40,15 @@
 #host-room table th{
     text-align: left;
     padding: 10px;
-    border: 1px solid white;
-    font-size: 20px;
-    font-family: Inter-Regular, sans-serif;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+    font-size: 16px;
+    font-weight: 500;
+    color: #8fa0b2;
+    font-family: Rubik, sans-serif;
 }
 
 #host-room table td{
-    border: 1px solid white;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
     text-align: left;
     padding: 10px;
 }
@@ -57,10 +62,12 @@
 #host-room #logger{
     margin-top: 0;
     padding: 0.5rem 0.25rem;
-    background-color: lightblue;
-    border: 1px solid #2a6c2f;
-    border-radius: 6px;
-    color: #000000;
+    background-color: rgba(3, 12, 22, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    color: #e8eef4;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 14px;
     overflow-y: auto;
     max-height: 400px;
 }
@@ -105,7 +112,7 @@
 #host-room .reset-slot-password{
     background-color: transparent;
     color: #B9E4E8;
-    border: 1px solid #167D8D;
+    border: 1px solid #6cc8d2;
     border-radius: 4px;
     padding: 2px 8px;
     font: inherit;
@@ -114,7 +121,7 @@
 }
 
 #host-room .reset-slot-password:hover{
-    background-color: #167D8D;
+    background-color: #6cc8d2;
     color: #EEEEEE;
 }
 
@@ -126,4 +133,21 @@
 #host-room .slot-locked{
     color: #E8A0A0;
     white-space: nowrap;
+}
+
+@media (max-width: 767px){
+    #host-room{
+        width: auto;
+        margin: 0 8px;
+        padding: 1rem;
+    }
+
+    #host-room table{
+        display: block;
+        overflow-x: auto;
+    }
+
+    #host-room table th{
+        white-space: nowrap;
+    }
 }

@@ -8,7 +8,7 @@
 }
 
 #tracker-wrapper a {
-    color: #167D8D;
+    color: #6cc8d2;
     text-decoration: none;
     cursor: pointer;
 }
@@ -60,11 +60,11 @@
 }
 
 .tracker-navigation-button:hover {
-    background-color: #167D8D !important;
+    background-color: #6cc8d2 !important;
 }
 
 .tracker-navigation-button.selected {
-    background-color: #167D8D;
+    background-color: #6cc8d2;
 }
 
 .table-wrapper {
@@ -94,7 +94,7 @@
 }
 
 #search {
-    border: 1px solid #167D8D;
+    border: 1px solid #6cc8d2;
     border-radius: 3px;
     padding: 3px;
     width: 200px;
@@ -111,12 +111,12 @@ table.dataTable {
 }
 
 table.dataTable thead {
-    font-family: Inter-Regular, sans-serif;
+    font-family: Rubik, sans-serif;
 }
 
 table.dataTable tbody, table.dataTable tfoot {
     background-color: #071B2B;
-    font-family: Inter-Light, sans-serif;
+    font-family: Rubik, sans-serif;
 }
 
 table.dataTable tbody tr:hover, table.dataTable tfoot tr:hover {
@@ -128,7 +128,7 @@ table.dataTable tbody td, table.dataTable tfoot td {
 }
 
 table.dataTable, table.dataTable.no-footer {
-    border-left: 1px solid #167D8D;
+    border-left: 1px solid #6cc8d2;
     width: calc(100% - 2px) !important;
     font-size: 1rem;
 }
@@ -157,7 +157,7 @@ table.dataTable thead th.lower-row {
 }
 
 table.dataTable tbody td, table.dataTable tfoot td {
-    border: 1px solid #167D8D;
+    border: 1px solid #6cc8d2;
 }
 
 table.dataTable tfoot td {
@@ -179,7 +179,7 @@ img.icon-sprite {
 }
 
 .item-acquired {
-    background-color: #167D8D;
+    background-color: #6cc8d2;
 }
 
 @media all and (max-width: 600px) {

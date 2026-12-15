@@ -1,0 +1,22 @@
+window.addEventListener('load', () => {
+    const lobby = new URLSearchParams(location.search).get('lobby');
+    const form = document.getElementById('options-form');
+    const row = document.getElementById('player-options-button-row');
+    if (!lobby || !/^[\w-]{1,40}$/.test(lobby) || !form || !row) return;
+    const hidden = document.createElement('input');
+    hidden.type = 'hidden';
+    hidden.name = 'lobby-id';
+    hidden.value = lobby;
+    form.append(hidden);
+    const save = document.createElement('input');
+    save.type = 'submit';
+    save.name = 'intent-lobby';
+    save.value = 'Save to lobby';
+    save.className = 'save-to-lobby';
+    row.prepend(save);
+    const back = document.createElement('a');
+    back.href = `/lobby/${lobby}`;
+    back.textContent = 'Back to the lobby';
+    back.style.alignSelf = 'center';
+    row.append(back);
+});

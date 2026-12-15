@@ -49,10 +49,9 @@ html{
     text-decoration: none;
     cursor: pointer;
     margin-right: 1.2rem;
-    font-size: 19px;
+    font-size: 18px;
     font-weight: 500;
-    font-family: Inter-Regular, sans-serif;
-    text-transform: uppercase;
+    font-family: Rubik, sans-serif;
 }
 
 #base-header-right-mobile{
@@ -64,7 +63,8 @@ html{
 #base-header-mobile-menu{
     display: none;
     flex-direction: column;
-    background-color: #09194F;
+    background-color: #0b2135;
+    border: 1px solid rgba(255, 255, 255, 0.1);
     text-align: center;
     overflow-y: auto;
     z-index: 10000;
@@ -81,8 +81,8 @@ html{
     padding: 3rem 1.5rem;
     font-size: 4rem;
     line-height: 5rem;
-    color: #167D8D;
-    border-top: 1px solid #093C4F;
+    color: #6cc8d2;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 #base-header-mobile-menu :first-child, #base-header-popover-menu :first-child, #base-header-popover-menu-2 :first-child{
@@ -97,14 +97,13 @@ html{
     display: none;
     flex-direction: column;
     position: absolute;
-    background-color: #071B2B;
+    background-color: #0b2135;
     margin-left: -98px;
     margin-top: 2.25rem;
     border-radius: 10px;
-    border-left: 2px solid #d0ebe6;
-    border-bottom: 2px solid #d0ebe6;
-    border-right: 1px solid #d0ebe6;
-    filter: drop-shadow(-6px 6px 2px #2e3e83);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    overflow: hidden;
 }
 
 #base-header-popover-menu-2 {
@@ -113,7 +112,7 @@ html{
 
 #base-header-popover-menu a, #base-header-popover-menu-2 a{
     color: white;
-    border-top: 1px solid #d3d3d3;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
     text-align: center;
     font-size: 1rem;
     line-height: 3rem;

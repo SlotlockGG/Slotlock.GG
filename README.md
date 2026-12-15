@@ -10,7 +10,7 @@ Slotlock.GG is a modified version of [Archipelago](https://github.com/Archipelag
 * Archipelago, the original project, is licensed under MIT (see LICENSE-original.md).
 * Later changes, including Slotlock.GG's, are GPLv3-licensed.
 * The entire combined distribution is licensed under GPLv3 (see LICENSE), but original MIT-licensed modules in `/worlds` and `/lib` remain available individually under MIT terms, visible by a dedicated LICENSE file in the respective folder.
-* The Inter Tight font in `data/fonts` and `WebHostLib/static/static/fonts` is licensed under the SIL Open Font License 1.1 (see `InterTight-OFL.txt`).
+* The Inter Tight font in `data/fonts` is licensed under the SIL Open Font License 1.1 (see `InterTight-OFL.txt`). The Rubik font in `WebHostLib/static/static/fonts` is licensed under the SIL Open Font License 1.1 (see `Rubik-OFL.txt`).
 
 ## Games
 

@@ -55,37 +55,6 @@ html {
   gap: 8px;
   margin-top: 15px;
 }
-#player-options #player-options-button-row .lobby-picker-menu {
-  display: none;
-  position: absolute;
-  bottom: 100%;
-  right: 0;
-  margin-bottom: 6px;
-  min-width: 200px;
-  background: hsla(0, 0%, 15%, 0.95);
-  border: 1px solid hsla(0, 0%, 40%, 0.5);
-  border-radius: 6px;
-  padding: 4px 0;
-  z-index: 100;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-}
-#player-options #player-options-button-row .lobby-picker-menu.visible {
-  display: flex;
-  flex-direction: column;
-}
-#player-options #player-options-button-row .lobby-picker-menu .lobby-picker-item {
-  background: none;
-  border: none;
-  color: #fff;
-  padding: 8px 12px;
-  text-align: left;
-  font-size: 14px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-#player-options #player-options-button-row .lobby-picker-menu .lobby-picker-item:hover {
-  background: hsla(0, 0%, 100%, 0.15);
-}
 #player-options #user-message {
   display: none;
   width: calc(100% - 8px);
@@ -442,7 +411,7 @@ html {
   display: none;
 }
 #player-options .randomize-button:has(input[type=checkbox]:checked) {
-  background-color: #167D8D; /* Same as .interactive in globalStyles.css */
+  background-color: #6cc8d2; /* Same as .interactive in globalStyles.css */
 }
 #player-options .randomize-button:has(input[type=checkbox]:checked):hover {
   background-color: #eedd27;

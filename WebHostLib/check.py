@@ -51,7 +51,7 @@ def _is_valid_yaml_content(content: bytes, filename: str) -> tuple[bool, str | N
     """
     # Block .apworld files — these should use the APWorld upload button, not the YAML checker.
     if filename.endswith('.apworld'):
-        return False, f"'{filename}' is an APWorld file. In a lobby, use the APWorld upload button instead."
+        return False, f"'{filename}' is an APWorld file, not a YAML."
 
     try:
         yaml_datas = tuple(parse_yamls(content))
@@ -117,45 +117,6 @@ def get_yaml_data(files) -> dict[str, str] | str | Markup:
     if not options:
         return "Did not find any valid YAML files with required fields 'name' and 'game'"
     return options
-
-
-def parse_meta_yaml(content: bytes) -> dict:
-    """Validate a lobby meta file without rolling its weights or loading custom worlds."""
-    from Options import CommonOptions
-    from worlds.AutoWorld import AutoWorldRegister
-
-    documents = tuple(parse_yamls(content))
-    if len(documents) != 1 or not isinstance(documents[0], dict):
-        raise ValueError("meta.yaml must contain exactly one YAML mapping")
-    meta = documents[0].copy()
-    if "meta_description" not in meta:
-        raise ValueError("meta.yaml must include meta_description")
-    meta.pop("meta_description")
-    for game, category in meta.items():
-        if game is not None and (not isinstance(game, str) or not game):
-            raise ValueError("Meta categories must be world names or null")
-        if not isinstance(category, dict):
-            raise ValueError(f"Meta category {game!r} must contain an option mapping")
-        world = AutoWorldRegister.world_types.get(game)
-        option_types = world.options_dataclass.type_hints if world else CommonOptions.type_hints if game is None else None
-        for key, value in category.items():
-            if not isinstance(key, str):
-                raise ValueError("Meta option names must be strings")
-            if key == "triggers" and game is not None:
-                if not isinstance(value, list) or any(not isinstance(trigger, dict) for trigger in value):
-                    raise ValueError("Meta triggers must be a list of mappings")
-                continue
-            if option_types is not None:
-                if key not in option_types:
-                    raise ValueError(f"Unknown meta option {key!r} for {game or 'common options'}")
-                if option_types[key].supports_weighting and isinstance(value, dict) and value:
-                    try:
-                        weights = [int(weight) for weight in value.values()]
-                    except (ValueError, TypeError, OverflowError) as exc:
-                        raise ValueError(f"Invalid weights for meta option {key!r}") from exc
-                    if min(weights) < 0 or sum(weights) <= 0:
-                        raise ValueError(f"Meta weights for {key!r} must be nonnegative with a positive total")
-    return meta
 
 
 def roll_options(options: dict[str, dict | str],

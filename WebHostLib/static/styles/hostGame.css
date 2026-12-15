@@ -34,21 +34,29 @@
     flex-direction: column;
     align-items: center;
     gap: 10px;
-    padding: 20px;
-    border: 2px dashed #ccc;
-    border-radius: 8px;
-    margin: 20px 0;
-    transition: all 0.3s ease;
-    margin-bottom: 35px;
+    padding: 28px 20px;
+    border: 1px dashed rgba(255, 255, 255, 0.25);
+    border-radius: 10px;
+    background-color: rgba(3, 12, 22, 0.3);
+    margin: 24px 0 35px;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+#upload-area:hover {
+    border-color: rgba(255, 255, 255, 0.4);
 }
 
 #upload-area.drag-over {
-    border-color: #007bff;
-    background-color: rgba(0, 123, 255, 0.1);
+    border-color: #6cc8d2;
+    background-color: rgba(108, 200, 210, 0.08);
+}
+
+#host-game #upload-area button{
+    margin: 0;
 }
 
 #drag-drop-text {
     margin: 0;
-    color: #666;
+    color: #8fa0b2;
     font-size: 14px;
 }

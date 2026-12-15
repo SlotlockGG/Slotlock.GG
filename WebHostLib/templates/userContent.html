@@ -37,30 +37,26 @@
                 <table id="lobbies-table" class="table">
                     <thead>
                         <tr>
-                            <th>Title</th>
-                            <th>Status</th>
-                            <th>Players</th>
-                            <th>Last Activity (UTC)</th>
+                            <th>Lobby</th>
+                            <th>State</th>
+                            <th>You are</th>
+                            <th>Last activity (UTC)</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {% for lobby in lobbies | sort(attribute='last_activity', reverse=True) %}
+                        {% for lobby in lobbies %}
                             <tr>
-                                <td><a href="{{ url_for('lobby_view', lobby=lobby.id) }}">{{ lobby.title }}</a></td>
-                                <td>
-                                    {% if lobby.state == 0 %}<span class="status-open">Open</span>
-                                    {% elif lobby.state == 1 %}<span class="status-generating">Generating…</span>
-                                    {% elif lobby.state == 2 %}<span class="status-done">Seed created</span>
-                                    {% endif %}
-                                </td>
-                                <td>{{ lobby.players | length }}</td>
-                                <td>{{ lobby.last_activity.strftime("%Y-%m-%d %H:%M") }}</td>
+                                <td><a href="{{ url_for('lobby_page', lobby_id=lobby.id) }}">{{ lobby.title }}</a></td>
+                                <td>{{ lobby.state | capitalize }}</td>
+                                <td>{% if lobby.host == session["_id"] %}Host{% else %}Player{% endif %}</td>
+                                <td>{{ lobby.active_at.strftime("%Y-%m-%d %H:%M") }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             {% else %}
-                You have not created any lobbies yet!
+                You aren't in any lobbies. <a href="{{ url_for('lobby_new') }}">Open one</a> or
+                <a href="{{ url_for('lobby_list') }}">join one</a>.
             {% endif %}
 
             <h2>Your Rooms</h2>

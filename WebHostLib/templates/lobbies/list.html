@@ -1,0 +1,44 @@
+{% extends 'pageWrapper.html' %}
+
+{% block head %}
+    <title>Lobbies · Slotlock.GG</title>
+    <meta property="og:title" content="Slotlock.GG lobbies">
+    <meta property="og:description" content="Join a multiworld that's gathering players, or open your own lobby.">
+    <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='styles/lobbies.css') }}" />
+    <script defer src="{{ url_for('static', filename='assets/lobbies/list.js') }}"></script>
+{% endblock %}
+
+{% block body %}
+    {% include 'header/oceanIslandHeader.html' %}
+    <div class="lb" id="lobby-list">
+        <div class="lb-hero">
+            <div>
+                <h1>Lobbies</h1>
+                <p>
+                    Gather a multiworld in one place: everyone joins with the link, adds their YAML or builds one
+                    right in the lobby, and the host generates once the checklist is green.
+                </p>
+            </div>
+            <a class="lb-button primary big" href="{{ url_for('lobby_new') }}">Open a lobby</a>
+        </div>
+
+        <div class="lb-filters">
+            <input type="search" id="lobby-search" placeholder="Search by title, host or game" aria-label="Search lobbies">
+            <label class="check"><input type="checkbox" id="lobby-open-only"> Only lobbies I can join</label>
+            <label class="check"><input type="checkbox" id="lobby-no-password"> No password</label>
+        </div>
+
+        <div class="lb-cards" id="lobby-cards">
+            {% for lobby in lobbies %}
+                <a class="lb-card" href="/lobby/{{ lobby.id }}">
+                    <div class="lb-card-title"><strong>{{ lobby.title }}</strong><span class="muted small">{{ lobby.host }}</span></div>
+                </a>
+            {% endfor %}
+        </div>
+        <div class="lb-empty" id="lobby-empty" {% if lobbies %}hidden{% endif %}>
+            No lobbies are open right now. <a href="{{ url_for('lobby_new') }}">Open the first one</a>.
+        </div>
+
+        <script id="lobby-data" type="application/json">{{ lobbies | tojson }}</script>
+    </div>
+{% endblock %}

@@ -529,8 +529,8 @@ def _parse_player_options_form(game: str) -> tuple[str, dict, bool]:
         del options["intent-generate"]
     if "intent-export" in options:
         del options["intent-export"]
-    if "lobby-id" in options:
-        del options["lobby-id"]
+    options.pop("intent-lobby", None)
+    options.pop("lobby-id", None)
     if "game-options-preset" in options:
         preset_name = options["game-options-preset"]
         del options["game-options-preset"]
@@ -561,102 +561,10 @@ def generate_yaml(game: str):
         except ValueError as e:
             return str(e)
 
+        if "intent-lobby" in request.form:
+            from .lobbies.pages import save_built_yaml
+            return save_built_yaml(request.form.get("lobby-id", ""), player_name, formatted_options)
         if intent_generate:
             return generate_game({player_name: formatted_options})
         else:
             return send_yaml(player_name, formatted_options)
-
-
-@app.route("/games/<string:game>/add-to-lobby", methods=["POST"])
-@limiter.limit("20 per minute")
-def add_to_lobby(game: str):
-    from uuid import UUID as _UUID
-    from WebHostLib.models import (
-        Lobby, LobbyPlayer, LobbyMessage, LobbyYaml,
-        LOBBY_OPEN, LOBBY_LOCKED,
-    )
-    from WebHostLib.api.lobby import _expire_lobby_if_needed, _extract_game_info, _has_name_template
-    from WebHostLib.check import roll_options
-    from WebHostLib import to_url
-
-    try:
-        player_name, formatted_options, _ = _parse_player_options_form(game)
-    except ValueError as e:
-        return jsonify({"error": str(e)}), 400
-
-    lobby_id = request.form.get("lobby-id")
-    if not lobby_id:
-        return jsonify({"error": "No lobby selected"}), 400
-
-    try:
-        lobby_uuid = _UUID(lobby_id)
-    except (ValueError, AttributeError):
-        return jsonify({"error": "Invalid lobby ID"}), 400
-
-    lobby = Lobby.get(id=lobby_uuid)
-    if not lobby:
-        return jsonify({"error": "Lobby not found"}), 404
-
-    _expire_lobby_if_needed(lobby)
-    if lobby.state not in (LOBBY_OPEN, LOBBY_LOCKED):
-        return jsonify({"error": "Lobby is not accepting uploads"}), 400
-
-    session_id = session.get("_id")
-    if not session_id:
-        return jsonify({"error": "No active session"}), 403
-
-    player = LobbyPlayer.get(lobby=lobby, session_id=session_id)
-    if not player:
-        return jsonify({"error": "You are not in this lobby"}), 403
-
-    current_count = len(player.yamls)
-    if current_count >= lobby.max_yamls_per_player:
-        return jsonify({"error": f"Maximum {lobby.max_yamls_per_player} YAML(s) per player"}), 400
-
-    yaml_content = yaml.dump(formatted_options, sort_keys=False).encode('utf-8')
-    filename = f"{player_name}.yaml"
-
-    yaml_player_name, yaml_game, requires_version = _extract_game_info(yaml_content)
-
-    # Validate via roll_options, respecting lobby plando settings
-    meta = json.loads(lobby.meta)
-    plando_options = set(meta.get("plando_options", []))
-    results, _ = roll_options({filename: yaml_content}, plando_options)
-    errors = {k: v for k, v in results.items() if isinstance(v, str)}
-    if errors:
-        return jsonify({"error": "; ".join(errors.values())}), 400
-
-    # Check for duplicate player names
-    if not _has_name_template(yaml_player_name):
-        existing_names = set(select(
-            y.yaml_player_name for y in LobbyYaml
-            if y.lobby == lobby and y.yaml_player_name is not None
-        )[:])
-        if yaml_player_name in existing_names:
-            return jsonify({
-                "error": f"Player name '{yaml_player_name}' is already used by another YAML in this lobby."
-            }), 400
-
-    LobbyYaml(
-        lobby=lobby,
-        player=player,
-        filename=filename,
-        yaml_player_name=yaml_player_name,
-        yaml_game=yaml_game,
-        is_custom=False,
-        requires_game_version=requires_version,
-        content=yaml_content,
-    )
-    commit()
-
-    player.is_ready = False
-    LobbyMessage(
-        lobby=lobby,
-        player=None,
-        sender_name="System",
-        content=f"{player.player_name} uploaded YAML: {yaml_player_name} ({yaml_game}).",
-    )
-    lobby.last_activity = utcnow()
-    commit()
-
-    return jsonify({"success": True, "lobby_url": f"/lobby/{to_url(lobby.id)}"})

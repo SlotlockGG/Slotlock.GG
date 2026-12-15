@@ -1,0 +1,214 @@
+{% extends 'pageWrapper.html' %}
+
+{% block head %}
+    <title>{{ lobby.title }} · Lobby · Slotlock.GG</title>
+    <meta property="og:site_name" content="Slotlock.GG">
+    <meta property="og:title" content="{{ lobby.title }}">
+    <meta property="og:description" content="Join this Slotlock.GG lobby and add your YAML.">
+    <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='styles/lobbies.css') }}" />
+    <script defer src="{{ url_for('static', filename='assets/lobbies/settings.js') }}"></script>
+    <script defer src="{{ url_for('static', filename='assets/lobbies/lobby.js') }}"></script>
+{% endblock %}
+
+{% block body %}
+    {% include 'header/oceanIslandHeader.html' %}
+    {% include 'passwordHelp.html' %}
+    <div class="lb" id="lobby" data-tab="players">
+        <header class="lb-header">
+            <div>
+                <h1 id="lobby-title">{{ lobby.title }}</h1>
+                <div class="chips" id="lobby-chips"></div>
+            </div>
+            <div class="lb-header-actions">
+                <span class="lb-conn" id="lobby-conn">Connecting…</span>
+                <button type="button" data-open-password-help>Slot passwords</button>
+                <button type="button" id="share-link" title="Copy the lobby link">Copy link</button>
+                <a class="lb-button" id="download-yamls" href="#" download>All YAMLs</a>
+                <button type="button" id="leave-lobby" class="danger" hidden>Leave</button>
+            </div>
+        </header>
+
+        <section class="lb-panel lb-join" id="lobby-unlock" hidden>
+            <h2>This lobby has a password</h2>
+            <form id="unlock-form" class="row" style="margin-top:10px">
+                <input type="password" name="password" placeholder="Password" autocomplete="off" style="flex:1">
+                <button type="submit" class="primary">Enter</button>
+            </form>
+        </section>
+
+        <section class="lb-panel lb-join" id="lobby-join" hidden>
+            <h2>Join this lobby</h2>
+            <p class="muted small" id="join-note">Pick the name others will see. Your YAMLs can use any slot name.</p>
+            <form id="join-form" style="margin-top:10px">
+                <label class="field"><span>Your name</span>
+                    <input type="text" name="name" maxlength="32" required autocomplete="nickname"></label>
+                <label class="field" id="join-password" hidden><span>Lobby password</span>
+                    <input type="password" name="password" autocomplete="off"></label>
+                <button type="submit" class="primary">Join</button>
+            </form>
+        </section>
+
+        <section class="lb-panel lb-join" id="lobby-banned" hidden>
+            <h2>You were removed from this lobby</h2>
+            <p class="muted">The host removed you, so you can't join again.</p>
+        </section>
+
+        <nav class="lb-tabs" id="lobby-tabs" role="tablist">
+            <button type="button" role="tab" data-tab="players" aria-selected="true">Players</button>
+            <button type="button" role="tab" data-tab="files" aria-selected="false">Add</button>
+            <button type="button" role="tab" data-tab="chat" aria-selected="false">Chat <span class="badge" id="chat-badge" hidden></span></button>
+            <button type="button" role="tab" data-tab="settings" aria-selected="false">Settings</button>
+        </nav>
+
+        <div class="lb-layout" id="lobby-main">
+            <div>
+                <section class="lb-panel" id="readiness" data-pane="players"></section>
+
+                <section class="lb-panel" id="players" data-pane="players">
+                    <div class="lb-panel-head">
+                        <h2>Players <span class="muted small" id="players-count"></span></h2>
+                        <button type="button" id="toggle-ready" class="primary" hidden>I'm ready</button>
+                    </div>
+                    <div id="players-list"></div>
+                </section>
+
+                <section class="lb-panel" id="add-yaml" data-pane="files" hidden>
+                    <div class="lb-panel-head"><h2>Add a YAML</h2><span class="muted small" id="entries-left"></span></div>
+                    <div class="lb-drop" id="drop-zone">
+                        <div>Drop .yaml or .apworld files here</div>
+                        <div class="row">
+                            <label class="lb-button primary">Upload YAML<input type="file" id="yaml-file"
+                                accept=".yaml,.yml,.txt" multiple hidden></label>
+                            <button type="button" id="build-yaml">Build one</button>
+                            <button type="button" id="write-yaml">Write one</button>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="lb-panel" id="worlds" data-pane="files" hidden>
+                    <div class="lb-panel-head">
+                        <h2>APWorlds</h2>
+                        <label class="lb-button" id="world-upload-label">Add an APWorld<input type="file" id="world-file"
+                            accept=".apworld" hidden></label>
+                    </div>
+                    <p class="muted small" id="worlds-note"></p>
+                    <label class="check small" id="world-everyone" hidden><input type="checkbox" id="world-everyone-box">
+                        <span>Use it for everyone's YAMLs of this game (the host's library)</span></label>
+                    <ul class="lb-worlds" id="worlds-list"></ul>
+                </section>
+            </div>
+
+            <aside class="lb-side">
+                <section class="lb-panel lb-chat" id="chat" data-pane="chat">
+                    <div class="lb-panel-head"><h2>Chat</h2></div>
+                    <div class="lb-chat-log" id="chat-log" aria-live="polite"></div>
+                    <form id="chat-form" hidden>
+                        <input type="text" name="body" maxlength="500" placeholder="Say something…" autocomplete="off">
+                        <button type="submit">Send</button>
+                    </form>
+                </section>
+
+                <section class="lb-panel" id="settings" data-pane="settings">
+                    <div class="lb-panel-head">
+                        <h2>Lobby</h2>
+                        <button type="button" id="edit-settings" hidden>Edit</button>
+                    </div>
+                    <dl class="lb-facts" id="settings-facts"></dl>
+                    <div class="row" id="host-tools" style="margin-top:14px" hidden>
+                        <button type="button" id="lock-lobby"></button>
+                        <a class="lb-button" id="download-package" href="#" download>Package</a>
+                        <label class="lb-button" id="upload-result-label">Upload game<input type="file"
+                            id="result-file" accept=".zip" hidden></label>
+                        <button type="button" id="close-lobby" class="danger">Close</button>
+                        <button type="button" id="reopen-lobby" hidden>Reopen</button>
+                    </div>
+                    <p class="muted small" id="host-tools-note" hidden>
+                        <em>Package</em> has everything to generate on your own computer;
+                        upload the AP_*.zip with <em>Upload game</em>.
+                    </p>
+                </section>
+            </aside>
+        </div>
+
+        <dialog class="lb-dialog" id="yaml-dialog">
+            <form method="dialog" id="yaml-form">
+                <div class="lb-dialog-head"><h2 id="yaml-dialog-title">YAML</h2>
+                    <button value="cancel" class="ghost" aria-label="Close">✕</button></div>
+                <textarea class="yaml" id="yaml-text" spellcheck="false" autocomplete="off"></textarea>
+                <p class="muted small" id="yaml-hint"></p>
+                <div class="lb-error" id="yaml-error" hidden></div>
+                <div class="lb-dialog-foot">
+                    <a class="lb-button" id="yaml-download" href="#" download hidden>Download</a>
+                    <span class="spacer"></span>
+                    <button value="cancel">Close</button>
+                    <button value="save" class="primary" id="yaml-save">Save</button>
+                </div>
+            </form>
+        </dialog>
+
+        <dialog class="lb-dialog" id="build-dialog">
+            <form method="dialog" id="build-form">
+                <div class="lb-dialog-head"><h2>Build a YAML</h2>
+                    <button value="cancel" class="ghost" aria-label="Close">✕</button></div>
+                <p class="muted">Pick a game. Its options page opens with a <strong>Save to lobby</strong> button
+                    that adds the YAML here.</p>
+                <label class="field"><span>Game</span>
+                    <input type="search" id="build-game" list="build-games" placeholder="Start typing a game…"></label>
+                <datalist id="build-games">
+                    {% for game in games %}<option value="{{ game }}"></option>{% endfor %}
+                </datalist>
+                <div class="lb-dialog-foot">
+                    <button value="cancel">Cancel</button>
+                    <button value="go" class="primary">Open options</button>
+                </div>
+            </form>
+        </dialog>
+
+        <dialog class="lb-dialog" id="settings-dialog">
+            <form method="dialog" id="settings-form">
+                <div class="lb-dialog-head"><h2>Lobby settings</h2>
+                    <button value="cancel" class="ghost" aria-label="Close">✕</button></div>
+                <div class="grid-2">
+                    <label class="field"><span>Title</span><input type="text" name="title" maxlength="60"></label>
+                    <label class="field"><span>Visibility</span>
+                        <select name="listed">
+                            <option value="1">Listed on the Lobbies page</option>
+                            <option value="0">Only people with the link</option>
+                        </select></label>
+                    <label class="field"><span>Lobby password</span>
+                        <input type="password" name="password" autocomplete="new-password"
+                               placeholder="Unchanged"></label>
+                    <label class="check" style="align-self:end"><input type="checkbox" name="clear_password">
+                        <span>Remove the password</span></label>
+                </div>
+                {% include 'lobbies/settingsForm.html' %}
+                <div class="lb-error" id="settings-error" hidden></div>
+                <div class="lb-dialog-foot">
+                    <button value="cancel">Cancel</button>
+                    <button value="save" class="primary">Save</button>
+                </div>
+            </form>
+        </dialog>
+
+        <dialog class="lb-dialog" id="text-dialog">
+            <div>
+                <div class="lb-dialog-head"><h2 id="text-dialog-title"></h2>
+                    <form method="dialog"><button class="ghost" aria-label="Close">✕</button></form></div>
+                <pre id="text-dialog-body"></pre>
+            </div>
+        </dialog>
+
+        <dialog class="lb-dialog" id="confirm-dialog">
+            <form method="dialog">
+                <div class="lb-dialog-head"><h2 id="confirm-title"></h2></div>
+                <div id="confirm-body"></div>
+                <div class="lb-dialog-foot">
+                    <button value="cancel">Cancel</button>
+                    <button value="ok" class="primary" id="confirm-ok"></button>
+                </div>
+            </form>
+        </dialog>
+
+        <script id="lobby-snapshot" type="application/json">{{ snapshot | tojson }}</script>
+    </div>
+{% endblock %}

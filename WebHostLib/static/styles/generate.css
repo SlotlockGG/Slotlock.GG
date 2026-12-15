@@ -92,26 +92,136 @@
     display: none;
 }
 
+#generate-game-form-wrapper table{
+    border-spacing: 0 8px;
+}
+
+#generate-game-form-wrapper table td{
+    vertical-align: middle;
+}
+
+#generate-game-form-wrapper table tr:has(input[type="checkbox"]) td{
+    vertical-align: top;
+}
+
+#generate-game-form-wrapper label{
+    color: #dfe7ef;
+}
+
+#generate-game-form-wrapper select,
+#generate-game-form-wrapper input[type="number"],
+#generate-game-form-wrapper input[type="text"],
+#generate-game-form-wrapper input[type="password"],
+#generate-game-form-wrapper input:not([type]){
+    box-sizing: border-box;
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 6px;
+    background-color: rgba(3, 12, 22, 0.55);
+    color: #e8eef4;
+    font-family: Rubik, sans-serif;
+    font-size: 15px;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+#generate-game-form-wrapper select{
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 32px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238fa0b2' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 11px center;
+    cursor: pointer;
+}
+
+#generate-game-form-wrapper select option{
+    background-color: #0b1c2d;
+    color: #e8eef4;
+}
+
+#generate-game-form-wrapper select:hover,
+#generate-game-form-wrapper input:hover{
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+#generate-game-form-wrapper select:focus,
+#generate-game-form-wrapper input:focus{
+    outline: none;
+    border-color: #6cc8d2;
+    background-color: rgba(3, 12, 22, 0.8);
+}
+
+#generate-game-form-wrapper input[type="number"]{
+    width: 80px;
+    margin-right: 6px;
+}
+
+#generate-game-form-wrapper input[type="password"],
+#generate-game-form-wrapper input[type="text"]{
+    width: 230px;
+    max-width: 100%;
+}
+
+#generate-game-form-wrapper input[type="checkbox"]{
+    width: 16px;
+    height: 16px;
+    margin: 0 8px 0 0;
+    vertical-align: -2px;
+    accent-color: #6cc8d2;
+}
+
 #upload-area {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 10px;
-    padding: 20px;
-    border: 2px dashed #ccc;
-    border-radius: 8px;
-    margin: 20px 0;
-    transition: all 0.3s ease;
-    margin-bottom: 35px;
+    padding: 28px 20px;
+    border: 1px dashed rgba(255, 255, 255, 0.25);
+    border-radius: 10px;
+    background-color: rgba(3, 12, 22, 0.3);
+    margin: 24px 0 35px;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+#upload-area:hover {
+    border-color: rgba(255, 255, 255, 0.4);
 }
 
 #upload-area.drag-over {
-    border-color: #007bff;
-    background-color: rgba(0, 123, 255, 0.1);
+    border-color: #6cc8d2;
+    background-color: rgba(108, 200, 210, 0.08);
+}
+
+#generate-game #upload-area button{
+    margin: 0;
 }
 
 #drag-drop-text {
     margin: 0;
-    color: #666;
+    color: #8fa0b2;
     font-size: 14px;
+}
+
+@media (max-width: 600px){
+    #generate-game-form-wrapper table,
+    #generate-game-form-wrapper tbody,
+    #generate-game-form-wrapper tr,
+    #generate-game-form-wrapper td{
+        display: block;
+    }
+
+    #generate-game-form-wrapper table td:first-child,
+    #generate-game-form-wrapper table td:last-child{
+        width: auto;
+    }
+
+    #generate-game-form-wrapper tr{
+        margin-bottom: 10px;
+    }
+
+    .table-wrapper select,
+    .table-wrapper input:not([type]){
+        width: 100%;
+    }
 }

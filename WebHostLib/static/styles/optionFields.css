@@ -1,0 +1,232 @@
+#player-options input:not([type]),
+#player-options input[type=text],
+#player-options input[type=number],
+#player-options .free-text-container input[type=text],
+#player-options .free-form-option input[type=text],
+#player-options .free-form-option input.free-form-quantity,
+#player-options .free-form-option .option-entry input.free-form-quantity,
+#player-options .free-form-option.free-option-dict input[type=number].free-form-dict-value,
+#weighted-options input:not([type]),
+#weighted-options input[type=text],
+#weighted-options input[type=number],
+#weighted-options .option-wrapper .add-option-div input[type=number] {
+    box-sizing: border-box;
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 6px;
+    background-color: rgba(3, 12, 22, 0.55);
+    color: #e8eef4;
+    font-family: Rubik, sans-serif;
+    font-size: 14px;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+#player-options select,
+#player-options .select-container select,
+#player-options .text-choice-container .text-choice-wrapper select,
+#player-options #meta-options select,
+#player-options .free-form-option select,
+#player-options .free-form-option.free-option-dict select.free-form-key,
+#player-options .free-form-option.free-option-dict select.free-form-dict-value,
+#weighted-options select {
+    box-sizing: border-box;
+    height: 30px;
+    padding: 0 30px 0 10px;
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 6px;
+    background: rgba(3, 12, 22, 0.55) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238fa0b2' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center / 12px 8px;
+    color: #e8eef4;
+    font-family: Rubik, sans-serif;
+    font-size: 14px;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+#player-options select option,
+#weighted-options select option {
+    background-color: #0b1c2d;
+    color: #e8eef4;
+}
+
+#player-options input:hover,
+#player-options select:hover,
+#player-options .select-container select:hover,
+#player-options .text-choice-container .text-choice-wrapper select:hover,
+#player-options #meta-options select:hover,
+#weighted-options input:hover,
+#weighted-options select:hover {
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+#player-options input:focus,
+#player-options select:focus,
+#player-options .select-container select:focus-visible,
+#player-options .text-choice-container .text-choice-wrapper select:focus-visible,
+#player-options #meta-options select:focus-visible,
+#player-options input:not([type]):focus,
+#weighted-options input:focus,
+#weighted-options input:not([type]):focus,
+#weighted-options select:focus {
+    outline: none;
+    box-shadow: none;
+    border-color: #6cc8d2;
+    background-color: rgba(3, 12, 22, 0.8);
+}
+
+#player-options select:disabled,
+#player-options .select-container select:disabled,
+#player-options .text-choice-container .text-choice-wrapper select:disabled,
+#player-options #meta-options select:disabled,
+#player-options input:disabled {
+    opacity: 0.45;
+    border-color: rgba(255, 255, 255, 0.1);
+    cursor: not-allowed;
+}
+
+#player-options .range-container,
+#player-options .named-range-container .named-range-wrapper,
+#player-options .select-container,
+#player-options .text-choice-container .text-choice-wrapper {
+    align-items: center;
+    gap: 6px;
+}
+
+#player-options .range-container .range-value,
+#player-options .named-range-container .range-value {
+    box-sizing: content-box;
+    height: 28px;
+    min-width: 3ch;
+    padding: 0 6px;
+    margin: 0;
+    text-align: center;
+    -moz-appearance: textfield;
+}
+
+#player-options .range-value::-webkit-outer-spin-button,
+#player-options .range-value::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+#player-options .option-container .option-entry input[type=number] {
+    height: 22px;
+    max-height: none;
+    max-width: 2.5rem;
+    padding: 0 4px;
+}
+
+#player-options .option-container {
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 6px;
+    background-color: rgba(3, 12, 22, 0.4);
+}
+
+#player-options .option-container .option-entry:hover {
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+#player-options input[type=checkbox],
+#weighted-options input[type=checkbox] {
+    accent-color: #6cc8d2;
+}
+
+#player-options .randomize-button {
+    box-sizing: border-box;
+    height: 30px;
+    width: 30px;
+    max-width: none;
+    margin: 0;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 6px;
+    background-color: rgba(255, 255, 255, 0.05);
+    color: #c3cfdb;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+#player-options .randomize-button:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+#player-options .randomize-button label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    margin: 0;
+    line-height: 28px;
+}
+
+#player-options .randomize-button:has(input[type=checkbox]:checked) {
+    background-color: #6cc8d2;
+    border-color: #6cc8d2;
+    color: #08202a;
+}
+
+#player-options .randomize-button:has(input[type=checkbox]:checked):hover {
+    background-color: #8ad6de;
+    border-color: #8ad6de;
+}
+
+#player-options .free-form-option button,
+#weighted-options .option-wrapper .add-option-div button {
+    box-sizing: border-box;
+    height: 30px;
+    margin: 0 0 0 6px;
+    padding: 0 12px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.05);
+    color: #e8eef4;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+#player-options .free-form-option button:hover,
+#weighted-options .option-wrapper .add-option-div button:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.4);
+}
+
+#weighted-options .option-wrapper .add-option-div button:active {
+    margin-bottom: 0;
+}
+
+#weighted-options .option-wrapper .add-option-div {
+    align-items: center;
+}
+
+#weighted-options .option-wrapper .add-option-div input[type=number] {
+    width: 150px;
+}
+
+@media (max-width: 700px){
+    #player-options .game-options .left,
+    #player-options .game-options .right{
+        min-width: 0;
+        width: 100%;
+        grid-template-columns: 1fr;
+        margin-right: 0;
+    }
+
+    #player-options .select-container,
+    #player-options .text-choice-container{
+        max-width: 100%;
+    }
+
+    #player-options .select-container select{
+        min-width: 0;
+    }
+
+    #player-options #meta-options input,
+    #player-options #meta-options select{
+        width: 100%;
+    }
+}

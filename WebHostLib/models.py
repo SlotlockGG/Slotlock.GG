@@ -33,7 +33,7 @@ class Room(db.Entity):
     tracker = Optional(UUID, index=True)
     # Port special value -1 means the server errored out. Another attempt can be made with a page refresh
     last_port = Optional(int, default=lambda: 0)
-    lobby = Optional('Lobby')  # back-reference from Lobby.room
+    game_lobbies = Set('GameLobby')
 
 
 class Seed(db.Entity):
@@ -45,7 +45,7 @@ class Seed(db.Entity):
     slots = Set(Slot)
     spoiler = Optional(LongStr, lazy=True)
     meta = Required(LongStr, default=lambda: "{\"race\": false}")  # additional meta information/tags
-    lobbies = Set('Lobby')  # back-reference from Lobby.seed
+    game_lobbies = Set('GameLobby')
 
 
 class Command(db.Entity):
@@ -65,154 +65,6 @@ class Generation(db.Entity):
 class GameDataPackage(db.Entity):
     checksum = PrimaryKey(str)
     data = Required(bytes)
-
-
-# Lobby states
-LOBBY_OPEN = 0
-LOBBY_GENERATING = 1
-LOBBY_DONE = 2
-LOBBY_CLOSED = -1
-LOBBY_LOCKED = 3
-
-
-class Lobby(db.Entity):
-    id = PrimaryKey(UUID, default=uuid4)
-    title = Required(str)
-    owner = Required(UUID, index=True)
-    password_hash = Optional(str)
-    creation_time = Required(datetime, default=lambda: utcnow(), index=True)
-    # Activity is a high-contention, last-write-wins timestamp.  It must not make
-    # otherwise independent lobby actions fail Pony's optimistic row check.
-    last_activity = Required(datetime, default=lambda: utcnow(), index=True, optimistic=False)
-    timeout_minutes = Required(int, default=60)  # max 40320 (4 weeks)
-    max_yamls_per_player = Required(int, default=1)
-    race = Required(bool, default=False)
-    meta = Required(LongStr, default=lambda: "{}")  # generation settings (server_options, plando_options, etc.)
-    state = Required(int, default=0, index=True)  # LOBBY_OPEN, LOBBY_GENERATING, LOBBY_DONE, LOBBY_CLOSED, LOBBY_LOCKED
-    max_players = Required(int, default=0) # 0 = unlimited
-    allow_custom_apworlds = Required(bool, default=False)
-    listed = Required(bool, default=True)
-    seed = Optional('Seed')
-    room = Optional(Room)
-    players = Set('LobbyPlayer')
-    messages = Set('LobbyMessage')
-    yamls = Set('LobbyYaml')
-    apworlds = Set('LobbyApworld')
-    apworld_requests = Set('LobbyApworldRequest')
-    generation_id = Optional(UUID)  # ID of the Generation/Seed (they share the same UUID)
-    meta_yaml = Optional('LobbyMetaYaml', cascade_delete=True)
-    auxiliary_apworlds = Set('LobbyAuxiliaryApworld')
-    library_apworlds = Set('LobbyLibraryApworld')
-
-
-class LobbyMetaYaml(db.Entity):
-    id = PrimaryKey(int, auto=True)
-    lobby = Required(Lobby)
-    content = Required(bytes, lazy=True)
-    uploaded_at = Required(datetime, default=lambda: utcnow())
-
-
-class LobbyAuxiliaryApworld(db.Entity):
-    id = PrimaryKey(int, auto=True)
-    lobby = Required(Lobby, index=True)
-    game_name = Required(str, index=True)
-    uploader = Required(UUID)
-    original_filename = Required(str)
-    storage_path = Required(str)
-    file_size = Required(int)
-    uploaded_at = Required(datetime, default=lambda: utcnow())
-
-
-class LobbyLibraryApworld(db.Entity):
-    """An APWorld the lobby host uploaded for the whole lobby: YAMLs for its game use it unless their player uploads
-    their own, so players don't have to upload it themselves."""
-    id = PrimaryKey(int, auto=True)
-    lobby = Required(Lobby, index=True)
-    game_name = Required(str, index=True)
-    world_version = Optional(str, nullable=True)
-    original_filename = Required(str)
-    storage_path = Required(str)
-    file_size = Required(int)
-    uploaded_at = Required(datetime, default=lambda: utcnow())
-
-
-class LobbyPlayer(db.Entity):
-    id = PrimaryKey(int, auto=True)
-    lobby = Required(Lobby, index=True)
-    session_id = Required(UUID, index=True)
-    player_name = Required(str)
-    joined_at = Required(datetime, default=lambda: utcnow())
-    is_ready = Required(bool, default=False)
-    yamls = Set('LobbyYaml')
-    messages = Set('LobbyMessage')
-    apworld_requests = Set('LobbyApworldRequest')
-
-
-class LobbyYaml(db.Entity):
-    id = PrimaryKey(int, auto=True)
-    lobby = Required(Lobby, index=True)
-    player = Required(LobbyPlayer, index=True)
-    filename = Required(str)
-    yaml_player_name = Optional(str)  # resolved "name" field from the YAML
-    yaml_game = Optional(str)  # resolved "game" field from the YAML
-    is_custom = Required(bool, default=False)  # game not in AutoWorldRegister
-    requires_game_version = Optional(str, nullable=True)  # JSON-encoded version constraint from requires.game
-    content = Required(bytes, lazy=True)
-    uploaded_at = Required(datetime, default=lambda: utcnow())
-    apworld = Optional('LobbyApworld')
-    apworld_requests = Set('LobbyApworldRequest')
-    test = Optional('LobbyYamlTest', cascade_delete=True)
-
-
-# Test generation of a single lobby YAML (see WebHostLib/lobby_tests.py)
-YAML_TEST_QUEUED = 0
-YAML_TEST_RUNNING = 1
-YAML_TEST_PASSED = 2
-YAML_TEST_FAILED = 3
-YAML_TEST_WAITING = 4  # its game needs an APWorld nobody uploaded yet
-
-
-class LobbyYamlTest(db.Entity):
-    id = PrimaryKey(int, auto=True)
-    yaml = Required(LobbyYaml, unique=True)
-    state = Required(int, default=YAML_TEST_QUEUED)
-    fingerprint = Required(str)  # what was tested: the YAML and the APWorlds for its games
-    error = Optional(LongStr, nullable=True)
-    updated_at = Required(datetime, default=lambda: utcnow())
-
-
-class LobbyApworld(db.Entity):
-    id = PrimaryKey(int, auto=True)
-    lobby = Required(Lobby, index=True)
-    yaml = Required(LobbyYaml)
-    game_name = Required(str, index=True)
-    original_filename = Required(str)
-    storage_path = Required(str)
-    file_size = Required(int, default=0)
-    world_version = Optional(str, nullable=True) # extracted from archipelago.json in the apworld
-    uploaded_at = Required(datetime, default=lambda: utcnow())
-
-
-class LobbyApworldRequest(db.Entity):
-    id = PrimaryKey(int, auto=True)
-    lobby = Required(Lobby, index=True)
-    yaml = Required(LobbyYaml, index=True)
-    requester = Required(LobbyPlayer, index=True)
-    game_name = Required(str, index=True)
-    original_filename = Required(str)
-    storage_path = Required(str)
-    file_size = Required(int, default=0)
-    world_version = Optional(str, nullable=True)
-    submitted_at = Required(datetime, default=lambda: utcnow())
-
-
-class LobbyMessage(db.Entity):
-    id = PrimaryKey(int, auto=True)
-    lobby = Required(Lobby, index=True)
-    player = Optional(LobbyPlayer)  # null = system message
-    sender_name = Required(str)
-    content = Required(str)
-    sent_at = Required(datetime, default=lambda: utcnow())
 
 
 # Apworld submissions, tested in the apworld tester container (see WebHostLib/apworld_tester.py)
@@ -287,3 +139,88 @@ class GameTag(db.Entity):
     nsfw = Required(bool, default=False)
     updated_by = Optional(str, nullable=True)
     updated_at = Required(datetime, default=lambda: utcnow())
+
+
+class GameLobby(db.Entity):
+    id = PrimaryKey(UUID, default=uuid4)
+    title = Required(str)
+    host = Required(UUID, index=True)
+    password_hash = Optional(str)
+    listed = Required(bool, default=True)
+    state = Required(str, default="open", index=True)
+    settings = Required(LongStr, default="{}")
+    revision = Required(int, default=0, optimistic=False)
+    created_at = Required(datetime, default=lambda: utcnow(), index=True)
+    active_at = Required(datetime, default=lambda: utcnow(), index=True, optimistic=False)
+    generation_id = Optional(UUID, nullable=True)
+    generation_error = Optional(LongStr, nullable=True)
+    seed = Optional(Seed)
+    room = Optional(Room)
+    members = Set('LobbyMember', cascade_delete=True)
+    entries = Set('LobbyEntry', cascade_delete=True)
+    world_files = Set('LobbyWorldFile', cascade_delete=True)
+    chat = Set('LobbyChat', cascade_delete=True)
+
+
+class LobbyMember(db.Entity):
+    id = PrimaryKey(int, auto=True)
+    lobby = Required(GameLobby, index=True)
+    session_id = Required(UUID, index=True)
+    name = Required(str)
+    ready = Required(bool, default=False)
+    banned = Required(bool, default=False)
+    joined_at = Required(datetime, default=lambda: utcnow())
+    seen_at = Required(datetime, default=lambda: utcnow(), optimistic=False)
+    entries = Set('LobbyEntry')
+    world_files = Set('LobbyWorldFile')
+    chat = Set('LobbyChat')
+
+
+class LobbyEntry(db.Entity):
+    id = PrimaryKey(int, auto=True)
+    lobby = Required(GameLobby, index=True)
+    member = Required(LobbyMember, index=True)
+    filename = Required(str)
+    slot_name = Required(str)
+    games = Required(str)
+    content = Required(bytes, lazy=True)
+    source = Required(str, default="upload")
+    created_at = Required(datetime, default=lambda: utcnow())
+    updated_at = Required(datetime, default=lambda: utcnow())
+    check = Optional('LobbyCheck', cascade_delete=True)
+
+
+class LobbyWorldFile(db.Entity):
+    id = PrimaryKey(int, auto=True)
+    lobby = Required(GameLobby, index=True)
+    member = Required(LobbyMember, index=True)
+    for_everyone = Required(bool, default=False)
+    game = Required(str, index=True)
+    version = Optional(str, nullable=True)
+    filename = Required(str)
+    path = Required(str)
+    size = Required(int)
+    sha256 = Required(str)
+    status = Required(str, default="approved")
+    created_at = Required(datetime, default=lambda: utcnow())
+
+
+class LobbyCheck(db.Entity):
+    id = PrimaryKey(int, auto=True)
+    entry = Required(LobbyEntry, unique=True)
+    state = Required(str, default="queued", index=True)
+    fingerprint = Required(str)
+    attempts = Required(int, default=0)
+    message = Optional(LongStr, nullable=True)
+    log = Optional(LongStr, nullable=True, lazy=True)
+    updated_at = Required(datetime, default=lambda: utcnow())
+
+
+class LobbyChat(db.Entity):
+    id = PrimaryKey(int, auto=True)
+    lobby = Required(GameLobby, index=True)
+    member = Optional(LobbyMember)
+    author = Required(str)
+    body = Required(str)
+    deleted = Required(bool, default=False)
+    created_at = Required(datetime, default=lambda: utcnow(), index=True)
