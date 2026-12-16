@@ -25,7 +25,7 @@
             {% for patch in room.seed.slots|list|sort(attribute="player_id") %}
                 <tr>
                     <td>{{ patch.player_id }}</td>
-                    <td data-tooltip="Connect via Game Client"><a href="sllk://{{ patch.player_name | urlencode }}@{{ config['HOST_ADDRESS'] }}:{{ room.last_port }}?game={{ patch.game | urlencode }}&room={{ room.id | suuid }}">{{ patch.player_name }}</a></td>
+                    <td data-tooltip="Connect via Game Client"><a href="sllk://{{ patch.player_name | urlencode }}@{{ room_host(room) }}:{{ room.last_port }}?game={{ patch.game | urlencode }}&room={{ room.id | suuid }}">{{ patch.player_name }}</a></td>
                     <td>{{ patch.game }}</td>
                     {% set version = world_versions.get(patch.game) %}
                     <td>
@@ -53,13 +53,13 @@
                             {% endif %}
                         {% else %}
                             {% if patch.game == "Jigsaw" %}
-                            <a href="https://jigsaw-ap.netlify.app/?hostport={{ config['HOST_ADDRESS'] }}:{{ room.last_port }}&name={{ patch.player_name | e}}" target="_blank" rel="noopener noreferrer">
+                            <a href="https://jigsaw-ap.netlify.app/?hostport={{ room_host(room) }}:{{ room.last_port }}&name={{ patch.player_name | e}}" target="_blank" rel="noopener noreferrer">
                                 Open game on jigsaw-ap.netlify.app</a>
                             {% elif patch.game == "Isles of Trials" %}
-                            <a href="https://www.chromanyan.page/islestrialsap/?Protocol=://{{ patch.player_name | urlencode }}:@{{ config['HOST_ADDRESS'] }}:{{ room.last_port }}&amp;auto=True" target="_blank" rel="noopener noreferrer">
+                            <a href="https://www.chromanyan.page/islestrialsap/?Protocol=://{{ patch.player_name | urlencode }}:@{{ room_host(room) }}:{{ room.last_port }}&amp;auto=True" target="_blank" rel="noopener noreferrer">
                                 Join room via chromanyan.page</a>
                             {% elif patch.game == "Build a Jetpack" %}
-                            <a href="https://www.chromanyan.page/buildajetpackap/?Protocol=://{{ patch.player_name | urlencode }}:@{{ config['HOST_ADDRESS'] }}:{{ room.last_port }}&amp;auto=True" target="_blank" rel="noopener noreferrer">
+                            <a href="https://www.chromanyan.page/buildajetpackap/?Protocol=://{{ patch.player_name | urlencode }}:@{{ room_host(room) }}:{{ room.last_port }}&amp;auto=True" target="_blank" rel="noopener noreferrer">
                                 Join room via chromanyan.page</a>
                             {% elif patch.game == "Candy Box 2" %}
                             <a href="https://candybox2-ap.vicr123.com" target="_blank" rel="noopener noreferrer">
@@ -74,10 +74,10 @@
                             <a href="https://apworlds.com/wordipelago" target="_blank" rel="noopener noreferrer">
                                 Join game on apworlds.com/wordipelago</a> 
                             {% elif patch.game == "Yacht Dice" %}
-                            <a href="https://yacht-dice-ap.netlify.app/?hostport={{ config['HOST_ADDRESS'] }}:{{ room.last_port }}&name={{ patch.player_name | e}}&go=LS" target="_blank" rel="noopener noreferrer">
+                            <a href="https://yacht-dice-ap.netlify.app/?hostport={{ room_host(room) }}:{{ room.last_port }}&name={{ patch.player_name | e}}&go=LS" target="_blank" rel="noopener noreferrer">
                                 Join game on yacht-dice-ap.netlify.app</a>         
                             {% elif patch.game == "Archipelaballs" %}
-                            <a href="https://archipelaballs.shinten.moe/?host={{ config['HOST_ADDRESS'] }}:{{ room.last_port }}&slot={{ patch.player_name | e}}" target="_blank" rel="noopener noreferrer">
+                            <a href="https://archipelaballs.shinten.moe/?host={{ room_host(room) }}:{{ room.last_port }}&slot={{ patch.player_name | e}}" target="_blank" rel="noopener noreferrer">
                                 Join game on archipelaballs.shinten.moe</a>                             
                             {% else %}
                                 No file to download for this game.

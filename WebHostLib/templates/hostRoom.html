@@ -8,10 +8,10 @@
     <meta property="og:type" content="website" />
     {% if room.seed.slots|length < 2 %}
     <meta property="og:description" content="{{ room.seed.slots|length }} Player World
-    {% if room.last_port != -1 %}running on {{ config['HOST_ADDRESS'] }} with port {{ room.last_port }}{% endif %}">
+    {% if room.last_port != -1 %}running on {{ room_host(room) }} with port {{ room.last_port }}{% endif %}">
     {% else %}
     <meta property="og:description" content="{{ room.seed.slots|length }} Players Multiworld
-    {% if room.last_port != -1 %}running on {{ config['HOST_ADDRESS'] }} with port {{ room.last_port }}{% endif %}">
+    {% if room.last_port != -1 %}running on {{ room_host(room) }} with port {{ room.last_port }}{% endif %}">
     {% endif %}
     <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename="styles/hostRoom.css") }}"/>
     <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename="styles/snackbar.css") }}"/>
@@ -41,10 +41,10 @@
             The most likely failure reason is that the multiworld is too old to be loaded now.
         {% elif room.last_port %}
             You can connect to this room by using <span class="interactive"
-            data-tooltip="This means address/ip is {{ config['HOST_ADDRESS'] }} and port is {{ room.last_port }}.">
-            '/connect {{ config['HOST_ADDRESS'] }}:{{ room.last_port }}'
+            data-tooltip="This means address/ip is {{ room_host(room) }} and port is {{ room.last_port }}.">
+            '/connect {{ room_host(room) }}:{{ room.last_port }}'
             </span>
-            <a onclick='copyRoomToClipboard("{{ config.HOST_ADDRESS }}","{{ room.last_port }}")' href="#">(click here to copy)</a>
+            <a onclick='copyRoomToClipboard("{{ room_host(room) }}","{{ room.last_port }}")' href="#">(click here to copy)</a>
             in the <a href="{{ url_for("tutorial_landing")}}">client</a>.<br>
             <br />
         {% endif %}

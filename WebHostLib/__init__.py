@@ -1,4 +1,5 @@
 import base64
+import datetime
 import os
 import socket
 import typing
@@ -73,6 +74,9 @@ app.config["CACHE_TYPE"] = "SimpleCache"
 app.config["CACHE_DEFAULT_TIMEOUT"] = 300  # 5 minutes default
 app.config["CACHE_KEY_PREFIX"] = "multiworld_"
 app.config["HOST_ADDRESS"] = ""
+# Rooms made before HOST_ADDRESS_SINCE (UTC, ISO format) keep showing LEGACY_HOST_ADDRESS, the domain their players know.
+app.config["LEGACY_HOST_ADDRESS"] = ""
+app.config["HOST_ADDRESS_SINCE"] = ""
 app.config["ASSET_RIGHTS"] = False
 app.config["MONITORING_ADMIN_TOKEN"] = None  # Admin token for monitoring API endpoints
 
@@ -205,3 +209,15 @@ def register() -> None:
 
     from . import api
     app.register_blueprint(api.api_endpoints)
+
+
+@app.template_global()
+def room_host(room) -> str:
+    """The address players connect to for this room."""
+    legacy, since = app.config["LEGACY_HOST_ADDRESS"], app.config["HOST_ADDRESS_SINCE"]
+    if legacy and since:
+        if isinstance(since, str):
+            since = datetime.datetime.fromisoformat(since)
+        if room.creation_time < since.replace(tzinfo=None):
+            return legacy
+    return app.config["HOST_ADDRESS"]
