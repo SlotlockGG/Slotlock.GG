@@ -339,3 +339,28 @@ input[type="range"]:focus::-ms-fill-upper {
     overflow-x: clip;
   }
 }
+
+.domain-move-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 16px;
+  background: #0b2135;
+  border-bottom: 1px solid #6cc8d2;
+  color: #e8eef4;
+  font-size: 15px;
+  text-align: center;
+}
+.domain-move-button {
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: #6cc8d2;
+  color: #05131f !important;
+  font-weight: 500;
+  text-decoration: none;
+}
+.domain-move-bar[hidden] { display: none; }
+.domain-move-note { margin-top: 10px; }
+.on-old-domain .domain-move-note { display: none; }

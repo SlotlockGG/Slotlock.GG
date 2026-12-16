@@ -31,6 +31,10 @@
             <h1>User Content</h1>
             Below is a list of all the content you have generated on this site. Rooms and seeds are listed separately.<br/>
             Sessions can be saved or synced across devices using the <a href="{{url_for('show_session')}}">Sessions Page.</a>
+            {% if domain_move.enabled %}
+                <p class="domain-move-note">Used {{ domain_move.old_host }} before?
+                    <a href="{{ url_for('move_domain') }}">Bring your rooms, games and lobbies over</a> in one click.</p>
+            {% endif %}
 
             <h2>Your Lobbies</h2>
             {% if lobbies %}

@@ -22,6 +22,19 @@
 </head>
 <body>
     <main>
+        {% if domain_move.enabled %}
+            <div class="domain-move-bar" id="domain-move-bar" hidden>
+                <span>Slotlock.GG has a new home: <strong>{{ domain_move.new_host }}</strong>. Your rooms keep working here.</span>
+                <a class="domain-move-button" href="{{ url_for('move_domain') }}">Move my rooms, games and lobbies there</a>
+            </div>
+            <script>
+                (() => {
+                    const onOld = location.hostname.toLowerCase().replace(/^www\./, '') === {{ domain_move.old_host | tojson }};
+                    document.documentElement.classList.toggle('on-old-domain', onOld);
+                    document.getElementById('domain-move-bar').hidden = !onOld;
+                })();
+            </script>
+        {% endif %}
         {% with messages = get_flashed_messages() %}
             {% if messages %}
                 <div>
