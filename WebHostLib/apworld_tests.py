@@ -10,7 +10,7 @@ import secrets
 import zipfile
 from datetime import timedelta
 from functools import wraps
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 from uuid import UUID
 
 import requests
@@ -249,6 +249,10 @@ def admin_login():
         return render_template("adminMessage.html", title="Admin sign-in is not set up",
                                message="Set DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET and ADMIN_DISCORD_IDS in the "
                                        "website's config file to use the admin pages."), 503
+    callback_host = urlparse(_redirect_uri()).netloc
+    if callback_host and callback_host.lower() != request.host.lower():
+        # Discord sends people back to the callback's domain, so the sign-in has to start there to share its cookie.
+        return redirect(f"https://{callback_host}{request.full_path.rstrip('?')}")
     state = secrets.token_urlsafe(24)
     session["discord_oauth_state"] = state
     next_path = request.args.get("next", "")

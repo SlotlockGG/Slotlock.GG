@@ -106,6 +106,17 @@ class TestApworldSubmissions(TestBase):
         with db_session:
             self.assertEqual(ApworldSubmission.select().count(), 0)
 
+    def test_sign_in_starts_on_the_callback_domain(self) -> None:
+        saved = self.app.config["DISCORD_REDIRECT_URI"]
+        self.app.config["DISCORD_REDIRECT_URI"] = "https://slotlock.gg/admin/discord/callback"
+        try:
+            old = self.client.get("/admin/login?next=/admin/apworlds", base_url="https://slotlockgg.com")
+            self.assertEqual(old.headers["Location"], "https://slotlock.gg/admin/login?next=/admin/apworlds")
+            new = self.client.get("/admin/login", base_url="https://slotlock.gg")
+            self.assertTrue(new.headers["Location"].startswith("https://discord.com/oauth2/authorize?"))
+        finally:
+            self.app.config["DISCORD_REDIRECT_URI"] = saved
+
     def test_discord_sign_in(self) -> None:
         login = self.client.get("/admin/login")
         self.assertEqual(login.status_code, 302)
