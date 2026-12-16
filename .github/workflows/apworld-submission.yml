@@ -19,7 +19,7 @@ on:
       site:
         description: The website the apworld comes from and the results go to
         required: true
-        default: https://slotlockgg.com
+        default: https://slotlock.gg
       tester_args:
         description: Arguments for the tester (run counts, failure limits)
         required: false

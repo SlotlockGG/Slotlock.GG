@@ -214,11 +214,11 @@ data files will usually contain the connection info within these files, when hos
 information needs to be entered manually, it is usually comprised of four different sections.
 
 * `Server`, `Server Name` or `Host Name` are all used interchangeably as the domain or IP address of the server. If the
-game is being hosted on the main Slotlock.GG website this will be `slotlockgg.com`. If the game is being hosted on your
+game is being hosted on the main Slotlock.GG website this will be `slotlock.gg`. If the game is being hosted on your
 own local machine `localhost` will work. If the game is being hosted on another person's computer then you enter that
 person's public IP address.
 * `Port` is which port on the domain or IP address the game is being hosted on. On the website room pages, this is
-displayed as `slotlockgg.com:<port>`. Most clients will accept that information being entered directly as is. If the
+displayed as `slotlock.gg:<port>`. Most clients will accept that information being entered directly as is. If the
 information needs to be entered separately, then the port is the sequence of numbers after the `:`, and the `:` does
 not need to be entered. If a game is being hosted from the `SlotlockServer.exe`, this will default to `38281` but may
 be changed in the `host.yaml`.

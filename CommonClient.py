@@ -1233,7 +1233,7 @@ def handle_url_arg(args: "argparse.Namespace",
     if url.scheme != "archipelago" and url.scheme != "sllk":
         if not parser:
             parser = get_base_parser()
-        parser.error(f"bad url, found {args.url}, expected url in form of archipelago://slotlockgg.com:38281 or sllk://slotlockgg.com:38281")
+        parser.error(f"bad url, found {args.url}, expected url in form of archipelago://slotlock.gg:38281 or sllk://slotlock.gg:38281")
         return args
 
     args.url = url

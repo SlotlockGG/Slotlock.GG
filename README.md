@@ -15,12 +15,12 @@ Slotlock.GG is a modified version of [Archipelago](https://github.com/Archipelag
 ## Games
 
 Slotlock.GG bundles over 100 games. The full list, with setup guides, is on
-[slotlockgg.com/games](https://slotlockgg.com/games). The bundled games come from:
+[slotlock.gg/games](https://slotlock.gg/games). The bundled games come from:
 
 * The games that ship with [Archipelago](https://github.com/ArchipelagoMW/Archipelago) 0.6.8 (MIT licensed), except
   A Link to the Past, Lufia II Ancient Cave, MegaMan Battle Network 3, Ocarina of Time, Secret of Evermore, The Legend
   of Zelda and Yoshi's Island.
-* Community worlds submitted on [slotlockgg.com](https://slotlockgg.com/apworlds/submit), tested with the Archipelago
+* Community worlds submitted on [slotlock.gg](https://slotlock.gg/apworlds/submit), tested with the Archipelago
   Index's checks and picked by the Slotlock.GG team, including Gravity Circuit (MuratDev's Implementation), Neon White,
   Ship of Harkinian and SlotLock.
 
@@ -72,4 +72,4 @@ To contribute to Slotlock.GG, including the WebHost, core program, or by adding 
 
 ## FAQ
 
-For Frequently asked questions, please see the website's [FAQ Page](https://slotlockgg.com/faq/en/).
+For Frequently asked questions, please see the website's [FAQ Page](https://slotlock.gg/faq/en/).
