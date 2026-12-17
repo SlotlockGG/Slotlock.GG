@@ -209,10 +209,23 @@ def progress(room: Room) -> tuple[dict[str, Any], dict[str, Any], str]:
         # inventory, which the rebuilt world has already
         for slot in multidata["locations"]:
             received += [[item[0], slot] for item in sent.get((0, slot, True), ())]
-    data = {"seed_name": multidata["seed_name"], "slots": slots, "received": received}
+    games = sorted({info.game for info in multidata["slot_info"].values()})
+    data = {"seed_name": multidata["seed_name"], "slots": slots, "received": received,
+            "games": games, "world_folders": _world_folders(games)}
     fingerprint = hashlib.sha256(json.dumps([[slots[slot]["checked"] for slot in sorted(slots)],
                                              sorted(map(tuple, received))]).encode()).hexdigest()
     return multidata, data, fingerprint
+
+
+def _world_folders(games: list[str]) -> list[str]:
+    """The folders of the website's worlds for these games, so the replay loads only those."""
+    from worlds.AutoWorld import AutoWorldRegister
+    folders = set()
+    for game in games:
+        parts = getattr(AutoWorldRegister.world_types.get(game), "__module__", "").split(".")
+        if len(parts) >= 2 and parts[0] == "worlds":
+            folders.add(parts[1])
+    return sorted(folders)
 
 
 def _run(config: dict[str, Any], seed_id: UUID, data: dict[str, Any], fingerprint: str) -> None:

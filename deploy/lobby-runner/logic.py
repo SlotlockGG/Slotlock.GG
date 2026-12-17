@@ -24,8 +24,40 @@ class _Stop(Exception):
     """Raised when the replay reaches the item placement, which the tracker doesn't need."""
 
 
+def load_only(games: set[str], folders: set[str]) -> None:
+    """Loads only the worlds of these games (and uploaded APWorlds), which saves most of the memory and time: a
+    replay needs a room's 25 games, not the website's 170. A world folder names its game in archipelago.json; for one
+    without, `folders` (from the website) says whether it's needed."""
+    import zipfile
+    import worlds
+
+    def game_of(source: Any) -> str | None:
+        try:
+            if source.is_zip:
+                with zipfile.ZipFile(source.resolved_path) as archive:
+                    manifest = next((name for name in archive.namelist()
+                                     if name.count("/") <= 1 and name.endswith("archipelago.json")), None)
+                    return json.loads(archive.read(manifest)).get("game") if manifest else None
+            with open(os.path.join(source.resolved_path, "archipelago.json"), encoding="utf-8") as file:
+                return json.load(file).get("game")
+        except (OSError, ValueError, KeyError, zipfile.BadZipFile):
+            return None
+
+    kept = []
+    for source in worlds.world_sources:
+        folder = os.path.splitext(os.path.basename(source.path))[0]
+        if not source.relative or folder == "generic" or folder in folders:
+            kept.append(source)  # uploaded APWorlds, the core world every game needs, and the room's own
+            continue
+        if game_of(source) in games:
+            kept.append(source)
+    worlds.world_sources[:] = kept
+
+
 def rebuild(work: str, data: dict[str, Any]) -> Any:
     """The MultiWorld of the generation, as it was right before items were placed."""
+    if data.get("games") and not os.environ.get("LOGIC_LOAD_ALL"):
+        load_only(set(data["games"]), set(data.get("world_folders", ())))
     import Generate
 
     output = os.path.join(work, "output")
@@ -137,7 +169,15 @@ def main() -> int:
         data = json.load(file)
     try:
         answer = reachable(rebuild(work, data), data)
+        if not answer.get("ok") and data.get("games") and not os.environ.get("LOGIC_LOAD_ALL"):
+            raise RuntimeError(answer.get("error"))
     except Exception as error:
+        if data.get("games") and not os.environ.get("LOGIC_LOAD_ALL"):
+            # Maybe a game wasn't found among the loaded worlds: try once more with every world loaded
+            traceback.print_exc()
+            print("Trying again with every world loaded.", flush=True)
+            os.environ["LOGIC_LOAD_ALL"] = "1"
+            os.execv(sys.executable, [sys.executable, *sys.argv])
         traceback.print_exc()
         answer = {"ok": False, "error": f"The world couldn't be rebuilt: {type(error).__name__}: {error}"}
     with open(answer_path, "w", encoding="utf-8") as file:
