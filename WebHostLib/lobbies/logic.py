@@ -1,0 +1,363 @@
+"""The logic tracker: for a room generated on the website, which unchecked locations each slot can reach right now.
+
+When the website generates a game (in a lobby or on the Generate page), what went into it is kept: the seed number,
+the YAMLs, APWorlds and settings, or the website's rolled options, plus a snapshot of the game code of that moment
+(hard links, so it costs next to no space). The tracker replays that generation in the lobby runner, without network,
+up to the point where items are placed (deploy/lobby-runner/logic.py), and checks the room's current progress against
+the rebuilt rules. Only the room's owner can see it. Race games can't be replayed, so they have none.
+
+Layout of the folder: seeds/<seed id>/ (one generation), worlds/<sha256>.apworld (uploaded APWorlds, shared),
+code/<version>/ (game code snapshots, shared).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import os
+import shutil
+import threading
+import time
+from datetime import timedelta
+from typing import Any
+from uuid import UUID
+
+from flask import abort, jsonify, render_template, request, session
+from pony.orm import db_session
+
+from Utils import local_path, restricted_loads, utcnow
+from . import runner
+from .. import app
+from ..models import Room, Seed
+
+logger = logging.getLogger("lobby_logic")
+
+INPUTS = "inputs.json"
+RESULT = "result.json"
+MIN_SECONDS_BETWEEN_RUNS = 45
+UNUSED_KEPT = timedelta(days=1)  # inputs of a generation that never became a seed
+
+_running: dict[UUID, float] = {}  # seed id -> when its run started
+_finished_at: dict[UUID, float] = {}
+_lock = threading.Lock()
+_store_lock = threading.Lock()  # saving inputs and cleaning up never overlap
+_STARTED = int(time.time())
+
+
+def base() -> str:
+    return app.config.get("LOBBY_LOGIC_PATH") or os.path.join(os.path.dirname(app.config["LOBBY_FILES_PATH"]),
+                                                              "lobby_logic")
+
+
+def folder(seed_id: UUID) -> str:
+    return os.path.join(base(), "seeds", str(seed_id))
+
+
+def _world_path(sha256: str) -> str:
+    return os.path.join(base(), "worlds", f"{sha256}.apworld")
+
+
+def _code_path(version: str) -> str:
+    return os.path.join(base(), "code", version)
+
+
+def code_version() -> str:
+    """The running code: its git commit, plus when this process started, since files can change between commits."""
+    git = local_path(".git")
+    commit = "nogit"
+    try:
+        with open(os.path.join(git, "HEAD"), encoding="utf-8") as file:
+            head = file.read().strip()
+        if head.startswith("ref: "):
+            ref = head[5:]
+            try:
+                with open(os.path.join(git, *ref.split("/")), encoding="utf-8") as file:
+                    commit = file.read().strip()
+            except OSError:
+                with open(os.path.join(git, "packed-refs"), encoding="utf-8") as file:
+                    commit = next((line.split()[0] for line in file if line.rstrip().endswith(" " + ref)), "nogit")
+        else:
+            commit = head
+    except OSError:
+        pass
+    return f"{commit[:12]}-{_STARTED}"
+
+
+def _snapshot_code() -> str:
+    """A snapshot of the game code as it is now, made once per version."""
+    version = code_version()
+    target = _code_path(version)
+    if not os.path.isdir(target):
+        partial = target + ".partial"
+        shutil.rmtree(partial, ignore_errors=True)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        runner._copy_code(partial, set())
+        os.replace(partial, target)
+    return version
+
+
+def _sha256(path: str) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as file:
+        for block in iter(lambda: file.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def save_inputs(seed_id: UUID, *, seed: int, meta: dict[str, Any], meta_yaml: str = "",
+                yamls: dict[str, bytes] | None = None, world_files: list[tuple[str, str]] | None = None,
+                replaced_games: set[str] | frozenset[str] = frozenset(), rolled_options: bytes | None = None) -> None:
+    """Keeps what a generation used, so the tracker can replay it. `yamls` with `world_files` for a generation in the
+    lobby runner, `rolled_options` for one by the website's own generator."""
+    with _store_lock:
+        _save_inputs(seed_id, seed, meta, meta_yaml, yamls, world_files, replaced_games, rolled_options)
+
+
+def _save_inputs(seed_id: UUID, seed: int, meta: dict[str, Any], meta_yaml: str, yamls: dict[str, bytes] | None,
+                 world_files: list[tuple[str, str]] | None, replaced_games: set[str] | frozenset[str],
+                 rolled_options: bytes | None) -> None:
+    version = _snapshot_code()
+    worlds = []
+    for module, path in world_files or []:
+        sha256 = _sha256(path)
+        stored = _world_path(sha256)
+        if not os.path.exists(stored):
+            os.makedirs(os.path.dirname(stored), exist_ok=True)
+            try:
+                os.link(path, stored)  # survives the lobby's own files being deleted
+            except OSError:
+                shutil.copyfile(path, stored)
+        worlds.append([module, sha256])
+
+    target = folder(seed_id)
+    partial = target + ".partial"
+    shutil.rmtree(partial, ignore_errors=True)
+    os.makedirs(os.path.join(partial, "Players"))
+    try:
+        for name, content in (yamls or {}).items():
+            with open(os.path.join(partial, "Players", name), "wb") as file:
+                file.write(content)
+        if rolled_options is not None:
+            with open(os.path.join(partial, "rolled_options.pickle"), "wb") as file:
+                file.write(rolled_options)
+        with open(os.path.join(partial, INPUTS), "w", encoding="utf-8") as file:
+            json.dump({"mode": "rolled" if rolled_options is not None else "yamls", "seed": seed, "meta": meta,
+                       "meta_yaml": meta_yaml, "replaced_games": sorted(replaced_games), "worlds": worlds,
+                       "code": version}, file)
+        shutil.rmtree(target, ignore_errors=True)
+        os.replace(partial, target)
+    except Exception:
+        shutil.rmtree(partial, ignore_errors=True)
+        raise
+
+
+def keep(seed_id: UUID, **inputs: Any) -> None:
+    """save_inputs, but a failure only costs the game its tracker."""
+    try:
+        save_inputs(seed_id, **inputs)
+    except Exception:
+        logger.exception("Couldn't keep the generation's inputs for the logic tracker")
+        discard(seed_id)
+
+
+def discard(seed_id: UUID) -> None:
+    shutil.rmtree(folder(seed_id), ignore_errors=True)
+
+
+def _read_json(path: str) -> dict[str, Any] | None:
+    try:
+        with open(path, encoding="utf-8") as file:
+            return json.load(file)
+    except (OSError, ValueError):
+        return None
+
+
+def _race(seed: Seed) -> bool:
+    try:
+        return bool(json.loads(seed.meta).get("race"))
+    except ValueError:
+        return False
+
+
+def available(room: Room) -> bool:
+    return (runner.enabled(app.config) and not _race(room.seed)
+            and os.path.exists(os.path.join(folder(room.seed.id), INPUTS)))
+
+
+def progress(room: Room) -> tuple[dict[str, Any], dict[str, Any], str]:
+    """The room's multidata, the replay's view of its progress, and a fingerprint of that progress."""
+    from MultiServer import Context
+    multidata = Context.decompress(room.seed.multidata)
+    try:
+        save = restricted_loads(room.multisave) if room.multisave else {}
+    except Exception:
+        save = {}
+    checks = save.get("location_checks", {})
+    sent = save.get("received_items")
+    members = {slot: tuple(info.group_members) for slot, info in multidata["slot_info"].items()
+               if info.group_members}
+    slots, received = {}, []
+    for slot, locations in multidata["locations"].items():
+        checked = sorted(location for location in checks.get((0, slot), ()) if location in locations)
+        slots[str(slot)] = {"locations": sorted(locations), "checked": checked}
+        if sent is None:  # a save from before the server kept them: go by the checked locations instead
+            for location in checked:
+                item, receiver = locations[location][0], locations[location][1]
+                received += [[item, player] for player in members.get(receiver, (receiver,))]
+    if sent is not None:
+        # Everything the server handed out, including !getitem and item link copies, but not the starting
+        # inventory, which the rebuilt world has already
+        for slot in multidata["locations"]:
+            received += [[item[0], slot] for item in sent.get((0, slot, True), ())]
+    data = {"seed_name": multidata["seed_name"], "slots": slots, "received": received}
+    fingerprint = hashlib.sha256(json.dumps([[slots[slot]["checked"] for slot in sorted(slots)],
+                                             sorted(map(tuple, received))]).encode()).hexdigest()
+    return multidata, data, fingerprint
+
+
+def _run(config: dict[str, Any], seed_id: UUID, data: dict[str, Any], fingerprint: str) -> None:
+    try:
+        seed_folder = folder(seed_id)
+        inputs = _read_json(os.path.join(seed_folder, INPUTS))
+        if inputs is None:
+            return
+        players = os.path.join(seed_folder, "Players")
+        yamls = {}
+        for name in sorted(os.listdir(players)):
+            with open(os.path.join(players, name), "rb") as file:
+                yamls[name] = file.read()
+        extra = {"logic_input.json": json.dumps({**data, "mode": inputs["mode"], "seed": inputs["seed"],
+                                                 "meta": inputs["meta"]}).encode()}
+        rolled = os.path.join(seed_folder, "rolled_options.pickle")
+        if os.path.exists(rolled):
+            with open(rolled, "rb") as file:
+                extra["rolled_options.pickle"] = file.read()
+        code = _code_path(inputs.get("code", ""))
+        job = runner.Run(yamls=yamls, kind="logic", meta=inputs["meta"], meta_yaml=inputs["meta_yaml"],
+                         world_files=[(module, _world_path(sha256)) for module, sha256 in inputs["worlds"]],
+                         replaced_games=set(inputs["replaced_games"]), extra_files=extra,
+                         code_root=code if inputs.get("code") and os.path.isdir(code) else None)
+        result = runner.run(config, job)
+        answer = None
+        if result.ok and result.archive:
+            try:
+                answer = json.loads(result.archive)
+            except ValueError:
+                answer = None
+        if answer is None:
+            if result.timed_out:
+                answer = {"ok": False, "error": "Rebuilding the world took too long."}
+            else:
+                answer = {"ok": False, "error": "The world couldn't be rebuilt."}
+            logger.warning("Logic run for %s failed:\n%s", seed_id, result.log[-5000:])
+        elif not answer.get("ok"):
+            logger.warning("Logic run for %s: %s\n%s", seed_id, answer.get("error"), result.log[-5000:])
+        if os.path.isdir(seed_folder):
+            with open(os.path.join(seed_folder, RESULT), "w", encoding="utf-8") as file:
+                json.dump({"fingerprint": fingerprint, "at": utcnow().isoformat(), "answer": answer}, file)
+    except Exception:
+        logger.exception("Logic run for %s failed", seed_id)
+    finally:
+        with _lock:
+            _running.pop(seed_id, None)
+            _finished_at[seed_id] = time.monotonic()
+
+
+def _start(seed_id: UUID, data: dict[str, Any], fingerprint: str, forced: bool) -> bool:
+    with _lock:
+        if seed_id in _running:
+            return False
+        since = time.monotonic() - _finished_at.get(seed_id, float("-inf"))
+        if not forced and since < MIN_SECONDS_BETWEEN_RUNS:
+            return False
+        if forced and since < 10:
+            return False
+        _running[seed_id] = time.monotonic()
+    threading.Thread(target=_run, args=(app.config, seed_id, data, fingerprint),
+                     name="lobby-logic", daemon=True).start()
+    return True
+
+
+def status(room: Room, refresh: bool = False) -> dict[str, Any]:
+    multidata, data, fingerprint = progress(room)
+    seed_id = room.seed.id
+    stored = _read_json(os.path.join(folder(seed_id), RESULT))
+    stale = stored is None or stored.get("fingerprint") != fingerprint
+    if stale or refresh:
+        _start(seed_id, data, fingerprint, forced=refresh)
+    with _lock:
+        working = seed_id in _running
+    answer = (stored or {}).get("answer") or {}
+    slots = []
+    for slot, info in sorted(multidata["slot_info"].items()):
+        if str(slot) not in data["slots"]:
+            continue  # item link groups have no locations
+        progress_of = data["slots"][str(slot)]
+        found = (answer.get("slots") or {}).get(str(slot)) or {}
+        slots.append({"slot": slot, "name": info.name, "game": info.game,
+                      "checked": len(progress_of["checked"]), "total": len(progress_of["locations"]),
+                      "in_logic": found.get("in_logic"), "out_of_logic": found.get("out_of_logic"),
+                      "goal": found.get("goal")})
+    return {"working": working, "stale": stale, "at": (stored or {}).get("at"),
+            "error": None if not stored or answer.get("ok") else answer.get("error"), "slots": slots}
+
+
+def _host_room(room_id: UUID) -> Room:
+    room = Room.get(id=room_id)
+    if room is None or room.owner != session.get("_id") or not available(room):
+        abort(404)
+    return room
+
+
+@app.route("/room/<suuid:room_id>/logic")
+def room_logic(room_id: UUID) -> str:
+    room = _host_room(room_id)
+    return render_template("lobbies/logic.html", room=room)
+
+
+@app.get("/api/rooms/<suuid:room_id>/logic")
+def api_room_logic(room_id: UUID) -> Any:
+    return jsonify(status(_host_room(room_id)))
+
+
+@app.post("/api/rooms/<suuid:room_id>/logic")
+def api_room_logic_refresh(room_id: UUID) -> Any:
+    if request.headers.get("X-Lobby") != "1":  # only the page's own script, not a form on another site
+        return jsonify(error="Missing X-Lobby header."), 400
+    return jsonify(status(_host_room(room_id), refresh=True))
+
+
+def clean_up() -> None:
+    """Keeps a generation's inputs for as long as its seed exists. Shared APWorlds and code snapshots go once no kept
+    generation needs them (the snapshot of the running code stays)."""
+    with _store_lock:
+        _clean_up()
+
+
+def _clean_up() -> None:
+    seeds = os.path.join(base(), "seeds")
+    used_worlds, used_code = set(), {code_version()}
+    for name in os.listdir(seeds) if os.path.isdir(seeds) else []:
+        path = os.path.join(seeds, name)
+        try:
+            seed_id = UUID(name.removesuffix(".partial"))
+        except ValueError:
+            continue
+        with db_session:
+            exists = Seed.exists(id=seed_id)
+        young = time.time() - os.path.getmtime(path) < UNUSED_KEPT.total_seconds()
+        if not exists and not young:
+            shutil.rmtree(path, ignore_errors=True)
+            continue
+        inputs = _read_json(os.path.join(path, INPUTS)) or {}
+        used_worlds.update(sha256 for _, sha256 in inputs.get("worlds", []))
+        if inputs.get("code"):
+            used_code.add(inputs["code"])
+    worlds = os.path.join(base(), "worlds")
+    for name in os.listdir(worlds) if os.path.isdir(worlds) else []:
+        if name.removesuffix(".apworld") not in used_worlds:
+            os.remove(os.path.join(worlds, name))
+    code = os.path.join(base(), "code")
+    for name in os.listdir(code) if os.path.isdir(code) else []:
+        if name not in used_code and not (name.endswith(".partial") and name[:-8] in used_code):
+            shutil.rmtree(os.path.join(code, name), ignore_errors=True)

@@ -29,7 +29,10 @@ class Run:
     replaced_games: set[str] = field(default_factory=set)
     meta: dict[str, Any] = field(default_factory=dict)
     meta_yaml: str = ""
-    kind: str = "check"
+    kind: str = "check"  # "check", "generation" or "logic"
+    seed: int | None = None
+    extra_files: dict[str, bytes] = field(default_factory=dict)  # more files for the work folder
+    code_root: str | None = None  # the game code to use, if not the website's current code
 
 
 @dataclass
@@ -97,7 +100,7 @@ def run(config: dict[str, Any], job: Run) -> Result:
 def _run_in(config: dict[str, Any], job: Run, folder: str, timeout: int) -> Result:
     code = os.path.join(folder, "ap")
     work = os.path.join(folder, "work")
-    _copy_code(code, _replaced_world_folders(job.replaced_games))
+    _copy_code(code, _replaced_world_folders(job.replaced_games), job.code_root)
     os.makedirs(os.path.join(work, "Players"))
     os.makedirs(os.path.join(work, "worlds"))
     os.makedirs(os.path.join(work, "output"))
@@ -111,14 +114,21 @@ def _run_in(config: dict[str, Any], job: Run, folder: str, timeout: int) -> Resu
             file.write(job.meta_yaml)
     with open(os.path.join(work, "host.yaml"), "w", encoding="utf-8") as file:
         yaml.safe_dump(_host_settings(job.meta), file)
+    for name, content in job.extra_files.items():
+        with open(os.path.join(work, name), "wb") as file:
+            file.write(content)
+    options = ["--mode", "logic" if job.kind == "logic" else "generate"]
+    if job.seed is not None:
+        options += ["--seed", str(job.seed)]
 
     runner = config.get("LOBBY_RUNNER", "off")
     if runner == "docker":
         command, name = _docker_command(config, job, code, work)
+        command += options
     else:
         python = sys.executable
         command = [python, os.path.join(code, "deploy", "lobby-runner", "run.py"),
-                   "--ap-root", code, "--work", work, "--python", python]
+                   "--ap-root", code, "--work", work, "--python", python, *options]
         name = None
     try:
         process = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout)
@@ -131,6 +141,12 @@ def _run_in(config: dict[str, Any], job: Run, folder: str, timeout: int) -> Resu
                       f"\nGeneration took longer than {minutes} minutes and was stopped.", timed_out=True)
     log = (process.stdout + process.stderr).decode("utf-8", "replace")
     output = os.path.join(work, "output")
+    if job.kind == "logic":
+        answer = os.path.join(output, "logic.json")
+        if process.returncode != 0 or not os.path.exists(answer):
+            return Result(False, None, log)
+        with open(answer, "rb") as file:
+            return Result(True, file.read(), log)
     archives = sorted(name for name in os.listdir(output) if name.startswith("AP_") and name.endswith(".zip"))
     if process.returncode != 0 or not archives:
         return Result(False, None, log)
@@ -139,7 +155,7 @@ def _run_in(config: dict[str, Any], job: Run, folder: str, timeout: int) -> Resu
 
 
 def _docker_command(config: dict[str, Any], job: Run, code: str, work: str) -> tuple[list[str], str]:
-    generation = job.kind == "generation"
+    generation = job.kind in ("generation", "logic")  # a logic run rebuilds a whole multiworld, so it gets as much
     venv = config.get("LOBBY_RUNNER_VENV") or sys.prefix
     python = os.path.join(venv, "bin", "python")
     name = f"slotlock-lobby-{job.kind}-{uuid.uuid4().hex[:12]}"
@@ -189,8 +205,8 @@ def _replaced_world_folders(games: set[str]) -> set[str]:
     return folders
 
 
-def _copy_code(target: str, skipped_worlds: set[str]) -> None:
-    root = local_path()
+def _copy_code(target: str, skipped_worlds: set[str], root: str | None = None) -> None:
+    root = root or local_path()
     os.makedirs(target)
     for entry in os.scandir(root):
         if entry.is_file() and (entry.name.endswith((".py", ".pyd", ".so")) or entry.name in CODE_FILES):

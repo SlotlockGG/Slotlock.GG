@@ -12,6 +12,8 @@ def main() -> int:
     parser.add_argument("--ap-root", required=True, help="the read-only generator code")
     parser.add_argument("--work", required=True, help="the run's writable folder")
     parser.add_argument("--python", default=sys.executable)
+    parser.add_argument("--mode", choices=("generate", "logic"), default="generate")
+    parser.add_argument("--seed", type=int, help="the seed number, so the game can be rebuilt for its logic tracker")
     args = parser.parse_args()
     work = os.path.abspath(args.work)
     home = os.path.join(work, "home")
@@ -34,11 +36,19 @@ def main() -> int:
     for name in sorted(os.listdir(uploads)):
         shutil.copyfile(os.path.join(uploads, name), os.path.join(world_dir, name))
 
+    if args.mode == "logic":
+        print("Rebuilding the game's world to work out what each slot can reach.", flush=True)
+        process = subprocess.run([args.python, os.path.join(args.ap_root, "deploy", "lobby-runner", "logic.py"),
+                                  "--work", work], cwd=work, env=env, stdin=subprocess.DEVNULL)
+        return process.returncode
+
     command = [args.python, os.path.join(args.ap_root, "Generate.py"),
                "--player_files_path", os.path.join(work, "Players"), "--outputpath", os.path.join(work, "output")]
     meta = os.path.join(work, "meta.yaml")
     if os.path.exists(meta):
         command += ["--meta_file_path", meta]
+    if args.seed is not None:
+        command += ["--seed", str(args.seed)]
     print(f"Generating {len(os.listdir(os.path.join(work, 'Players')))} YAML(s) "
           f"with {len(os.listdir(uploads))} uploaded APWorld(s).", flush=True)
     process = subprocess.run(command, cwd=work, env=env, stdin=subprocess.DEVNULL)

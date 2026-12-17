@@ -309,3 +309,14 @@
     .lb[data-tab="settings"] [data-pane~="settings"] { display: block; }
     .lb[data-tab="chat"] .lb-chat[data-pane~="chat"] { display: flex; }
 }
+
+/* Logic tracker */
+.lb-logic { max-width: 980px; }
+.lb-logic-slot { border-top: 1px solid var(--lb-line); padding: 8px 0; }
+.lb-logic-slot summary { display: flex; gap: 8px; align-items: center; cursor: pointer; flex-wrap: wrap; }
+.lb-logic-slot summary .spacer { flex: 1; }
+.lb-logic-name { min-width: 0; overflow-wrap: anywhere; }
+.lb-logic-locations { columns: 2 280px; margin: 8px 0 4px; padding-left: 22px; }
+.lb-logic-locations li { break-inside: avoid; margin-bottom: 2px; }
+.lb-logic-elsewhere { margin: 4px 0 0 4px; }
+.lb-logic-elsewhere summary { cursor: pointer; }

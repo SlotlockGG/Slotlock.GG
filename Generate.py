@@ -280,6 +280,52 @@ def main(args=None) -> tuple[argparse.Namespace, int]:
     return args, seed
 
 
+def website_generation_args(gen_options: dict[str, dict[str, Any]], meta: dict[str, Any], seed: int,
+                            outputpath: str) -> argparse.Namespace:
+    """The arguments for Main.main when the website generates already rolled options. Seeds the global random the
+    same way every time, so a generation can be replayed from the same options, meta and seed."""
+    meta.setdefault("server_options", {}).setdefault("hint_cost", 10)
+    race = meta.setdefault("generator_options", {}).setdefault("race", False)
+    if race:
+        random.seed()  # use time-based random source
+    else:
+        random.seed(seed)
+
+    seedname = "W" + (f"{random.randint(0, pow(10, seeddigits) - 1)}".zfill(seeddigits))
+
+    args = mystery_argparse([])  # Just to set up the Namespace with defaults
+    args.multi = len(gen_options)
+    args.seed = seed
+    args.name = {x: "" for x in range(1, len(gen_options) + 1)}  # only so it can be overwritten in mystery
+    args.spoiler = meta["generator_options"].get("spoiler", 0)
+    args.race = race
+    args.outputname = seedname
+    args.outputpath = outputpath
+    args.teams = 1
+    args.plando_options = PlandoOptions.from_set(meta.setdefault("plando_options",
+                                                                 {"bosses", "items", "connections", "texts"}))
+    args.skip_prog_balancing = False
+    args.skip_output = False
+    args.spoiler_only = False
+    args.csv_output = False
+
+    name_counter: Counter[str] = Counter()
+    for player, (playerfile, settings) in enumerate(gen_options.items(), 1):
+        for k, v in settings.items():
+            if v is not None:
+                if hasattr(args, k):
+                    getattr(args, k)[player] = v
+                else:
+                    setattr(args, k, {player: v})
+
+        if not args.name[player]:
+            args.name[player] = os.path.splitext(os.path.split(playerfile)[-1])[0]
+        args.name[player] = handle_name(args.name[player], player, name_counter)
+    if len(set(args.name.values())) != len(args.name):
+        raise Exception(f"Names have to be unique. Names: {Counter(args.name.values())}")
+    return args
+
+
 def read_weights_yamls(path) -> tuple[Any, ...]:
     try:
         if urllib.parse.urlparse(path).scheme in ('https', 'file'):

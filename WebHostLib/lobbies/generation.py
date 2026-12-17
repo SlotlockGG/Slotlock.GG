@@ -15,8 +15,9 @@ from uuid import UUID
 import yaml
 from pony.orm import commit, db_session, select
 
+from BaseClasses import get_seed
 from Utils import restricted_dumps, utcnow
-from . import extra_slots, live, readiness, runner, service, settings as lobby_settings
+from . import extra_slots, live, logic, readiness, runner, service, settings as lobby_settings
 from .service import LobbyError
 from ..models import STATE_ERROR, STATE_QUEUED, GameLobby, Generation, Room, Seed
 
@@ -56,6 +57,8 @@ def start(lobby: GameLobby, session_id: UUID, confirmed: bool = False) -> None:
     yamls = player_yamls(lobby)
     worlds = used_world_files(lobby)
     lobby.generation_error = None
+    race = bool(settings["generator"]["race"])
+    seed = None if race else get_seed()  # a known seed lets the room's logic tracker replay the generation
 
     if worlds:
         if not runner.enabled(app.config):
@@ -68,7 +71,10 @@ def start(lobby: GameLobby, session_id: UUID, confirmed: bool = False) -> None:
             yamls=yamls,
             world_files=[(world.filename[:-len(".apworld")], world.path) for world in worlds.values()],
             replaced_games={game for game in worlds if service.site_has_game(game)},
-            meta=meta, meta_yaml=settings["meta_yaml"], kind="generation")
+            meta=meta, meta_yaml=settings["meta_yaml"], kind="generation", seed=seed)
+        if seed is not None:
+            logic.keep(job_id, seed=seed, meta=meta, meta_yaml=job.meta_yaml, yamls=yamls,
+                       world_files=job.world_files, replaced_games=job.replaced_games)
         service.changed(lobby)
         with _jobs_lock:
             _running_jobs.add(job_id)
@@ -82,8 +88,12 @@ def start(lobby: GameLobby, session_id: UUID, confirmed: bool = False) -> None:
     errors = [f"{_slot_label(lobby, name)}: {result}" for name, result in results.items() if isinstance(result, str)]
     if errors:
         raise LobbyError("Some YAMLs can't be used: " + " ".join(errors))
-    generation = Generation(options=restricted_dumps({name: vars(options) for name, options in rolled.items()}),
-                            meta=json.dumps(meta), state=STATE_QUEUED, owner=lobby.host)
+    if seed is not None:
+        meta["seed"] = seed
+    rolled_options = restricted_dumps({name: vars(options) for name, options in rolled.items()})
+    generation = Generation(options=rolled_options, meta=json.dumps(meta), state=STATE_QUEUED, owner=lobby.host)
+    if seed is not None:
+        logic.keep(generation.id, seed=seed, meta=meta, rolled_options=rolled_options)
     lobby.state = service.GENERATING
     lobby.generation_id = generation.id
     service._system(lobby, "Generating the game…")
@@ -172,6 +182,8 @@ def _finished(lobby: GameLobby, seed: Seed) -> None:
 
 
 def _failed(lobby: GameLobby, reason: str, log: str) -> None:
+    if lobby.generation_id:
+        logic.discard(lobby.generation_id)
     lobby.state = service.OPEN
     lobby.generation_id = None
     lobby.generation_error = (reason + ("\n\n" + log[-100_000:] if log else ""))[:120_000]
@@ -185,6 +197,8 @@ def cancel(lobby: GameLobby, session_id: UUID) -> None:
     generation = Generation.get(id=lobby.generation_id) if lobby.generation_id else None
     if generation is not None and generation.state == STATE_QUEUED:
         generation.delete()
+    if lobby.generation_id:
+        logic.discard(lobby.generation_id)
     lobby.state = service.OPEN
     lobby.generation_id = None
     service._system(lobby, "The host cancelled the generation.")
@@ -307,3 +321,4 @@ def expire_and_clean() -> None:
         shutil.rmtree(folder, ignore_errors=True)
     if old:
         logger.info("Deleted %d old lobbies", len(old))
+    logic.clean_up()

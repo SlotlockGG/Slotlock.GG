@@ -385,7 +385,13 @@ def host_room(room: UUID):
     return render_template("hostRoom.html", room=room, should_refresh=should_refresh, get_log=get_log,
                            world_versions=world_versions, is_owner=is_owner,
                            slotlock_status=_slotlock_status(multidata, save) if multidata else {},
-                           host_controls=_host_controls(multidata, save) if is_owner and multidata else None)
+                           host_controls=_host_controls(multidata, save) if is_owner and multidata else None,
+                           logic_tracker=is_owner and bool(multidata) and _logic_tracker(room))
+
+
+def _logic_tracker(room: Room) -> bool:
+    from .lobbies import logic
+    return logic.available(room)
 
 
 SLOTLOCK_UNLOCK_ID_OFFSET = 1001  # SlotLock's item "Unlock <player>" has the ID <player's slot> + 1001

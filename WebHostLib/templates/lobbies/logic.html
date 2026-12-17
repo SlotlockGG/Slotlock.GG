@@ -1,0 +1,145 @@
+{% extends 'pageWrapper.html' %}
+
+{% block head %}
+    <title>Logic tracker · Slotlock.GG</title>
+    <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='styles/lobbies.css') }}" />
+{% endblock %}
+
+{% block body %}
+    {% include 'header/grassHeader.html' %}
+    <div class="lb lb-logic">
+        <div class="lb-panel">
+            <div class="row">
+                <h1>Logic tracker</h1>
+                <span class="spacer"></span>
+                <button type="button" id="logic-refresh">Refresh</button>
+            </div>
+            <p class="muted">The locations each slot can reach right now with the items it has received, going by
+                the game's rules, including each slot's own logic options (glitches, tricks) from its YAML. Locations that
+                need more items are listed under "not in logic yet". Only you, the room's host, can see this page.
+                <a href="{{ url_for('host_room', room=room.id) }}">Back to the room</a></p>
+            <p class="small" id="logic-status"><span class="chip info spin">Loading…</span></p>
+            <div class="row" style="margin:10px 0">
+                <input type="search" id="logic-filter" placeholder="Filter slots, games or locations" style="flex:1">
+                <label class="check" style="margin:0"><input type="checkbox" id="logic-only-some">
+                    <span>Only slots with something in logic</span></label>
+            </div>
+            <div id="logic-slots"></div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const url = {{ url_for('api_room_logic', room_id=room.id)|tojson }};
+            const statusLine = document.getElementById('logic-status');
+            const list = document.getElementById('logic-slots');
+            const filter = document.getElementById('logic-filter');
+            const onlySome = document.getElementById('logic-only-some');
+            const refreshButton = document.getElementById('logic-refresh');
+            const open = new Set();
+            let last = null;
+
+            const make = (tag, className, text) => {
+                const element = document.createElement(tag);
+                if (className) element.className = className;
+                if (text !== undefined) element.textContent = text;
+                return element;
+            };
+            const ago = (iso) => {
+                const seconds = Math.max(0, (Date.now() - new Date(iso + 'Z').getTime()) / 1000);
+                if (seconds < 60) return 'just now';
+                if (seconds < 3600) return `${Math.round(seconds / 60)} min ago`;
+                return `${Math.round(seconds / 3600)} h ago`;
+            };
+
+            const renderStatus = (data) => {
+                statusLine.replaceChildren();
+                if (data.working) {
+                    statusLine.append(make('span', 'chip info spin', data.at ? 'Updating…' : 'Working it out…'), ' ',
+                        make('span', 'muted', 'Rebuilding the game\'s world takes up to a minute.'));
+                } else if (data.error) {
+                    statusLine.append(make('span', 'chip bad', 'Couldn\'t work it out'), ' ', make('span', 'muted', data.error));
+                } else if (data.at) {
+                    statusLine.append(make('span', 'chip ok', `Updated ${ago(data.at)}`));
+                    if (data.stale) statusLine.append(' ', make('span', 'muted', 'New checks came in; it updates shortly.'));
+                }
+            };
+
+            const render = (data) => {
+                last = data;
+                renderStatus(data);
+                const words = filter.value.trim().toLowerCase();
+                list.replaceChildren();
+                let shown = 0;
+                for (const slot of data.slots) {
+                    const locations = slot.in_logic || [];
+                    const elsewhere = slot.out_of_logic || [];
+                    if (onlySome.checked && !locations.length) continue;
+                    const slotMatches = !words || `${slot.name} ${slot.game}`.toLowerCase().includes(words);
+                    const pick = (names) => slotMatches ? names : names.filter(name => name.toLowerCase().includes(words));
+                    const matching = pick(locations);
+                    const matchingElsewhere = pick(elsewhere);
+                    if (!slotMatches && !matching.length && !matchingElsewhere.length) continue;
+                    shown++;
+                    const details = make('details', 'lb-logic-slot');
+                    details.open = open.has(slot.slot) || (!!words && !slotMatches);
+                    details.addEventListener('toggle', () => details.open ? open.add(slot.slot) : open.delete(slot.slot));
+                    const summary = make('summary');
+                    const name = make('span', 'lb-logic-name');
+                    name.append(make('strong', '', slot.name), ' ', make('span', 'muted small', slot.game));
+                    summary.append(name, make('span', 'spacer'));
+                    summary.append(make('span', 'muted small', `${slot.checked}/${slot.total} checked`));
+                    if (slot.goal) summary.append(make('span', 'chip ok', 'Goal in logic'));
+                    if (slot.in_logic === null) {
+                        summary.append(make('span', 'chip plain', '…'));
+                    } else if (slot.checked === slot.total) {
+                        summary.append(make('span', 'chip ok', 'All checked'));
+                    } else {
+                        summary.append(make('span', locations.length ? 'chip info' : 'chip plain',
+                            `${locations.length} in logic`));
+                    }
+                    details.append(summary);
+                    if (matching.length) {
+                        const items = make('ul', 'lb-logic-locations');
+                        for (const location of matching) items.append(make('li', '', location));
+                        details.append(items);
+                    } else if (slot.in_logic !== null && slot.checked < slot.total) {
+                        details.append(make('p', 'muted small', 'Nothing in logic right now. This slot is waiting on items.'));
+                    }
+                    if (matchingElsewhere.length) {
+                        const more = make('details', 'lb-logic-elsewhere');
+                        more.open = open.has(`out-${slot.slot}`) || (!!words && !slotMatches);
+                        more.addEventListener('toggle', () => more.open ? open.add(`out-${slot.slot}`) : open.delete(`out-${slot.slot}`));
+                        more.append(make('summary', 'muted small', `${elsewhere.length} not in logic yet`));
+                        const items = make('ul', 'lb-logic-locations muted');
+                        for (const location of matchingElsewhere) items.append(make('li', '', location));
+                        more.append(items);
+                        details.append(more);
+                    }
+                    list.append(details);
+                }
+                if (!shown) list.append(make('p', 'muted', data.slots.length ? 'No slot matches.' : 'This room has no slots.'));
+            };
+
+            const load = async (method = 'GET') => {
+                try {
+                    const response = await fetch(url, { method, headers: { 'Accept': 'application/json', 'X-Lobby': '1' } });
+                    if (!response.ok) throw new Error(response.status);
+                    render(await response.json());
+                } catch (error) {
+                    statusLine.replaceChildren(make('span', 'chip bad', 'Couldn\'t reach the website'));
+                }
+            };
+
+            filter.addEventListener('input', () => last && render(last));
+            onlySome.addEventListener('change', () => last && render(last));
+            refreshButton.addEventListener('click', async () => {
+                refreshButton.disabled = true;
+                await load('POST');
+                setTimeout(() => { refreshButton.disabled = false; }, 10000);
+            });
+            load();
+            setInterval(() => { if (!document.hidden) load(); }, 5000);
+        });
+    </script>
+{% endblock %}

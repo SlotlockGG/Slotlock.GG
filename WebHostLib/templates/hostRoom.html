@@ -26,6 +26,9 @@
         {% if room.owner == session["_id"] %}
             Room created from <a href="{{ url_for("view_seed", seed=room.seed.id) }}">Seed #{{ room.seed.id|suuid }}</a>
             (<a href="{{ url_for("download_room_multidata", room_id=room.id) }}" download>download the .archipelago file</a>)
+            {% if logic_tracker %}
+                <br>See what each slot can reach right now on the <a href="{{ url_for("room_logic", room_id=room.id) }}">logic tracker</a> (only you can see it).
+            {% endif %}
             <br />
         {% endif %}
         {% if room.tracker %}
