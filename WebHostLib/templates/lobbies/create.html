@@ -12,6 +12,8 @@
         <form class="lb-panel" id="create-lobby" novalidate>
             <h1>Open a lobby</h1>
             <p class="muted">You'll get a link to share. You can change all of this later.</p>
+            <p class="muted small" id="remembered-settings" hidden>Filled in with the settings of the last lobby you opened.
+                <button type="button" class="ghost small" id="reset-settings">Use the defaults</button></p>
 
             <div class="grid-2" style="margin-top:14px">
                 <label class="field"><span>Lobby title</span>
@@ -47,7 +49,34 @@
             const error = document.getElementById('create-error');
             const nameField = form.elements.name;
             nameField.value = localStorage.getItem('lobbyName') || '';
-            LobbySettings.fill(form, JSON.parse(document.getElementById('lobby-defaults').textContent));
+            const defaults = JSON.parse(document.getElementById('lobby-defaults').textContent);
+            // The last lobby's settings, laid over the defaults so settings added since then still get a value
+            const merge = (base, saved) => {
+                if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return base;
+                const result = { ...base };
+                for (const key of Object.keys(base)) {
+                    if (!(key in saved)) continue;
+                    const isObject = base[key] && typeof base[key] === 'object' && !Array.isArray(base[key]);
+                    result[key] = isObject ? merge(base[key], saved[key]) : saved[key];
+                }
+                return result;
+            };
+            let remembered = null;
+            try { remembered = JSON.parse(localStorage.getItem('lobbySettings') || 'null'); } catch { remembered = null; }
+            const note = document.getElementById('remembered-settings');
+            const listed = localStorage.getItem('lobbyListed');
+            if (remembered) {
+                LobbySettings.fill(form, merge(defaults, remembered));
+                if (listed === '0' || listed === '1') form.elements.listed.value = listed;
+                note.hidden = false;
+            } else {
+                LobbySettings.fill(form, defaults);
+            }
+            document.getElementById('reset-settings').addEventListener('click', () => {
+                LobbySettings.fill(form, defaults);
+                form.elements.listed.value = '1';
+                note.hidden = true;
+            });
             LobbySettings.watch(form);
             form.addEventListener('submit', async (event) => {
                 event.preventDefault();
@@ -69,6 +98,10 @@
                     const data = await response.json().catch(() => ({}));
                     if (!response.ok) throw new Error(data.error || `The website answered ${response.status}.`);
                     localStorage.setItem('lobbyName', nameField.value.trim());
+                    const toRemember = LobbySettings.read(form);
+                    if (toRemember.server) delete toRemember.server.server_password;  // never keep passwords
+                    localStorage.setItem('lobbySettings', JSON.stringify(toRemember));
+                    localStorage.setItem('lobbyListed', form.elements.listed.value);
                     location.href = data.url;
                 } catch (problem) {
                     error.textContent = problem.message;
