@@ -276,7 +276,7 @@ class TestLobbyGeneration(LobbyTestBase):
             queued = Generation[record.generation_id]
             options = __import__("pickle").loads(queued.options)
             self.assertEqual(len(options), 3)
-            self.assertEqual(json.loads(queued.meta)["server_options"]["hint_cost"], 10)
+            self.assertEqual(json.loads(queued.meta)["server_options"]["hint_cost"], 5)
             Seed(id=queued.id, multidata=b"", owner=self.host_id)
             queued.delete()
         with db_session:

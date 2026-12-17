@@ -12,11 +12,20 @@ class TestSettings(unittest.TestCase):
         self.assertEqual(settings.load(None), settings.defaults())
         self.assertEqual(settings.load("not json"), settings.defaults())
 
+    def test_defaults_match_the_sample_host_settings(self) -> None:
+        from WebHostLib.lobbies import settings
+        server, generator = settings.defaults()["server"], settings.defaults()["generator"]
+        self.assertEqual((server["hint_cost"], server["release_mode"], server["collect_mode"], server["remaining_mode"],
+                          server["countdown_mode"], server["item_cheat"], server["server_password"]),
+                         (5, "enabled", "disabled", "goal", "auto", True, ""))
+        self.assertEqual((generator["spoiler"], generator["race"], sorted(generator["plando"])),
+                         (0, False, ["bosses", "connections", "items", "texts"]))
+
     def test_partial_changes(self) -> None:
         from WebHostLib.lobbies import settings
         result = settings.clean({"server": {"hint_cost": "25"}, "max_players": 8})
         self.assertEqual(result["server"]["hint_cost"], 25)
-        self.assertEqual(result["server"]["release_mode"], "auto")
+        self.assertEqual(result["server"]["release_mode"], "enabled")
         self.assertEqual(result["max_players"], 8)
 
     def test_invalid_values(self) -> None:

@@ -27,7 +27,7 @@ class TestDomainMove(LobbyTestBase):
         new_lobby = self.lobby_of(self.player, NEW)
         with self.host.session_transaction(base_url=f"https://{OLD}") as session:
             old_id = session["_id"]
-        page = self.host.get("/", base_url=f"https://{OLD}").get_data(as_text=True)
+        page = self.host.get("/user-content", base_url=f"https://{OLD}").get_data(as_text=True)
         self.assertIn("Move my rooms, games and lobbies there", page)
         start = self.host.get("/move-domain", base_url=f"https://{OLD}")
         target = urlparse(start.headers["Location"])
