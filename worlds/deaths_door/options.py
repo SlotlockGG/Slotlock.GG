@@ -18,7 +18,7 @@ from Options import (
 )
 
 from .entrances.scene_transitions import scene_transition_names
-from .bow_option import StartWithBow
+from .bow_option import StartWithBow, StartWeapon, RandomizePotPuzzle
 
 class Goal(Choice):
     """Choose the goal for this run.
@@ -151,20 +151,6 @@ class RemoveSpellUpgrades(Toggle):
 
     internal_name = "remove_spell_upgrades"
     display_name = "Remove Spell Upgrades"
-
-
-class StartWeapon(Choice):
-    """Choose which weapon you would like to start with. The others will be shuffled into the itempool as useful items. Note: Umbrella is a much worse weapon than the other 4, choose it at your own risk."""
-
-    internal_name = "start_weapon"
-    display_name = "Starting Weapon"
-    option_sword = 0
-    option_daggers = 1
-    option_hammer = 2
-    option_greatsword = 3
-    option_umbrella = 4
-    option_random_excluding_umbrella = 5
-    default = option_sword
 
 
 class SoulMultiplier(Range):
@@ -511,6 +497,7 @@ class DeathsDoorOptions(PerGameCommonOptions):
     geometry_exploits: GeometryExploits
     roll_buffers: RollBuffers
     start_with_bow: StartWithBow
+    randomize_pot_puzzle: RandomizePotPuzzle
     unrandomized_pools: UnrandomizedPools
     goal: Goal
     custom_goals: CustomGoals
@@ -537,7 +524,7 @@ deathsdoor_options_presets: dict[str, dict[str, Any]] = {}
 
 deathsdoor_option_groups: list[OptionGroup] = [
     OptionGroup("Logic Options", [Goal, CustomGoals, CustomGoalRequirement, EntranceRandomization, StartDayOrNight, PlantedPotsRequired, EarlyImportantItem, GateRollsGlitch,
-                                  BombBellGlitch, OffscreenTargetingTricks, GeometryExploits, RollBuffers]),
+                                  BombBellGlitch, OffscreenTargetingTricks, GeometryExploits, RollBuffers, RandomizePotPuzzle]),
     OptionGroup("Itempool Modification Options", [ExtraLifeSeeds, ExtraMagicShards, ExtraVitalityShards,
                                                   RemoveSpellUpgrades, UnrandomizedPools, TrapChance, TrapTypeWeights]),
     OptionGroup("Shop and Planting", [ShopUpgrades, ShopPrices, ShopHints, ShopPriceMinimum, ShopPriceMaximum, ExtraStatUpgrades,
