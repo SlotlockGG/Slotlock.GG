@@ -1,0 +1,12 @@
+{
+  "game": "Minecraft",
+  "authors": [
+    "qixils",
+    "Seafo",
+    "cjmang",
+    "Red",
+    "Mego"
+  ],
+  "minimum_ap_version": "0.6.7",
+  "world_version": "2.3.0"
+}
