@@ -18,6 +18,9 @@
                 the game's rules, including each slot's own logic options (glitches, tricks) from its YAML. Locations that
                 need more items are listed under "not in logic yet". Only you, the room's host, can see this page.
                 <a href="{{ url_for('host_room', room=room.id) }}">Back to the room</a></p>
+            <p class="muted small">Slow release sends out a slot's checks a batch at a time: each time new locations
+                come into its logic, they're checked for it, as if the player had kept playing. Use it for a player who
+                left, instead of releasing everything at once. The room must be running for the checks to go out.</p>
             <p class="small" id="logic-status"><span class="chip info spin">Loading…</span></p>
             <div class="row" style="margin:10px 0">
                 <input type="search" id="logic-filter" placeholder="Filter slots, games or locations" style="flex:1">
@@ -31,12 +34,14 @@
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const url = {{ url_for('api_room_logic', room_id=room.id)|tojson }};
+            const releaseUrl = {{ url_for('api_room_slow_release', room_id=room.id)|tojson }};
             const statusLine = document.getElementById('logic-status');
             const list = document.getElementById('logic-slots');
             const filter = document.getElementById('logic-filter');
             const onlySome = document.getElementById('logic-only-some');
             const refreshButton = document.getElementById('logic-refresh');
             const open = new Set();
+            const choices = {};  // the pace picked per slot, kept across the 5 s redraws
             let last = null;
 
             const make = (tag, className, text) => {
@@ -90,7 +95,13 @@
                     summary.append(name, make('span', 'spacer'));
                     summary.append(make('span', 'muted small', `${slot.checked}/${slot.total} checked`));
                     if (slot.goal) summary.append(make('span', 'chip ok', 'Goal in logic'));
-                    if (slot.in_logic === null) {
+                    if (slot.slow_release) {
+                        summary.append(make('span', slot.slow_release.done ? 'chip ok' : 'chip info',
+                            slot.slow_release.done ? 'Released' : 'Slow releasing'));
+                    }
+                    if (slot.error) {
+                        summary.append(make('span', 'chip warn', 'Can\'t be worked out'));
+                    } else if (slot.in_logic === null) {
                         summary.append(make('span', 'chip plain', '…'));
                     } else if (slot.checked === slot.total) {
                         summary.append(make('span', 'chip ok', 'All checked'));
@@ -99,6 +110,14 @@
                             `${locations.length} in logic`));
                     }
                     details.append(summary);
+                    if (!slot.error && slot.in_logic !== null && slot.checked < slot.total) {
+                        details.append(releaseControls(slot, data.paces || [0]));
+                    } else if (slot.slow_release) {
+                        details.append(releaseControls(slot, data.paces || [0]));
+                    }
+                    if (slot.error) {
+                        details.append(make('p', 'muted small', `This slot's world couldn't be rebuilt the way it was generated (${slot.error}), so its logic isn't shown.`));
+                    }
                     if (matching.length) {
                         const items = make('ul', 'lb-logic-locations');
                         for (const location of matching) items.append(make('li', '', location));
@@ -119,6 +138,63 @@
                     list.append(details);
                 }
                 if (!shown) list.append(make('p', 'muted', data.slots.length ? 'No slot matches.' : 'This room has no slots.'));
+            };
+
+            const paceName = (minutes) => minutes ? `One batch every ${minutes} min` : 'As soon as it\'s in logic';
+            const releaseControls = (slot, paces) => {
+                const box = make('div', 'lb-logic-release row');
+                const release = slot.slow_release;
+                if (release) {
+                    let text = release.done ? `Released: ${release.sent} checks sent.`
+                        : `Slow releasing (${paceName(release.every_minutes).toLowerCase()}): ${release.sent} checks sent`;
+                    if (!release.done && release.last_batch) text += `, last batch ${ago(release.last_batch)}`;
+                    if (!release.done) text += release.finish_on_goal ? '. The rest goes out once its goal is in logic.' : '.';
+                    box.append(make('span', 'small', text), make('span', 'spacer'));
+                    const stop = make('button', '', release.done ? 'Clear' : 'Stop');
+                    stop.type = 'button';
+                    stop.addEventListener('click', () => sendRelease({ slot: slot.slot, stop: true }, stop));
+                    box.append(stop);
+                    return box;
+                }
+                const pace = make('select');
+                for (const minutes of paces) {
+                    const option = make('option', '', paceName(minutes));
+                    option.value = minutes;
+                    pace.append(option);
+                }
+                const finish = make('label', 'check');
+                const finishBox = make('input');
+                finishBox.type = 'checkbox';
+                const chosen = choices[slot.slot] || { pace: String(paces[0]), finish: true };
+                pace.value = chosen.pace;
+                finishBox.checked = chosen.finish;
+                const remember = () => { choices[slot.slot] = { pace: pace.value, finish: finishBox.checked }; };
+                pace.addEventListener('change', remember);
+                finishBox.addEventListener('change', remember);
+                finish.append(finishBox, make('span', 'small', 'Release the rest once its goal is in logic'));
+                const start = make('button', '', 'Slow release');
+                start.type = 'button';
+                start.addEventListener('click', () => {
+                    if (!confirm(`Slow release ${slot.name}? Their checks will be sent out for them as they come into logic.`)) return;
+                    sendRelease({ slot: slot.slot, every_minutes: Number(pace.value), finish_on_goal: finishBox.checked }, start);
+                });
+                box.append(pace, finish, make('span', 'spacer'), start);
+                return box;
+            };
+            const sendRelease = async (body, button) => {
+                button.disabled = true;
+                try {
+                    const response = await fetch(releaseUrl, {
+                        method: 'POST', body: JSON.stringify(body),
+                        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-Lobby': '1' },
+                    });
+                    const answer = await response.json();
+                    if (!response.ok) throw new Error(answer.error || response.status);
+                    render(answer);
+                } catch (error) {
+                    alert(`That didn't work: ${error.message}`);
+                    button.disabled = false;
+                }
             };
 
             const load = async (method = 'GET') => {

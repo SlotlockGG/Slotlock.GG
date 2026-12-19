@@ -28,12 +28,15 @@ from pony.orm import db_session
 from Utils import local_path, restricted_loads, utcnow
 from . import runner
 from .. import app
-from ..models import Room, Seed
+from ..models import Command, Room, Seed
 
 logger = logging.getLogger("lobby_logic")
 
 INPUTS = "inputs.json"
 RESULT = "result.json"
+SLOW_RELEASE = "slow_release.json"
+SLOW_RELEASE_PACES = (0, 5, 10, 15, 30, 60)  # minutes between batches; 0 sends each batch once it's in logic
+RESEND_AFTER = timedelta(minutes=10)  # a sent check the room hasn't registered by then is sent again
 MIN_SECONDS_BETWEEN_RUNS = 45
 UNUSED_KEPT = timedelta(days=1)  # inputs of a generation that never became a seed
 
@@ -199,7 +202,8 @@ def progress(room: Room) -> tuple[dict[str, Any], dict[str, Any], str]:
     slots, received = {}, []
     for slot, locations in multidata["locations"].items():
         checked = sorted(location for location in checks.get((0, slot), ()) if location in locations)
-        slots[str(slot)] = {"locations": sorted(locations), "checked": checked}
+        slots[str(slot)] = {"locations": sorted(locations), "checked": checked,
+                            "items": {str(location): [item[0], item[1]] for location, item in locations.items()}}
         if sent is None:  # a save from before the server kept them: go by the checked locations instead
             for location in checked:
                 item, receiver = locations[location][0], locations[location][1]
@@ -219,7 +223,9 @@ def progress(room: Room) -> tuple[dict[str, Any], dict[str, Any], str]:
 
 def _world_folders(games: list[str]) -> list[str]:
     """The folders of the website's worlds for these games, so the replay loads only those."""
+    import worlds
     from worlds.AutoWorld import AutoWorldRegister
+    worlds.ensure_worlds_loaded()
     folders = set()
     for game in games:
         parts = getattr(AutoWorldRegister.world_types.get(game), "__module__", "").split(".")
@@ -241,10 +247,11 @@ def _run(config: dict[str, Any], seed_id: UUID, data: dict[str, Any], fingerprin
                 yamls[name] = file.read()
         extra = {"logic_input.json": json.dumps({**data, "mode": inputs["mode"], "seed": inputs["seed"],
                                                  "meta": inputs["meta"]}).encode()}
-        rolled = os.path.join(seed_folder, "rolled_options.pickle")
-        if os.path.exists(rolled):
-            with open(rolled, "rb") as file:
-                extra["rolled_options.pickle"] = file.read()
+        for name in ("rolled_options.pickle", "slot_options.json"):
+            path = os.path.join(seed_folder, name)
+            if os.path.exists(path):
+                with open(path, "rb") as file:
+                    extra[name] = file.read()
         code = _code_path(inputs.get("code", ""))
         job = runner.Run(yamls=yamls, kind="logic", meta=inputs["meta"], meta_yaml=inputs["meta_yaml"],
                          world_files=[(module, _world_path(sha256)) for module, sha256 in inputs["worlds"]],
@@ -310,9 +317,170 @@ def status(room: Room, refresh: bool = False) -> dict[str, Any]:
         slots.append({"slot": slot, "name": info.name, "game": info.game,
                       "checked": len(progress_of["checked"]), "total": len(progress_of["locations"]),
                       "in_logic": found.get("in_logic"), "out_of_logic": found.get("out_of_logic"),
-                      "goal": found.get("goal")})
+                      "goal": found.get("goal"), "error": found.get("error")})
+    releases = _read_json(os.path.join(folder(seed_id), SLOW_RELEASE)) or {}
+    for entry in slots:
+        release = (releases.get("slots") or {}).get(str(entry["slot"]))
+        if release:
+            entry["slow_release"] = {"every_minutes": release["every_minutes"],
+                                     "finish_on_goal": release["finish_on_goal"], "sent": release["sent_count"],
+                                     "last_batch": release.get("last_batch"), "done": release.get("done", False)}
     return {"working": working, "stale": stale, "at": (stored or {}).get("at"),
-            "error": None if not stored or answer.get("ok") else answer.get("error"), "slots": slots}
+            "error": None if not stored or answer.get("ok") else answer.get("error"), "slots": slots,
+            "paces": list(SLOW_RELEASE_PACES)}
+
+
+# Slow release: a host can release a slot gradually instead of all at once. Whenever the tracker's answer is up to date,
+# the slot's locations that are in logic are sent out through the room's own /send_location command, as if the player
+# had kept playing and checked everything they could reach. What the others then send back can bring more into logic.
+
+_release_lock = threading.Lock()
+
+
+def _release_path(seed_id: UUID) -> str:
+    return os.path.join(folder(seed_id), SLOW_RELEASE)
+
+
+def _write_releases(seed_id: UUID, releases: dict[str, Any]) -> None:
+    path = _release_path(seed_id)
+    if not releases.get("slots"):
+        if os.path.exists(path):
+            os.remove(path)
+        return
+    with open(path + ".partial", "w", encoding="utf-8") as file:
+        json.dump(releases, file)
+    os.replace(path + ".partial", path)
+
+
+def start_slow_release(room: Room, slot: int, every_minutes: int, finish_on_goal: bool) -> str | None:
+    """Starts (or changes) a slow release of a slot. Returns why it can't, if it can't."""
+    if every_minutes not in SLOW_RELEASE_PACES:
+        return "Pick one of the offered paces."
+    multidata, _, _ = progress(room)
+    if slot not in multidata["locations"]:
+        return "That slot has no locations to release."
+    stored = _read_json(os.path.join(folder(room.seed.id), RESULT)) or {}
+    found = ((stored.get("answer") or {}).get("slots") or {}).get(str(slot)) or {}
+    if found.get("error"):
+        return "This slot's logic can't be worked out, so it can't be released slowly."
+    with _release_lock:
+        releases = _read_json(_release_path(room.seed.id)) or {"slots": {}}
+        current = releases["slots"].get(str(slot)) or {"sent": {}, "sent_count": 0,
+                                                       "started": utcnow().isoformat(), "last_batch": None}
+        current.update({"every_minutes": every_minutes, "finish_on_goal": bool(finish_on_goal), "done": False})
+        releases["slots"][str(slot)] = current
+        _write_releases(room.seed.id, releases)
+    logger.info("Slow release of slot %s started in room %s", slot, room.id)
+    return None
+
+
+def stop_slow_release(room: Room, slot: int) -> None:
+    with _release_lock:
+        releases = _read_json(_release_path(room.seed.id)) or {"slots": {}}
+        releases["slots"].pop(str(slot), None)
+        _write_releases(room.seed.id, releases)
+
+
+def _location_ids(multidata: dict[str, Any], slot: int, found: dict[str, Any]) -> list[int]:
+    if found.get("in_logic_ids") is not None:
+        return list(found["in_logic_ids"])
+    # From a rebuild made before the ids were part of the answer: look the names up
+    from worlds.AutoWorld import AutoWorldRegister
+    game = multidata["slot_info"][slot].game
+    names = (multidata.get("datapackage") or {}).get(game, {}).get("location_name_to_id") or \
+        getattr(AutoWorldRegister.world_types.get(game), "location_name_to_id", {})
+    return [names[name] for name in found.get("in_logic") or () if name in names]
+
+
+_last_tick = 0.0
+TICK_SECONDS = 20
+
+
+def slow_release_tick(force: bool = False) -> None:
+    """Moves every slow release along; called every few seconds by the lobby maintenance thread."""
+    global _last_tick
+    if not force and time.monotonic() - _last_tick < TICK_SECONDS:
+        return
+    _last_tick = time.monotonic()
+    seeds = os.path.join(base(), "seeds")
+    for name in os.listdir(seeds) if os.path.isdir(seeds) else []:
+        if not os.path.exists(os.path.join(seeds, name, SLOW_RELEASE)):
+            continue
+        try:
+            with db_session:
+                _advance(UUID(name))
+        except Exception:
+            logger.exception("Slow release in seed %s failed", name)
+
+
+def _advance(seed_id: UUID) -> None:
+    room = Room.select(lambda room: room.seed.id == seed_id).first()
+    if room is None or not available(room):
+        return
+    multidata, data, fingerprint = progress(room)
+    stored = _read_json(os.path.join(folder(seed_id), RESULT))
+    if stored is None or stored.get("fingerprint") != fingerprint:
+        _start(seed_id, data, fingerprint, forced=False)  # not up to date: work it out first
+        return
+    answer = stored.get("answer") or {}
+    if not answer.get("ok"):
+        return
+    if Command.select(lambda command: command.room == room).exists():
+        return  # the room hasn't taken the last commands yet (it may be asleep): don't pile more on
+    now = utcnow()
+    commands = []
+    with _release_lock:
+        releases = _read_json(_release_path(seed_id)) or {"slots": {}}
+        for slot_key, release in releases["slots"].items():
+            slot = int(slot_key)
+            if release.get("done") or slot not in multidata["locations"]:
+                continue
+            progress_of = data["slots"][slot_key]
+            unchecked = set(progress_of["locations"]) - set(progress_of["checked"])
+            name = multidata["slot_info"][slot].name
+            if not unchecked:
+                release["done"] = True
+                continue
+            found = (answer.get("slots") or {}).get(slot_key) or {}
+            if found.get("error"):
+                continue
+            if found.get("goal") and release["finish_on_goal"]:
+                commands.append(f"/release {name}")  # takes the rest of the line as the name
+                release["done"] = True
+                release["sent_count"] += len(unchecked)
+                release["last_batch"] = now.isoformat()
+                continue
+            if release["every_minutes"] and release.get("last_batch") and \
+                    now - _parse_time(release["last_batch"]) < timedelta(minutes=release["every_minutes"]):
+                continue
+            recently_sent = {int(location) for location, at in release["sent"].items()
+                             if now - _parse_time(at) < RESEND_AFTER}
+            batch = sorted(location for location in _location_ids(multidata, slot, found)
+                           if location in unchecked and location not in recently_sent)
+            if not batch:
+                continue
+            for location in batch:
+                commands.append(f"/send_location {_quote(name)} {location}")
+                release["sent"][str(location)] = now.isoformat()
+            release["sent"] = {location: at for location, at in release["sent"].items()
+                               if int(location) in unchecked}  # forget what the room has registered
+            release["sent_count"] += len(batch)
+            release["last_batch"] = now.isoformat()
+            logger.info("Slow release in room %s: sending %d checks of %s", room.id, len(batch), name)
+        if commands:
+            for text in commands:
+                Command(room=room, commandtext=text)
+        _write_releases(seed_id, releases)
+
+
+def _quote(name: str) -> str:
+    import shlex
+    return shlex.quote(name)
+
+
+def _parse_time(iso: str) -> Any:
+    from datetime import datetime
+    return datetime.fromisoformat(iso)
 
 
 def _host_room(room_id: UUID) -> Room:
@@ -331,6 +499,26 @@ def room_logic(room_id: UUID) -> str:
 @app.get("/api/rooms/<suuid:room_id>/logic")
 def api_room_logic(room_id: UUID) -> Any:
     return jsonify(status(_host_room(room_id)))
+
+
+@app.post("/api/rooms/<suuid:room_id>/logic/slow-release")
+def api_room_slow_release(room_id: UUID) -> Any:
+    if request.headers.get("X-Lobby") != "1":
+        return jsonify(error="Missing X-Lobby header."), 400
+    room = _host_room(room_id)
+    body = request.get_json(silent=True) or {}
+    try:
+        slot = int(body["slot"])
+        every_minutes = int(body.get("every_minutes", 0))
+    except (KeyError, TypeError, ValueError):
+        return jsonify(error="Say which slot and how fast."), 400
+    if body.get("stop"):
+        stop_slow_release(room, slot)
+    else:
+        problem = start_slow_release(room, slot, every_minutes, bool(body.get("finish_on_goal", True)))
+        if problem:
+            return jsonify(error=problem), 400
+    return jsonify(status(room))
 
 
 @app.post("/api/rooms/<suuid:room_id>/logic")

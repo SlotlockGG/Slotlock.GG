@@ -320,3 +320,7 @@
 .lb-logic-locations li { break-inside: avoid; margin-bottom: 2px; }
 .lb-logic-elsewhere { margin: 4px 0 0 4px; }
 .lb-logic-elsewhere summary { cursor: pointer; }
+
+.lb-logic-release { margin: 6px 0 10px; gap: 10px; flex-wrap: wrap; align-items: center; }
+.lb-logic-release .check { margin: 0; }
+.lb-logic-release select { width: auto; flex: 0 1 auto; }

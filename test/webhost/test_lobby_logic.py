@@ -58,7 +58,7 @@ class TestLogicTracker(LobbyTestBase):
 
     def test_tracker_for_a_generated_room(self) -> None:
         """Generates for real, then lets the tracker replay it in the local runner."""
-        from Utils import restricted_dumps
+        from Utils import restricted_dumps, restricted_loads
         from Generate import website_generation_args
         from Main import main as ERmain
         from WebHostLib.generate import upload_to_db
@@ -127,6 +127,77 @@ class TestLogicTracker(LobbyTestBase):
         self.assertTrue(used_code and used_code[0] and used_code[0].startswith(logic.base()))
         self.assertEqual(self.host.get(f"/room/{room_key}/logic").status_code, 200)
 
+        # Slow release: Alice's checks go out a batch at a time, as they come into her logic
+        from WebHostLib.models import Command
+        alice = by_name["Alice"]["slot"]
+        release_url = f"/api/rooms/{room_key}/logic/slow-release"
+        self.assertEqual(self.player.post(release_url, json={"slot": alice}, headers=HEADERS).status_code, 404)
+        self.assertEqual(self.host.post(release_url, json={"slot": alice}).status_code, 400)  # no X-Lobby header
+        self.assertEqual(self.host.post(release_url, json={"slot": alice, "every_minutes": 7},
+                                        headers=HEADERS).status_code, 400)
+        response = self.host.post(release_url, json={"slot": alice, "every_minutes": 0, "finish_on_goal": False},
+                                  headers=HEADERS)
+        self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+        released = {slot["name"]: slot for slot in response.get_json()["slots"]}["Alice"]["slow_release"]
+        self.assertEqual((released["sent"], released["done"]), (0, False))
+
+        def commands() -> list[str]:
+            with db_session:
+                return sorted(command.commandtext for command in Command.select())
+
+        def wait_for_answer() -> dict:
+            answer = self.host.get(f"/api/rooms/{room_key}/logic").get_json()
+            deadline = time.monotonic() + 600
+            while (answer["working"] or answer["stale"]) and time.monotonic() < deadline:
+                time.sleep(1)
+                answer = self.host.get(f"/api/rooms/{room_key}/logic").get_json()
+            return answer
+
+        logic.slow_release_tick(force=True)
+        first_batch = commands()
+        self.assertTrue(first_batch)
+        self.assertTrue(all(text.startswith("/send_location Alice ") for text in first_batch))
+        sent = {int(text.rsplit(" ", 1)[1]) for text in first_batch}
+        self.assertEqual(len(sent), len(by_name["Alice"]["in_logic"]))
+        logic.slow_release_tick(force=True)
+        self.assertEqual(commands(), first_batch)  # nothing more while the room hasn't taken them
+
+        # The room takes the commands and registers the checks; the tracker catches up, then the next batch goes out
+        with db_session:
+            for command in Command.select():
+                command.delete()
+            room = Room.select().first()
+            save = restricted_loads(room.multisave)
+            save["location_checks"][(0, alice)] = set(save["location_checks"].get((0, alice), set())) | sent
+            room.multisave = restricted_dumps(save)
+        logic.slow_release_tick(force=True)
+        self.assertEqual(commands(), [])  # first the tracker works out the new state
+        after = {slot["name"]: slot for slot in wait_for_answer()["slots"]}["Alice"]
+        self.assertEqual(after["checked"], 1 + len(sent - {first}))
+        logic.slow_release_tick(force=True)
+        second_batch = {int(text.rsplit(" ", 1)[1]) for text in commands()}
+        self.assertFalse(second_batch & sent)
+        self.assertEqual(len(second_batch), len(after["in_logic"]))
+
+        # With its goal in logic, the rest goes out at once if the host asked for that
+        with db_session:
+            for command in Command.select():
+                command.delete()
+        self.host.post(release_url, json={"slot": alice, "every_minutes": 0, "finish_on_goal": True}, headers=HEADERS)
+        result_path = os.path.join(logic.folder(generation_id), logic.RESULT)
+        stored = json.load(open(result_path))
+        stored["answer"]["slots"][str(alice)]["goal"] = True
+        json.dump(stored, open(result_path, "w"))
+        logic.slow_release_tick(force=True)
+        self.assertEqual(commands(), ["/release Alice"])
+        status = self.host.get(f"/api/rooms/{room_key}/logic").get_json()
+        self.assertTrue({slot["name"]: slot for slot in status["slots"]}["Alice"]["slow_release"]["done"])
+        self.host.post(release_url, json={"slot": alice, "stop": True}, headers=HEADERS)
+        self.assertFalse(os.path.exists(os.path.join(logic.folder(generation_id), logic.SLOW_RELEASE)))
+        with db_session:
+            for command in Command.select():
+                command.delete()
+
         # Kept for as long as the seed exists, however old its rooms are
         with db_session:
             from datetime import timedelta
@@ -194,5 +265,48 @@ class TestLogicTracker(LobbyTestBase):
         answer = replay.reachable(World, {"seed_name": "2", "slots": {"1": {"locations": [5], "checked": []}},
                                           "received": []})
         self.assertFalse(answer["ok"])
-        self.assertIn("doesn't match", answer["error"])
-        self.assertIn("Alice's locations differ", answer["error"])
+        self.assertIn("the rebuilt seed is 1, the room's is 2", answer["error"])
+        # Every slot differing makes the whole rebuild unusable; the report names one
+        answer = replay.reachable(World, {"seed_name": "1", "slots": {"1": {"locations": [5], "checked": []}},
+                                          "received": []})
+        self.assertFalse(answer["ok"])
+        self.assertIn("Alice: its locations differ", answer["error"])
+
+    def test_replay_from_each_slots_options(self) -> None:
+        """A game generated elsewhere can be replayed from each slot's final options instead of its YAML; a slot that
+        doesn't rebuild the same world is reported on its own."""
+        import Generate
+        import Main
+        from WebHostLib.lobbies import runner
+        players = tempfile.mkdtemp(prefix="logic-options-yamls-")
+        for name in ("Alpha", "Beta"):
+            with open(os.path.join(players, f"{name}.yaml"), "w", encoding="utf-8") as file:
+                file.write(f"name: {name}\ngame: ChecksFinder\nChecksFinder: {{}}\n")
+        output = tempfile.mkdtemp(prefix="logic-options-out-")
+        args, seed = Generate.main(Generate.mystery_argparse(
+            ["--player_files_path", players, "--outputpath", output, "--seed", "4242"]))
+        multiworld = Main.main(args, seed)
+        slots = {}
+        for player, world in multiworld.worlds.items():
+            locations = sorted(location.address for location in multiworld.get_locations(player)
+                               if location.address is not None)
+            items = {str(location.address): [location.item.code, location.item.player]
+                     for location in multiworld.get_locations(player) if location.address is not None}
+            slots[str(player)] = {"locations": locations, "checked": [], "items": items}
+        options = {str(player): {"name": multiworld.player_name[player], "game": world.game,
+                                 "options": {key: getattr(world.options, key).value
+                                             for key in world.options_dataclass.type_hints}}
+                   for player, world in multiworld.worlds.items()}
+        slots["2"]["locations"] = slots["2"]["locations"][:-1]  # as if Beta's options gave it a location more
+        data = {"seed_name": multiworld.seed_name, "slots": slots, "received": [], "mode": "options", "seed": seed,
+                "meta": {"plando_options": []}, "games": ["ChecksFinder"], "world_folders": ["checksfinder"]}
+        config = {"LOBBY_RUNNER": "local", "LOBBY_CHECK_TIMEOUT": 600,
+                  "LOBBY_RUNNER_WORKDIR": tempfile.mkdtemp(prefix="logic-options-runs-")}
+        result = runner.run(config, runner.Run(yamls={}, kind="logic", extra_files={
+            "logic_input.json": json.dumps(data).encode(), "slot_options.json": json.dumps(options, default=sorted).encode()}))
+        self.assertTrue(result.ok, result.log[-3000:])
+        answer = json.loads(result.archive)
+        self.assertTrue(answer["ok"], answer)
+        self.assertIn("in_logic", answer["slots"]["1"])
+        self.assertTrue(answer["slots"]["1"]["in_logic"])
+        self.assertIn("error", answer["slots"]["2"])

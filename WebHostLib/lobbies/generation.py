@@ -270,6 +270,8 @@ def _maintain_forever() -> None:
         try:
             with db_session:
                 poll_generations()
+            from . import logic
+            logic.slow_release_tick()
             if time.monotonic() - last_cleanup > 300:
                 last_cleanup = time.monotonic()
                 with db_session:
