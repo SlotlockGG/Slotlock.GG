@@ -12,7 +12,7 @@ def main() -> int:
     parser.add_argument("--ap-root", required=True, help="the read-only generator code")
     parser.add_argument("--work", required=True, help="the run's writable folder")
     parser.add_argument("--python", default=sys.executable)
-    parser.add_argument("--mode", choices=("generate", "logic"), default="generate")
+    parser.add_argument("--mode", choices=("generate", "logic", "latejoin"), default="generate")
     parser.add_argument("--seed", type=int, help="the seed number, so the game can be rebuilt for its logic tracker")
     args = parser.parse_args()
     work = os.path.abspath(args.work)
@@ -41,6 +41,13 @@ def main() -> int:
         process = subprocess.run([args.python, os.path.join(args.ap_root, "deploy", "lobby-runner", "logic.py"),
                                   "--work", work], cwd=work, env=env, stdin=subprocess.DEVNULL)
         return process.returncode
+
+    if args.mode == "latejoin":
+        print("Generating a player who joins the game while it's being played.", flush=True)
+        command = [args.python, os.path.join(args.ap_root, "deploy", "lobby-runner", "latejoin.py"), "--work", work]
+        if args.seed is not None:
+            command += ["--seed", str(args.seed)]
+        return subprocess.run(command, cwd=work, env=env, stdin=subprocess.DEVNULL).returncode
 
     command = [args.python, os.path.join(args.ap_root, "Generate.py"),
                "--player_files_path", os.path.join(work, "Players"), "--outputpath", os.path.join(work, "output")]

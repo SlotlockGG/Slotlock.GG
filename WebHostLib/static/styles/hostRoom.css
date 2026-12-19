@@ -135,6 +135,27 @@
     white-space: nowrap;
 }
 
+#host-room .late-join{
+    margin: 1rem 0;
+}
+
+#host-room .late-join summary{
+    cursor: pointer;
+    font-weight: bold;
+}
+
+#host-room .late-join form{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+#host-room .late-join-error{
+    color: #E8A0A0;
+    white-space: pre-wrap;
+}
+
 @media (max-width: 767px){
     #host-room{
         width: auto;

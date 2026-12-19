@@ -158,9 +158,17 @@ class WebHostContext(Context):
             with db_session:
                 savegame_data = Room.get(id=self.room_id).multisave
                 if savegame_data:
-                    self.set_save(restricted_loads(savegame_data))
+                    self.set_save(self.allow_joined_players(restricted_loads(savegame_data)))
             self._start_async_saving(atexit_save=False)
         asyncio.create_task(self.listen_to_db_commands())
+
+    def allow_joined_players(self, savegame: dict) -> dict:
+        """A save from before a player joined the game (WebHostLib/latejoin.py) lacks only their name: still ours."""
+        saved_names = savegame.get("connect_names", {})
+        if saved_names != self.connect_names and all(
+                tuple(self.connect_names.get(name, ())) == tuple(slot) for name, slot in saved_names.items()):
+            savegame["connect_names"] = self.connect_names
+        return savegame
 
     @db_session
     def _save(self, exit_save: bool = False) -> bool:

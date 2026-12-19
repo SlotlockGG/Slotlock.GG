@@ -59,6 +59,100 @@
          New here? <button type="button" class="pw-help-open" data-open-password-help>How slot passwords work</button>
       </span>
         {{ macros.list_patches_room(room, world_versions, room.owner == session["_id"], host_controls, slotlock_status) }}
+        {% if late_join %}
+            <details id="late-join" class="late-join">
+                <summary>Add a player to this game</summary>
+                <p>
+                    Someone wants in after the start? Upload their YAML and they get the next slot, with their own
+                    patch file below. Their world is generated on its own: their progression all stays in it, so they
+                    can always finish. To tie them in, a few unchecked spots in other worlds that hold someone else's
+                    filler swap with filler and useful items from the new world. Nobody's logic changes.
+                    The room restarts once, so everyone reconnects.
+                </p>
+                <form id="late-join-form">
+                    <input type="file" id="late-join-yaml" name="yaml" accept=".yaml,.yml,.txt">
+                    <button type="submit" id="late-join-submit">Add player</button>
+                </form>
+                <p id="late-join-status" role="status"></p>
+            </details>
+            <script>
+              (() => {
+                const api = '{{ url_for("api_late_join_status", room_id=room.id) }}';
+                const form = document.getElementById('late-join-form');
+                const box = document.getElementById('late-join');
+                const line = document.getElementById('late-join-status');
+                const button = document.getElementById('late-join-submit');
+                let timer = null;
+                let wasBusy = false;
+
+                function show(status) {
+                  const busy = ['queued', 'generating', 'restarting'].includes(status.state);
+                  button.disabled = busy || !!status.problem;
+                  line.classList.toggle('late-join-error', status.state === 'failed' || !!status.problem);
+                  if (status.problem && !busy) {
+                    line.textContent = status.problem;
+                  } else if (status.state === 'queued' || status.state === 'generating') {
+                    line.textContent = `Generating ${status.name} (${status.game})…`;
+                  } else if (status.state === 'restarting') {
+                    line.textContent = `${status.name} is in. Restarting the room…`;
+                  } else if (status.state === 'done') {
+                    const s = status.summary || {};
+                    line.textContent = `${status.name} joined as slot ${status.slot}. ` +
+                      `${s.handed_over || 0} of their items now sit in other worlds, and ` +
+                      `${s.received || 0} of other players' items sit in theirs.`;
+                  } else if (status.state === 'failed') {
+                    line.textContent = `Couldn't add ${status.name}: ${status.error}`;
+                  } else {
+                    line.textContent = '';
+                  }
+                  if (busy) {
+                    box.open = true;
+                    wasBusy = true;
+                    clearTimeout(timer);
+                    timer = setTimeout(refresh, 3000);
+                  } else if (wasBusy && status.state === 'done') {
+                    wasBusy = false;
+                    setTimeout(() => window.location.reload(), 2500);  // shows the new slot
+                  }
+                }
+
+                async function refresh() {
+                  try {
+                    const response = await fetch(api, {credentials: 'same-origin'});
+                    if (response.ok) show(await response.json());
+                  } catch (error) {
+                    clearTimeout(timer);
+                    timer = setTimeout(refresh, 5000);
+                  }
+                }
+
+                form.addEventListener('submit', async (event) => {
+                  event.preventDefault();
+                  const file = document.getElementById('late-join-yaml').files[0];
+                  if (!file) {
+                    line.textContent = 'Choose the new player\'s YAML first.';
+                    return;
+                  }
+                  if (!window.confirm('Add this player? The room restarts once, so everyone reconnects.')) return;
+                  const body = new FormData();
+                  body.append('yaml', file);
+                  button.disabled = true;
+                  const response = await fetch(api, {method: 'POST', body, credentials: 'same-origin',
+                                                     headers: {'X-Lobby': '1'}});
+                  const answer = await response.json();
+                  if (!response.ok) {
+                    line.classList.add('late-join-error');
+                    line.textContent = answer.error || 'That didn\'t work.';
+                    button.disabled = false;
+                    return;
+                  }
+                  show(answer);
+                });
+
+                refresh();
+              })();
+            </script>
+        {% endif %}
         {% if room.owner == session["_id"] %}
             <div style="display: flex; align-items: center;">
                 <form method="post" id="command-form" style="flex-grow: 1; margin-right: 1em;">

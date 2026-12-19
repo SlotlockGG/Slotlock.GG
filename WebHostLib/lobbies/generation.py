@@ -257,6 +257,8 @@ def start_maintenance(config: dict[str, Any]) -> None:
     global _maintenance
     with db_session:
         _recover_interrupted()
+    from .. import latejoin
+    latejoin.recover_interrupted()
     if _maintenance is None or not _maintenance.is_alive():
         _maintenance = threading.Thread(target=_maintain_forever, name="lobby-maintenance", daemon=True)
         _maintenance.start()
@@ -272,6 +274,8 @@ def _maintain_forever() -> None:
                 poll_generations()
             from . import logic
             logic.slow_release_tick()
+            from .. import latejoin
+            latejoin.tick()
             if time.monotonic() - last_cleanup > 300:
                 last_cleanup = time.monotonic()
                 with db_session:

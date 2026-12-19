@@ -29,7 +29,7 @@ class Run:
     replaced_games: set[str] = field(default_factory=set)
     meta: dict[str, Any] = field(default_factory=dict)
     meta_yaml: str = ""
-    kind: str = "check"  # "check", "generation" or "logic"
+    kind: str = "check"  # "check", "generation", "logic" or "latejoin"
     seed: int | None = None
     extra_files: dict[str, bytes] = field(default_factory=dict)  # more files for the work folder
     code_root: str | None = None  # the game code to use, if not the website's current code
@@ -82,7 +82,7 @@ def generations_waiting() -> bool:
 
 
 def run(config: dict[str, Any], job: Run) -> Result:
-    generation = job.kind == "generation"
+    generation = job.kind in ("generation", "latejoin")
     timeout = int(config["LOBBY_GENERATION_TIMEOUT" if generation else "LOBBY_CHECK_TIMEOUT"])
     with _Turn(generation):
         base = config.get("LOBBY_RUNNER_WORKDIR") or os.path.join(local_path(), "lobby_runs")
@@ -117,7 +117,7 @@ def _run_in(config: dict[str, Any], job: Run, folder: str, timeout: int) -> Resu
     for name, content in job.extra_files.items():
         with open(os.path.join(work, name), "wb") as file:
             file.write(content)
-    options = ["--mode", "logic" if job.kind == "logic" else "generate"]
+    options = ["--mode", job.kind if job.kind in ("logic", "latejoin") else "generate"]
     if job.seed is not None:
         options += ["--seed", str(job.seed)]
 
@@ -155,7 +155,7 @@ def _run_in(config: dict[str, Any], job: Run, folder: str, timeout: int) -> Resu
 
 
 def _docker_command(config: dict[str, Any], job: Run, code: str, work: str) -> tuple[list[str], str]:
-    generation = job.kind in ("generation", "logic")  # a logic run rebuilds a whole multiworld, so it gets as much
+    generation = job.kind in ("generation", "logic", "latejoin")  # a logic run rebuilds a whole multiworld, so it gets as much
     venv = config.get("LOBBY_RUNNER_VENV") or sys.prefix
     python = os.path.join(venv, "bin", "python")
     name = f"slotlock-lobby-{job.kind}-{uuid.uuid4().hex[:12]}"

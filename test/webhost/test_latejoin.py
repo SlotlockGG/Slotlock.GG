@@ -1,0 +1,162 @@
+import asyncio
+import io
+import os
+import random
+import tempfile
+import zipfile
+from datetime import timedelta
+from uuid import uuid4
+
+from pony.orm import db_session
+
+from Utils import utcnow
+
+from .test_lobbies_api import HEADERS, LobbyTestBase, yaml_for
+
+
+class TestLateJoin(LobbyTestBase):
+    """Adds a player to a room that was generated for real, through the local lobby runner."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.app.config["LOBBY_LOGIC_PATH"] = tempfile.mkdtemp(prefix="latejoin-test-")
+        self.app.config["LOBBY_RUNNER"] = "local"
+        self.app.config["LOBBY_RUNNER_WORKDIR"] = tempfile.mkdtemp(prefix="latejoin-runs-")
+
+    def make_room(self, games: dict[str, str]):
+        from WebHostLib.lobbies import runner
+        from WebHostLib.models import Room
+        from WebHostLib.upload import upload_zip_to_db
+        yamls = {f"{index}.yaml": yaml_for(name, game).encode() for index, (name, game) in enumerate(games.items())}
+        result = runner.run(self.app.config, runner.Run(yamls=yamls, kind="generation", seed=77))
+        self.assertTrue(result.ok, result.log[-3000:])
+        with self.app.test_request_context(), db_session:
+            with zipfile.ZipFile(io.BytesIO(result.archive)) as archive:
+                seed = upload_zip_to_db(archive, owner=self.host_id)
+            room = Room(seed=seed, owner=self.host_id, tracker=uuid4())
+            room_id = room.id
+        return room_id, self.app.jinja_env.filters["suuid"](room_id)
+
+    def wait(self, room_id, room_key: str) -> dict:
+        """What the maintenance loop does, on this thread (the test database lives in this thread's connection)."""
+        from WebHostLib import latejoin
+        if latejoin.read_state(room_id)["state"] == latejoin.QUEUED:
+            latejoin._work(room_id)
+        return self.host.get(f"/api/rooms/{room_key}/late-join").get_json()
+
+    def send(self, client, room_key: str, content: str, headers=HEADERS):
+        return client.post(f"/api/rooms/{room_key}/late-join", headers=headers,
+                           data={"yaml": (io.BytesIO(content.encode()), "new.yaml")},
+                           content_type="multipart/form-data")
+
+    def test_pick_spots(self) -> None:
+        from NetUtils import ClientStatus, Hint, NetworkSlot, SlotType
+        from WebHostLib.latejoin import pick_spots
+        multidata = {
+            "slot_info": {1: NetworkSlot("A", "G", SlotType.player), 2: NetworkSlot("B", "G", SlotType.player),
+                          3: NetworkSlot("C", "G", SlotType.player), 4: NetworkSlot("L", "G", SlotType.group)},
+            "locations": {
+                1: {10: (1, 2, 0), 11: (1, 2, 0), 12: (1, 2, 1), 13: (1, 1, 0), 14: (1, 4, 0), 15: (1, 3, 0)},
+                2: {20: (1, 1, 0), 21: (1, 1, 2)},
+                3: {30: (1, 1, 0)},
+            },
+            "precollected_hints": {1: set(), 2: set(), 3: set()},
+        }
+        save = {"location_checks": {(0, 1): {11}}, "client_game_state": {(0, 3): ClientStatus.CLIENT_GOAL},
+                "hints": {(0, 2): {Hint(2, 1, 15, 1, False)}}}
+        picked = pick_spots(multidata, save, random.Random(1))
+        # 11 checked, 12 progression, 13 own item, 14 for a group, 15 hinted, 21 useful, slot 3 finished
+        self.assertEqual(picked, {1: [10], 2: [20]})
+        self.assertEqual(sum(map(len, pick_spots(multidata, save, random.Random(1), total=1).values())), 1)
+
+    def test_adding_a_player(self) -> None:
+        from MultiServer import Context
+        from WebHostLib import latejoin
+        from WebHostLib.models import Room
+        room_id, room_key = self.make_room({"Ann": "Risk of Rain 2", "Bob": "Risk of Rain 2", "Cat": "APQuest"})
+        with db_session:
+            before_blob = Room[room_id].seed.multidata
+            before = Context.decompress(before_blob)
+
+        self.assertEqual(self.player.get(f"/api/rooms/{room_key}/late-join").status_code, 404)
+        self.assertEqual(self.send(self.player, room_key, yaml_for("Newt", "Risk of Rain 2")).status_code, 404)
+        self.assertEqual(self.send(self.host, room_key, yaml_for("Newt", "Risk of Rain 2"), headers={}).status_code,
+                         400)
+        self.assertIn("already called", self.send(self.host, room_key, yaml_for("ann", "APQuest")).get_json()["error"])
+        two = yaml_for("Newt", "APQuest") + "---\n" + yaml_for("Newt2", "APQuest")
+        self.assertIn("exactly one", self.send(self.host, room_key, two).get_json()["error"])
+        self.assertIn("doesn't have", self.send(self.host, room_key, yaml_for("Newt", "Nope")).get_json()["error"])
+        self.assertIn("doesn't have", self.send(self.host, room_key, yaml_for("Newt", latejoin.GAME)).get_json()["error"])
+        page = self.host.get(f"/room/{room_key}").get_data(as_text=True)
+        self.assertIn("Add a player to this game", page)
+        self.assertNotIn("Add a player to this game", self.player.get(f"/room/{room_key}").get_data(as_text=True))
+
+        response = self.send(self.host, room_key, yaml_for("Newt", "Risk of Rain 2"))
+        self.assertEqual(response.status_code, 200, response.get_json())
+        self.assertIn("still being added", self.send(self.host, room_key, yaml_for("Other", "APQuest")).get_json()["error"])
+        with db_session:  # as if the room is being played
+            Room[room_id].last_port = 38281
+            Room[room_id].last_activity = utcnow()
+        status = self.wait(room_id, room_key)
+        self.assertEqual(status["state"], "restarting", status)
+        with db_session:
+            self.assertEqual([c.commandtext for c in Room[room_id].commands], ["/exit"])
+        latejoin.tick()
+        self.assertEqual(latejoin.read_state(room_id)["state"], "restarting")  # still running
+        with db_session:  # what the room does as it shuts down
+            room = Room[room_id]
+            room.last_activity = utcnow() - timedelta(minutes=1, seconds=room.timeout)
+            for command in room.commands:
+                command.delete()
+        latejoin.tick()
+        status = self.host.get(f"/api/rooms/{room_key}/late-join").get_json()
+        self.assertEqual(status["state"], "done", status)
+        with db_session:
+            self.assertGreater(Room[room_id].last_activity, utcnow() - timedelta(seconds=30))  # started again
+        self.assertEqual(status["slot"], 4)
+        self.assertGreater(status["summary"]["handed_over"], 0)
+
+        with db_session:
+            room = Room[room_id]
+            after = Context.decompress(room.seed.multidata)
+            slots = sorted((slot.player_id, slot.player_name, slot.game) for slot in room.seed.slots)
+        self.assertEqual(slots[-1], (4, "Newt", "Risk of Rain 2"))
+        self.assertEqual(len(slots), 4)  # the stand-ins are gone
+        self.assertEqual(after["seed_name"], before["seed_name"])
+        self.assertEqual(after["connect_names"]["Newt"], (0, 4))
+        self.assertNotIn(latejoin.GAME, after["world_versions"])
+        for slot, locations in before["locations"].items():
+            self.assertEqual(set(after["locations"][slot]), set(locations))
+            for location, content in locations.items():
+                if after["locations"][slot][location] != content:
+                    self.assertFalse(after["locations"][slot][location][2] & 1)
+        self.assertTrue(os.path.exists(os.path.join(latejoin.folder(room_id), "original.archipelago")))
+
+        # the room server takes it, with a save from before (which doesn't know the new name yet)
+        import logging
+        from apmw.webhost.customserver.gamespackagecache import DBGamesPackageCache
+        from WebHostLib.customserver import WebHostContext, get_static_server_data
+        static = get_static_server_data()
+        with db_session:
+            after_blob = Room[room_id].seed.multidata
+
+        async def load() -> None:
+            def context() -> WebHostContext:
+                return WebHostContext(dict(static), DBGamesPackageCache(static["games_package"]),
+                                      logging.getLogger("test"))
+            old = context()
+            old._load(Context.decompress(before_blob), True)
+            old_save = old.get_save()
+            ctx = context()
+            with db_session:
+                ctx._load(Context.decompress(after_blob), True)
+            self.assertEqual(ctx.player_names[0, 4], "Newt")
+            ctx.set_save(ctx.allow_joined_players(old_save))
+            stranger = {**old_save, "connect_names": {**old_save["connect_names"], "Zed": (0, 9)}}
+            self.assertIn("Zed", ctx.allow_joined_players(stranger)["connect_names"])  # not a save of this game
+            with self.assertRaises(Exception):
+                ctx.set_save(stranger)
+        asyncio.run(load())
+
+        self.act(self.host, "POST", f"/api/rooms/{room_key}/late-join/dismiss")
+        self.assertIsNone(self.host.get(f"/api/rooms/{room_key}/late-join").get_json()["state"])

@@ -313,7 +313,9 @@ def status(room: Room, refresh: bool = False) -> dict[str, Any]:
         if str(slot) not in data["slots"]:
             continue  # item link groups have no locations
         progress_of = data["slots"][str(slot)]
-        found = (answer.get("slots") or {}).get(str(slot)) or {}
+        found = dict((answer.get("slots") or {}).get(str(slot)) or {})
+        if found.get("error") == "missing":
+            found["error"] = "it joined after the start (Add a player), so it isn't part of the replayed generation"
         slots.append({"slot": slot, "name": info.name, "game": info.game,
                       "checked": len(progress_of["checked"]), "total": len(progress_of["locations"]),
                       "in_logic": found.get("in_logic"), "out_of_logic": found.get("out_of_logic"),

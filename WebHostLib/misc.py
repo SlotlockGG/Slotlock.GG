@@ -386,7 +386,13 @@ def host_room(room: UUID):
                            world_versions=world_versions, is_owner=is_owner,
                            slotlock_status=_slotlock_status(multidata, save) if multidata else {},
                            host_controls=_host_controls(multidata, save) if is_owner and multidata else None,
-                           logic_tracker=is_owner and bool(multidata) and _logic_tracker(room))
+                           logic_tracker=is_owner and bool(multidata) and _logic_tracker(room),
+                           late_join=is_owner and bool(multidata) and _late_join(room))
+
+
+def _late_join(room: Room) -> bool:
+    from . import latejoin
+    return latejoin.enabled()
 
 
 def _logic_tracker(room: Room) -> bool:
