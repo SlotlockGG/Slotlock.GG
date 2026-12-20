@@ -63,14 +63,26 @@
             <details id="late-join" class="late-join">
                 <summary>Add a player to this game</summary>
                 <p>
-                    Someone wants in after the start? Upload their YAML and they get the next slot, with their own
-                    patch file below. Their items are shuffled into the other worlds as if they'd been there all along:
-                    into unchecked spots whose items can safely change hands, and their progression only into spots
-                    that can be reached right now. Nobody else's logic changes. The room restarts once, so everyone
-                    reconnects.
+                    Someone wants in after the start? Upload their YAML (and the game's .apworld, if the site
+                    doesn't have it) and they get the next slot, with their own patch file below. Everything not
+                    found yet is shuffled as if they'd been there all along: their items, progression included, go
+                    into the other worlds, and other players' items, progression included, into theirs. Progression
+                    only goes where it can be reached, and excluded spots keep getting only filler. The room restarts
+                    once, so everyone reconnects.
                 </p>
                 <form id="late-join-form">
-                    <input type="file" id="late-join-yaml" name="yaml" accept=".yaml,.yml,.txt">
+                    <label>YAML <input type="file" id="late-join-yaml" name="yaml" accept=".yaml,.yml,.txt"></label>
+                    <label>APWorld <small>(optional)</small>
+                        <input type="file" id="late-join-apworld" name="apworld" accept=".apworld"></label>
+                    <label class="late-join-check">
+                        <input type="checkbox" id="late-join-local" name="move_local">
+                        Also move items in games that hand out their own items themselves
+                    </label>
+                    <p class="late-join-note">
+                        Normally a world's own items only move if its game gets them from the server (the room learns
+                        this when its client connects). Moving them anyway can make such a game hand out the old item
+                        as well, or not at all.
+                    </p>
                     <button type="submit" id="late-join-submit">Add player</button>
                 </form>
                 <p id="late-join-status" role="status"></p>
@@ -86,7 +98,7 @@
                 let wasBusy = false;
 
                 function show(status) {
-                  const busy = ['queued', 'generating', 'restarting'].includes(status.state);
+                  const busy = ['queued', 'generating', 'stopping', 'restarting'].includes(status.state);
                   button.disabled = busy || !!status.problem;
                   line.classList.toggle('late-join-error', status.state === 'failed' || !!status.problem);
                   if (status.problem && !busy) {
@@ -94,16 +106,20 @@
                   } else if (status.state === 'queued' || status.state === 'generating') {
                     line.textContent = status.step ? `${status.step} (for ${status.name})…`
                                                    : `Generating ${status.name} (${status.game})…`;
+                  } else if (status.state === 'stopping') {
+                    line.textContent = `${status.name} is ready. Stopping the room to add them…`;
                   } else if (status.state === 'restarting') {
-                    line.textContent = `${status.name} is in. Restarting the room…`;
+                    line.textContent = status.error ? `Couldn't add ${status.name}: ${status.error} Restarting the room…`
+                                                    : `${status.name} is in. Restarting the room…`;
                   } else if (status.state === 'done') {
                     const s = status.summary || {};
-                    line.textContent = `${status.name} joined as slot ${status.slot}. ` + (s.handed_over || s.received
-                      ? `${s.handed_over || 0} of their items now sit in other worlds ` +
-                        `(${s.progression_out || 0} of them progression), and ` +
-                        `${s.received || 0} of other players' items sit in theirs.`
-                      : `No items could change hands: no unchecked spot in the other worlds could safely take ` +
-                        `them (a game whose client hasn't connected yet keeps its own items).`);
+                    const parts = [`${status.name} joined as slot ${status.slot}.`,
+                      `${s.handed_over || 0} of their items now sit in other worlds ` +
+                      `(${s.progression_out || 0} progression), and ${s.received || 0} of other players' items ` +
+                      `sit in theirs (${s.progression_in || 0} progression).`];
+                    if (s.kept) parts.push(`${s.kept} spots were checked meanwhile and kept their items.`);
+                    if (s.starting_items) parts.push(`${s.starting_items} of their items became starting items.`);
+                    line.textContent = parts.join(' ');
                   } else if (status.state === 'failed') {
                     line.textContent = `Couldn't add ${status.name}: ${status.error}`;
                   } else {
@@ -140,6 +156,9 @@
                   if (!window.confirm('Add this player? The room restarts once, so everyone reconnects.')) return;
                   const body = new FormData();
                   body.append('yaml', file);
+                  const world = document.getElementById('late-join-apworld').files[0];
+                  if (world) body.append('apworld', world);
+                  if (document.getElementById('late-join-local').checked) body.append('move_local', '1');
                   button.disabled = true;
                   const response = await fetch(api, {method: 'POST', body, credentials: 'same-origin',
                                                      headers: {'X-Lobby': '1'}});

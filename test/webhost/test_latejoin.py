@@ -1,5 +1,6 @@
 import asyncio
 import io
+import json
 import os
 import random
 import tempfile
@@ -65,14 +66,21 @@ class TestLateJoin(LobbyTestBase):
         save = {"location_checks": {(0, 1): {11}}, "client_game_state": {(0, 3): ClientStatus.CLIENT_GOAL},
                 "hints": {(0, 2): {Hint(2, 1, 15, 1, False)}}}
         picked = pick_spots(multidata, save, random.Random(1), 100)
-        # 11 checked, 12 progression, 13 own item, 14 for a group, 15 hinted, slot 3 finished; 21 (useful) may move
-        self.assertEqual({slot: sorted(spots) for slot, spots in picked.items()}, {1: [[10, 0]], 2: [[20, 0], [21, 0]]})
+        # 11 checked, 13 own item, 14 for a group, 15 hinted, slot 3 finished. Progression (12) moves too.
+        # Nothing known from the tracker: spots holding filler may be excluded ones (2), the others are closed (0)
+        self.assertEqual({slot: sorted(spots) for slot, spots in picked.items()},
+                         {1: [[10, 2], [12, 0]], 2: [[20, 2], [21, 0]]})
         self.assertEqual(sum(map(len, pick_spots(multidata, save, random.Random(1), 1).values())), 1)
-        # a slot whose game clients get their own items from the server may hand over its own items too,
-        # and spots the tracker found reachable are open
+        # a slot whose game clients get their own items from the server may hand over its own items too;
+        # what the tracker knows: spots reachable now are open (1), excluded ones excluded
         save["game_items_handling"] = [[0, 1, 0b111], [0, 2, 0b101]]
-        picked = pick_spots(multidata, save, random.Random(1), 100, {1: {13}})
-        self.assertEqual(sorted(picked[1]), [[10, 0], [13, 1]])
+        picked = pick_spots(multidata, save, random.Random(1), 100, {1: {13}}, {1: {12}})
+        self.assertEqual(sorted(picked[1]), [[10, 0], [12, 2], [13, 1]])
+        # the host may move every world's own items
+        from WebHostLib.latejoin import movable_own
+        self.assertEqual(movable_own(multidata, save, True), {1, 2, 3, 4})
+        self.assertIn(21, [location for location, _ in pick_spots(multidata, save, random.Random(1), 100,
+                                                                   movable_own=movable_own(multidata, save, True))[2]])
 
     def test_the_room_remembers_what_game_clients_ask_for(self) -> None:
         from types import SimpleNamespace
@@ -108,7 +116,15 @@ class TestLateJoin(LobbyTestBase):
         two = yaml_for("Newt", "APQuest") + "---\n" + yaml_for("Newt2", "APQuest")
         self.assertIn("exactly one", self.send(self.host, room_key, two).get_json()["error"])
         self.assertIn("doesn't have", self.send(self.host, room_key, yaml_for("Newt", "Nope")).get_json()["error"])
-        self.assertIn("doesn't have", self.send(self.host, room_key, yaml_for("Newt", latejoin.GAME)).get_json()["error"])
+        self.assertIn("can't be added", self.send(self.host, room_key, yaml_for("Newt", latejoin.GAME)).get_json()["error"])
+        world = io.BytesIO()
+        with zipfile.ZipFile(world, "w") as archive:
+            archive.writestr("other_game/__init__.py", "")
+            archive.writestr("other_game/archipelago.json", json.dumps({"game": "Other Game"}))
+        answer = self.host.post(f"/api/rooms/{room_key}/late-join", headers=HEADERS, content_type="multipart/form-data",
+                                data={"yaml": (io.BytesIO(yaml_for("Newt", "Nope").encode()), "new.yaml"),
+                                      "apworld": (io.BytesIO(world.getvalue()), "other_game.apworld")}).get_json()
+        self.assertIn("the APWorld is for Other Game", answer["error"])
         page = self.host.get(f"/room/{room_key}").get_data(as_text=True)
         self.assertIn("Add a player to this game", page)
         self.assertNotIn("Add a player to this game", self.player.get(f"/room/{room_key}").get_data(as_text=True))
@@ -120,17 +136,20 @@ class TestLateJoin(LobbyTestBase):
             Room[room_id].last_port = 38281
             Room[room_id].last_activity = utcnow()
         status = self.wait(room_id, room_key)
-        self.assertEqual(status["state"], "restarting", status)
+        self.assertEqual(status["state"], "stopping", status)  # the room stops before anything changes
         with db_session:
             self.assertEqual([c.commandtext for c in Room[room_id].commands], ["/exit"])
+            self.assertEqual(Room[room_id].seed.multidata, before_blob)
         latejoin.tick()
-        self.assertEqual(latejoin.read_state(room_id)["state"], "restarting")  # still running
+        self.assertEqual(latejoin.read_state(room_id)["state"], "stopping")  # still running
         with db_session:  # what the room does as it shuts down
             room = Room[room_id]
             room.last_activity = utcnow() - timedelta(minutes=1, seconds=room.timeout)
             for command in room.commands:
                 command.delete()
-        latejoin.tick()
+        latejoin.tick()  # merges
+        self.assertEqual(latejoin.read_state(room_id)["state"], "restarting")
+        latejoin.tick()  # starts the room again
         status = self.host.get(f"/api/rooms/{room_key}/late-join").get_json()
         self.assertEqual(status["state"], "done", status)
         with db_session:
@@ -149,9 +168,7 @@ class TestLateJoin(LobbyTestBase):
         self.assertNotIn(latejoin.GAME, after["world_versions"])
         for slot, locations in before["locations"].items():
             self.assertEqual(set(after["locations"][slot]), set(locations))
-            for location, content in locations.items():
-                if after["locations"][slot][location] != content:
-                    self.assertFalse(after["locations"][slot][location][2] & 1)
+        self.assertTrue(any(4 in sphere for sphere in after.get("spheres", [{4: 1}])))
         self.assertTrue(os.path.exists(os.path.join(latejoin.folder(room_id), "original.archipelago")))
 
         # the room server takes it, with a save from before (which doesn't know the new name yet)

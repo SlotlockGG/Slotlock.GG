@@ -339,6 +339,7 @@ class TestLogicTracker(LobbyTestBase):
         latejoin._write_state(room_id, {"state": latejoin.GENERATING, "name": "x", "game": "ChecksFinder"})
         latejoin._refresh_tracker(room_id)
         with db_session:
-            open_spots = latejoin.open_spots_of(GameLobby[self.lobby_id(lobby)].room)
+            open_spots, excluded = latejoin.open_spots_of(GameLobby[self.lobby_id(lobby)].room)
         self.assertTrue(open_spots and all(open_spots.values()), open_spots)
+        self.assertEqual(set(excluded), set(open_spots))  # known for every slot, even if empty
         self.assertIsNone(latejoin.read_state(room_id).get("step"))

@@ -151,6 +151,17 @@
     align-items: center;
 }
 
+#host-room .late-join-check{
+    flex-basis: 100%;
+}
+
+#host-room .late-join-note{
+    flex-basis: 100%;
+    margin: 0 0 0 1.6rem;
+    font-size: 0.85rem;
+    opacity: 0.8;
+}
+
 #host-room .late-join-error{
     color: #E8A0A0;
     white-space: pre-wrap;

@@ -939,8 +939,7 @@ class Context:
             for i, sphere in enumerate(self.spheres):
                 if location_id in sphere.get(player, set()):
                     return i
-            raise KeyError(f"No Sphere found for location ID {location_id} belonging to player {player}. "
-                           f"Location or player may not exist.")
+            return len(self.spheres)  # e.g. a player added after the start whose spheres weren't recorded
         return -1
 
     def get_players_package(self):
