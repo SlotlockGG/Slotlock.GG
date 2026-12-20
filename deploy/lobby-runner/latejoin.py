@@ -5,11 +5,13 @@ the newcomer gets the same slot number and sees the same names as everyone else)
 This generates them like Generate.py would, but with the room's seed name, so the newcomer's files belong to the
 room. The website then swaps the stand-ins out (see WebHostLib/latejoin.py).
 
-The stand-ins' spots only take the newcomer's non-progression items. A small world may not have enough of those for
-every spot, so when the fill fails, this tries again with half the spots, down to none.
+Moved progression (gifts standing for progression, and the newcomer's) only fits in the stand-ins' open spots and the
+newcomer's world, and how much room that leaves isn't known before generating. So when the fill fails, this tries
+again without half of the spots holding progression, and once there are none, with half of all spots, down to none.
 
 Input, in the work folder: latejoin_input.json {"seed_name", "games"} plus Players/, host.yaml and meta.yaml.
-Output: output/AP_<seed name>.zip, as from Generate.py.
+Output: output/AP_<seed name>.zip, as from Generate.py, with latejoin_kept.json added: for every stand-in's slot,
+which of the spots it was given (by position) are still in, in order.
 """
 from __future__ import annotations
 
@@ -18,6 +20,7 @@ import json
 import os
 import sys
 import traceback
+import zipfile
 
 import yaml
 
@@ -25,9 +28,11 @@ AP_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file
 GAME = "Late Join Exchange"
 
 
-def _halve_spots(players: str) -> bool:
-    """Halves every stand-in's spots. False once they're all at none already."""
-    changed = False
+LISTS = ("spot_kinds", "gift_owners", "gift_flags")
+
+
+def _stand_ins(players: str) -> dict[str, dict]:
+    stand_ins = {}
     for name in sorted(os.listdir(players)):
         path = os.path.join(players, name)
         with open(path, encoding="utf-8-sig") as file:
@@ -35,15 +40,56 @@ def _halve_spots(players: str) -> bool:
                 document = yaml.safe_load(file)
             except yaml.YAMLError:
                 continue
-        if not isinstance(document, dict) or document.get("game") != GAME:
+        if isinstance(document, dict) and document.get("game") == GAME:
+            stand_ins[path] = document
+    return stand_ins
+
+
+def _write(path: str, document: dict) -> None:
+    with open(path, "w", encoding="utf-8") as file:
+        yaml.safe_dump(document, file, allow_unicode=True)
+
+
+def _fewer_spots(players: str, kept: dict[str, list[int]]) -> bool:
+    """Drops half of the spots holding progression, or once there are none, half of all spots. `kept` follows which
+    of the original spots are left. False once there's nothing left to drop."""
+    stand_ins = _stand_ins(players)
+    progression = any(int(flags) & 1 for document in stand_ins.values()
+                      for flags in document[GAME].get("gift_flags", [])[:int(document[GAME]["exchange_spots"])])
+    changed = False
+    for path, document in stand_ins.items():
+        options = document[GAME]
+        count = int(options["exchange_spots"])
+        lists = {key: list(options.get(key, []))[:count] for key in LISTS}
+        indices = kept.setdefault(path, list(range(count)))[:count]
+        if progression:
+            holding = [position for position, flags in enumerate(lists["gift_flags"]) if int(flags) & 1]
+            drop = set(holding[len(holding) // 2:])
+        else:
+            drop = set(range(count // 2, count))
+        if not drop:
             continue
-        spots = int(document[GAME]["exchange_spots"])
-        if spots:
-            document[GAME]["exchange_spots"] = spots // 2
-            with open(path, "w", encoding="utf-8") as file:
-                yaml.safe_dump(document, file, allow_unicode=True)
-            changed = True
+        keep = [position for position in range(count) if position not in drop]
+        for key in LISTS:
+            options[key] = [lists[key][position] for position in keep if position < len(lists[key])]
+        options["exchange_spots"] = len(keep)
+        kept[path] = [indices[position] for position in keep]
+        _write(path, document)
+        changed = True
     return changed
+
+
+def _add_kept(output: str, kept: dict[str, list[int]], players: str) -> None:
+    """Tells the site which of the picked spots are still in."""
+    answer = {}
+    for path, document in _stand_ins(players).items():
+        slot = int(os.path.basename(path).split(".")[0])
+        count = int(document[GAME]["exchange_spots"])
+        answer[str(slot)] = kept.get(path, list(range(count)))[:count]
+    for name in os.listdir(output):
+        if name.startswith("AP_") and name.endswith(".zip"):
+            with zipfile.ZipFile(os.path.join(output, name), "a") as archive:
+                archive.writestr("latejoin_kept.json", json.dumps(answer))
 
 
 def main() -> int:
@@ -74,11 +120,13 @@ def main() -> int:
     if options.seed is not None:
         argv += ["--seed", str(options.seed)]
     sys.argv = [os.path.join(AP_ROOT, "Generate.py"), *argv]
+    kept: dict[str, list[int]] = {}
     while True:
         try:
             args, seed = Generate.main(Generate.mystery_argparse())
             args.outputname = data["seed_name"]  # the room's, so the newcomer's files are for this room
             generate(args, seed)
+            _add_kept(os.path.join(work, "output"), kept, players)
             return 0
         except Exception as error:
             traceback.print_exc()
@@ -86,9 +134,10 @@ def main() -> int:
                 print("Trying again with every world loaded.", flush=True)
                 os.environ["LOGIC_LOAD_ALL"] = "1"
                 os.execv(sys.executable, [sys.executable, os.path.abspath(__file__), *_own_args(options)])
-            if not _halve_spots(players):
+            if not _fewer_spots(players, kept):
                 return 1
-            print("Trying again with fewer spots handed over.", flush=True)
+            left = {os.path.basename(path): len(indices) for path, indices in kept.items() if indices}
+            print(f"Trying again with fewer spots handed over: {sum(left.values())} left.", flush=True)
 
 
 def _own_args(options: argparse.Namespace) -> list[str]:

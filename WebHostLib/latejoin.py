@@ -211,12 +211,14 @@ def request_join(room: Room, content: bytes, world: tuple[bytes, str] | None = N
 
 def pick_spots(multidata: dict[str, Any], save: dict[str, Any], rng: random.Random, total: int,
                open_spots: dict[int, set[int]] | None = None, excluded: dict[int, set[int]] | None = None,
-               movable_own: set[int] | None = None) -> dict[int, list[list[int]]]:
+               movable_own: set[int] | None = None, newcomer_size: int | None = None) -> dict[int, list[list[int]]]:
     """Up to `total` spots that can change hands, drawn from the whole room: {slot: [[location, kind], ...]}. A spot
     qualifies when it's unchecked, unhinted, in the world of a slot that hasn't finished, and holds an item of a
     player (not an item link group); one holding its own slot's item only if that slot is in `movable_own` (by
     default: its game clients get their own items from the server). `open_spots` (from the logic tracker) are
-    reachable right now; `excluded` are the slots' excluded spots, as far as known. A slot the tracker knows nothing
+    reachable right now; `excluded` are the slots' excluded spots, as far as known. Progression that moves can only go
+    to open spots or the newcomer's world (`newcomer_size` locations, about), so only as many spots holding
+    progression are picked as leaves room there for the newcomer's own progression too; more and the fill fails. A slot the tracker knows nothing
     about counts every spot holding filler or a trap as excluded, to be safe."""
     from NetUtils import ClientStatus, SlotType
     slot_info = multidata["slot_info"]
@@ -240,24 +242,31 @@ def pick_spots(multidata: dict[str, Any], save: dict[str, Any], rng: random.Rand
             return EXCLUDED
         return OPEN if location in open_spots.get(slot, ()) else CLOSED
 
-    pool: list[tuple[int, int, int]] = []
+    pool: list[tuple[int, int, int, int]] = []
     for slot in sorted(players - finished):
         own_ok = slot in movable_own
-        pool += [(slot, location, kind(slot, location, flags))
+        pool += [(slot, location, kind(slot, location, flags), flags & 0b001)
                  for location, (item, owner, flags) in multidata["locations"].get(slot, {}).items()
                  if (owner != slot or own_ok) and owner in players
                  and location not in checked.get(slot, ()) and (slot, location) not in hinted]
     rng.shuffle(pool)
+    # The newcomer's own progression may take up most of their world, so moved progression mainly needs open
+    # spots: half of them, the rest left for the newcomer's progression, and a quarter of the newcomer's world
+    open_count = sum(1 for _, _, spot_kind, _ in pool[:total] if spot_kind == OPEN)
+    progression_cap = open_count // 2 + (newcomer_size or 0) // 4 if newcomer_size is not None else total
     picked: dict[int, list[list[int]]] = {}
-    count = 0
-    for slot, location, spot_kind in pool:
+    count = progression = 0
+    for slot, location, spot_kind, holds_progression in pool:
         if count >= total:
             break
+        if holds_progression and progression >= progression_cap:
+            continue
         spots = picked.setdefault(slot, [])
         if len(spots) < MAX_SPOTS_PER_SLOT:
             spots.append([location, spot_kind])
             count += 1
-    return picked
+            progression += holds_progression
+    return {slot: spots for slot, spots in picked.items() if spots}
 
 
 def own_items_from_server(save: dict[str, Any]) -> set[int]:
@@ -272,13 +281,21 @@ def movable_own(multidata: dict[str, Any], save: dict[str, Any], move_local: boo
     return own_items_from_server(save)
 
 
+def world_size(game: str) -> int:
+    """About how many locations the newcomer's world has (its game's location count, capped)."""
+    import worlds
+    from worlds.AutoWorld import AutoWorldRegister
+    if game not in AutoWorldRegister.world_types and hasattr(worlds, "ensure_worlds_loaded"):
+        worlds.ensure_worlds_loaded()
+    world = AutoWorldRegister.world_types.get(game)
+    return min(len(getattr(world, "location_name_to_id", {}) or {}) or 200, 800)
+
+
 def spot_count(multidata: dict[str, Any], game: str) -> int:
     """How many spots to offer: the newcomer's items should end up spread over the room like everyone else's, which
     in a game of n players is about (n - 1) items elsewhere for every one at home."""
-    from worlds.AutoWorld import AutoWorldRegister
     from NetUtils import SlotType
-    world = AutoWorldRegister.world_types.get(game)
-    size = min(len(getattr(world, "location_name_to_id", {}) or {}) or 200, 800)
+    size = world_size(game)
     players = sum(1 for info in multidata["slot_info"].values() if info.type == SlotType.player)
     return min(MAX_SPOTS, max(1, players) * size)
 
@@ -415,7 +432,7 @@ def _generate(room_id: UUID) -> None:
         player_yaml = file.read()
     own = movable_own(multidata, save, state.get("move_local", False))
     picked = pick_spots(multidata, save, random.Random(), spot_count(multidata, state["game"]), open_spots,
-                        excluded, own)
+                        excluded, own, world_size(state["game"]))
     with open(os.path.join(folder(room_id), "picked.json"), "w", encoding="utf-8") as file:
         json.dump({str(slot): spots for slot, spots in picked.items()}, file)
     world_files, replaced = [], set()
@@ -435,6 +452,11 @@ def _generate(room_id: UUID) -> None:
         return
     with open(os.path.join(folder(room_id), "generated.zip"), "wb") as file:
         file.write(result.archive)
+    picked = kept_spots(result.archive, picked)
+    with open(os.path.join(folder(room_id), "picked.json"), "w", encoding="utf-8") as file:
+        json.dump({str(slot): spots for slot, spots in picked.items()}, file)
+    with open(os.path.join(folder(room_id), "generation.log"), "w", encoding="utf-8") as file:
+        file.write(result.log[-200000:])  # how many tries it took, for looking into a small exchange
     with db_session:
         room = Room.get(id=room_id)
         if room is None:
@@ -501,7 +523,7 @@ def read_archive(archive: bytes) -> tuple[bytes, dict[int, bytes]]:
     with zipfile.ZipFile(io.BytesIO(archive)) as zfile:
         for info in zfile.infolist():
             name = info.filename
-            if info.is_dir() or name.endswith(".txt"):
+            if info.is_dir() or name.endswith(".txt") or name == "latejoin_kept.json":
                 continue
             data = zfile.read(info)
             if name.endswith(".archipelago"):
@@ -519,6 +541,16 @@ def read_archive(archive: bytes) -> tuple[bytes, dict[int, bytes]]:
     if multidata is None:
         raise ValueError("The generator made no multidata.")
     return multidata, files
+
+
+def kept_spots(archive: bytes, picked: dict[int, list[list[int]]]) -> dict[int, list[list[int]]]:
+    """The picked spots the generation kept (it drops some when they don't all fit), in the generation's order."""
+    with zipfile.ZipFile(io.BytesIO(archive)) as zfile:
+        if "latejoin_kept.json" not in zfile.namelist():
+            return picked  # cut short at the end, if at all
+        kept = json.loads(zfile.read("latejoin_kept.json"))
+    return {slot: [spots[index] for index in kept.get(str(slot), range(len(spots)))]
+            for slot, spots in picked.items()}
 
 
 class Unplaceable(ValueError):
@@ -570,7 +602,7 @@ def merge(room_data: dict[str, Any], join_data: dict[str, Any], picked: dict[int
     def problem(where: tuple[int, int], content: tuple[int, int, int]) -> str | None:
         slot, location = where
         item, owner, flags = content
-        if slot == newcomer:
+        if slot == newcomer or content == tuple(original[slot][location]):
             return None
         kind = kinds[where]
         if flags & 0b001 and kind != OPEN:
@@ -585,42 +617,65 @@ def merge(room_data: dict[str, Any], join_data: dict[str, Any], picked: dict[int
         if problem(where, content):
             raise ValueError(f"The generation put {problem(where, content)}.")
 
-    def delivered(content: tuple[int, int, int], where: tuple[int, int]) -> bool:
-        """An existing player's item that sat in a spot checked meanwhile: it's out already."""
-        origin = next(origin for origin, target in went.items() if target == where)
-        return origin[1] in checked.get(origin[0], ())
+    def origin_of(where: tuple[int, int]) -> tuple[int, int] | None:
+        """The picked spot whose item now sits at `where` (None for the newcomer's items)."""
+        return next((origin for origin, target in went.items() if target == where), None)
+
+    def is_checked(where: tuple[int, int]) -> bool:
+        return where[0] != newcomer and where[1] in checked.get(where[0], ())
+
+    def fits(where: tuple[int, int], content: tuple[int, int, int]) -> bool:
+        slot, location = where
+        if slot != newcomer:
+            return content == tuple(original[slot][location]) or problem(where, content) is None
+        if content[2] & 0b011 and not placed[where][2] & 0b011:
+            return False  # may be one of the newcomer's excluded locations
+        return not (content[1] == newcomer and content[2] & 0b001)  # might be locked behind itself
 
     # A picked spot checked while the newcomer was generated has handed out its old item already: it keeps that,
-    # and the item meant for it goes where the old one went (that spot is free, its item is out)
+    # and the item meant for it goes where the old one went (that spot is free, its item is out). If it can't go
+    # there, it goes back where it came from, and what the fill put there takes the free spot. The newcomer's
+    # items that fit nowhere become starting items (the free spot then hands out its item a second time).
     kept = 0
     start_with: list[int] = []
-    for (slot, location) in [spot for spot in kinds if spot[1] in checked.get(spot[0], ())]:
-        content = placed.get((slot, location))
+    for spot in [spot for spot in kinds if is_checked(spot)]:
+        content = placed.get(spot)
         if content is None:
             continue
         kept += 1
-        placed[(slot, location)] = tuple(original[slot][location])
-        if content == tuple(original[slot][location]) or (content[1] != newcomer and delivered(content, (slot, location))):
-            continue
-        target, seen = went.get((slot, location)), {(slot, location)}
-        while target is not None and target not in seen and target[0] != newcomer \
-                and target[1] in checked.get(target[0], ()):
+        placed[spot] = tuple(original[spot[0]][spot[1]])
+        source = origin_of(spot)
+        if content == placed[spot] or (source is not None and is_checked(source)):
+            continue  # nothing changed, or that item is out already
+        target, seen = went.get(spot), {spot}
+        while target is not None and target not in seen and is_checked(target):
             seen.add(target)
             target = went.get(target)
-        if target in seen:
+        if target in seen or target == spot:
             target = None
-        free = target is not None and target != (slot, location) and problem(target, content) is None
-        if free and target[0] == newcomer and content[2] & 0b011 and not placed[target][2] & 0b011:
-            free = False  # may be one of the newcomer's excluded locations
-        if free and target[0] == newcomer and content[1] == newcomer and content[2] & 0b001:
-            free = False  # might be locked behind itself
-        if free:
+        if target is not None and fits(target, content):
             placed[target] = content
-        elif content[1] == newcomer:
+            if source is not None:
+                went[source] = target
+            continue
+        if content[1] == newcomer:
             start_with.append(content[0])
-        else:
-            raise Unplaceable("Players checked spots that were being handed over just as the new player was "
-                              "added, and an item couldn't be moved somewhere safe. Try again.")
+            continue
+        moved_in = placed.get(source)
+        if target is not None and moved_in is not None and fits(target, moved_in):
+            moved_from = origin_of(source)
+            placed[source], placed[target] = content, moved_in
+            went[source] = source
+            if moved_from is not None:
+                went[moved_from] = target
+            continue
+        if moved_in is not None and moved_in[1] == newcomer:
+            placed[source] = content
+            went[source] = source
+            start_with.append(moved_in[0])
+            continue
+        raise Unplaceable("Players checked spots that were being handed over just as the new player was "
+                          "added, and an item couldn't be moved somewhere safe. Try again.")
 
     locations = {slot: dict(spots) for slot, spots in original.items()}
     locations[newcomer] = {}

@@ -76,6 +76,15 @@ class TestLateJoin(LobbyTestBase):
         save["game_items_handling"] = [[0, 1, 0b111], [0, 2, 0b101]]
         picked = pick_spots(multidata, save, random.Random(1), 100, {1: {13}}, {1: {12}})
         self.assertEqual(sorted(picked[1]), [[10, 0], [12, 2], [13, 1]])
+        # only as much progression as fits into open spots and the newcomer's world, with room to spare
+        many = {"slot_info": {1: NetworkSlot("A", "G", SlotType.player), 2: NetworkSlot("B", "G", SlotType.player)},
+                "locations": {1: {location: (1, 2, 1) for location in range(100)},
+                              2: {location: (1, 1, 0) for location in range(100, 200)}},
+                "precollected_hints": {}}
+        picked = pick_spots(many, {}, random.Random(1), 150, {1: set(range(30))}, {1: set(), 2: set()},
+                            newcomer_size=60)
+        self.assertTrue(20 <= len(picked[1]) <= 30 // 2 + 60 // 4, picked[1])  # half the open spots, a quarter of the world
+        self.assertEqual(len(picked[2]), 100)  # the rest of the picks hold other items
         # the host may move every world's own items
         from WebHostLib.latejoin import movable_own
         self.assertEqual(movable_own(multidata, save, True), {1, 2, 3, 4})
