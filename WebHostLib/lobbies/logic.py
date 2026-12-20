@@ -34,6 +34,8 @@ logger = logging.getLogger("lobby_logic")
 
 INPUTS = "inputs.json"
 RESULT = "result.json"
+LATE_JOIN_GAME = "Late Join Exchange"  # worlds/late_join, the stand-ins of a late join's generation
+JOINS = "joins"  # joins/<slot>/: the inputs of a late join's generation, for the slot that joined
 SLOW_RELEASE = "slow_release.json"
 SLOW_RELEASE_PACES = (0, 5, 10, 15, 30, 60)  # minutes between batches; 0 sends each batch once it's in logic
 RESEND_AFTER = timedelta(minutes=10)  # a sent check the room hasn't registered by then is sent again
@@ -119,6 +121,37 @@ def save_inputs(seed_id: UUID, *, seed: int, meta: dict[str, Any], meta_yaml: st
 def _save_inputs(seed_id: UUID, seed: int, meta: dict[str, Any], meta_yaml: str, yamls: dict[str, bytes] | None,
                  world_files: list[tuple[str, str]] | None, replaced_games: set[str] | frozenset[str],
                  rolled_options: bytes | None) -> None:
+    _store(folder(seed_id), seed, meta, meta_yaml, yamls, world_files, replaced_games, rolled_options, {})
+
+
+def save_join_inputs(seed_id: UUID, slot: int, *, name: str, game: str, seed: int, seed_name: str,
+                     meta: dict[str, Any], yamls: dict[str, bytes], world_files: list[tuple[str, str]],
+                     replaced_games: set[str]) -> None:
+    """Keeps what a late join's generation used (WebHostLib/latejoin.py), so the tracker can replay it for the slot
+    that joined: that slot isn't part of the room's own generation."""
+    with _store_lock:
+        _store(join_folder(seed_id, slot), seed, meta, "", yamls, world_files, replaced_games, None,
+               {"slot": slot, "name": name, "game": game, "seed_name": seed_name})
+
+
+def join_folder(seed_id: UUID, slot: int) -> str:
+    return os.path.join(folder(seed_id), JOINS, str(slot))
+
+
+def _joins(seed_id: UUID) -> dict[int, dict[str, Any]]:
+    """The kept late joins of a seed, by slot."""
+    joins = {}
+    path = os.path.join(folder(seed_id), JOINS)
+    for name in os.listdir(path) if os.path.isdir(path) else []:
+        inputs = _read_json(os.path.join(path, name, INPUTS)) if name.isdigit() else None
+        if inputs:
+            joins[int(name)] = inputs
+    return joins
+
+
+def _store(target: str, seed: int, meta: dict[str, Any], meta_yaml: str, yamls: dict[str, bytes] | None,
+           world_files: list[tuple[str, str]] | None, replaced_games: set[str] | frozenset[str],
+           rolled_options: bytes | None, more: dict[str, Any]) -> None:
     version = _snapshot_code()
     worlds = []
     for module, path in world_files or []:
@@ -132,7 +165,6 @@ def _save_inputs(seed_id: UUID, seed: int, meta: dict[str, Any], meta_yaml: str,
                 shutil.copyfile(path, stored)
         worlds.append([module, sha256])
 
-    target = folder(seed_id)
     partial = target + ".partial"
     shutil.rmtree(partial, ignore_errors=True)
     os.makedirs(os.path.join(partial, "Players"))
@@ -146,8 +178,12 @@ def _save_inputs(seed_id: UUID, seed: int, meta: dict[str, Any], meta_yaml: str,
         with open(os.path.join(partial, INPUTS), "w", encoding="utf-8") as file:
             json.dump({"mode": "rolled" if rolled_options is not None else "yamls", "seed": seed, "meta": meta,
                        "meta_yaml": meta_yaml, "replaced_games": sorted(replaced_games), "worlds": worlds,
-                       "code": version}, file)
+                       "code": version, **more}, file)
+        joins = os.path.join(target, JOINS)
+        if os.path.isdir(joins):  # a seed's own inputs saved after its late joins (not expected) keep them
+            os.replace(joins, os.path.join(partial, JOINS))
         shutil.rmtree(target, ignore_errors=True)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
         os.replace(partial, target)
     except Exception:
         shutil.rmtree(partial, ignore_errors=True)
@@ -184,7 +220,7 @@ def _race(seed: Seed) -> bool:
 
 def available(room: Room) -> bool:
     return (runner.enabled(app.config) and not _race(room.seed)
-            and os.path.exists(os.path.join(folder(room.seed.id), INPUTS)))
+            and (os.path.exists(os.path.join(folder(room.seed.id), INPUTS)) or bool(_joins(room.seed.id))))
 
 
 def progress(room: Room) -> tuple[dict[str, Any], dict[str, Any], str]:
@@ -215,7 +251,9 @@ def progress(room: Room) -> tuple[dict[str, Any], dict[str, Any], str]:
             received += [[item[0], slot] for item in sent.get((0, slot, True), ())]
     games = sorted({info.game for info in multidata["slot_info"].values()})
     data = {"seed_name": multidata["seed_name"], "slots": slots, "received": received,
-            "games": games, "world_folders": _world_folders(games)}
+            "games": games, "world_folders": _world_folders(games),
+            "names": {str(slot): info.name for slot, info in multidata["slot_info"].items()},
+            "game_of": {str(slot): info.game for slot, info in multidata["slot_info"].items()}}
     fingerprint = hashlib.sha256(json.dumps([[slots[slot]["checked"] for slot in sorted(slots)],
                                              sorted(map(tuple, received))]).encode()).hexdigest()
     return multidata, data, fingerprint
@@ -238,40 +276,25 @@ def _run(config: dict[str, Any], seed_id: UUID, data: dict[str, Any], fingerprin
     try:
         seed_folder = folder(seed_id)
         inputs = _read_json(os.path.join(seed_folder, INPUTS))
-        if inputs is None:
+        joins = {slot: join for slot, join in _joins(seed_id).items()
+                 if data.get("names", {}).get(str(slot)) == join.get("name")
+                 and data.get("game_of", {}).get(str(slot)) == join.get("game")}
+        if inputs is None and not joins:
             return
-        players = os.path.join(seed_folder, "Players")
-        yamls = {}
-        for name in sorted(os.listdir(players)):
-            with open(os.path.join(players, name), "rb") as file:
-                yamls[name] = file.read()
-        extra = {"logic_input.json": json.dumps({**data, "mode": inputs["mode"], "seed": inputs["seed"],
-                                                 "meta": inputs["meta"]}).encode()}
-        for name in ("rolled_options.pickle", "slot_options.json"):
-            path = os.path.join(seed_folder, name)
-            if os.path.exists(path):
-                with open(path, "rb") as file:
-                    extra[name] = file.read()
-        code = _code_path(inputs.get("code", ""))
-        job = runner.Run(yamls=yamls, kind="logic", meta=inputs["meta"], meta_yaml=inputs["meta_yaml"],
-                         world_files=[(module, _world_path(sha256)) for module, sha256 in inputs["worlds"]],
-                         replaced_games=set(inputs["replaced_games"]), extra_files=extra,
-                         code_root=code if inputs.get("code") and os.path.isdir(code) else None)
-        result = runner.run(config, job)
-        answer = None
-        if result.ok and result.archive:
-            try:
-                answer = json.loads(result.archive)
-            except ValueError:
-                answer = None
-        if answer is None:
-            if result.timed_out:
-                answer = {"ok": False, "error": "Rebuilding the world took too long."}
-            else:
-                answer = {"ok": False, "error": "The world couldn't be rebuilt."}
-            logger.warning("Logic run for %s failed:\n%s", seed_id, result.log[-5000:])
-        elif not answer.get("ok"):
-            logger.warning("Logic run for %s: %s\n%s", seed_id, answer.get("error"), result.log[-5000:])
+        if inputs is not None:
+            # The slots that joined late aren't in the room's own generation: leave their worlds out of its replay
+            own = {slot: found for slot, found in data["slots"].items() if int(slot) not in joins}
+            games = sorted({game for slot, game in data["game_of"].items() if int(slot) not in joins}) \
+                if joins else data["games"]
+            answer = _replay(config, seed_folder, inputs,
+                             {**data, "slots": own, "games": games, "world_folders": _world_folders(games),
+                              "mode": inputs["mode"], "seed": inputs["seed"], "meta": inputs["meta"]}, str(seed_id))
+        else:
+            answer = {"ok": True, "slots": {}}  # a room whose own generation can't be replayed
+        if joins:
+            slots = answer.setdefault("slots", {})
+            for slot, join in sorted(joins.items()):
+                slots[str(slot)] = _join_answer(config, seed_id, slot, join, data)
         if os.path.isdir(seed_folder):
             with open(os.path.join(seed_folder, RESULT), "w", encoding="utf-8") as file:
                 json.dump({"fingerprint": fingerprint, "at": utcnow().isoformat(), "answer": answer}, file)
@@ -281,6 +304,69 @@ def _run(config: dict[str, Any], seed_id: UUID, data: dict[str, Any], fingerprin
         with _lock:
             _running.pop(seed_id, None)
             _finished_at[seed_id] = time.monotonic()
+
+
+def _join_answer(config: dict[str, Any], seed_id: UUID, slot: int, join: dict[str, Any],
+                 data: dict[str, Any]) -> dict[str, Any]:
+    """What a slot that joined late can reach, from a replay of its own join's generation. That only depends on its
+    own checks and items, so the last answer is reused while those stay the same."""
+    progress_of = data["slots"][str(slot)]
+    received = [entry for entry in data["received"] if entry[1] == slot]
+    games = [LATE_JOIN_GAME, join["game"]]
+    job_data = {"seed_name": data["seed_name"], "slots": {str(slot): progress_of}, "received": received,
+                "games": games, "world_folders": _world_folders(games), "mode": "yamls", "seed": join["seed"],
+                "meta": join["meta"], "outputname": join["seed_name"]}
+    fingerprint = hashlib.sha256(json.dumps([progress_of["checked"], sorted(map(tuple, received)),
+                                             join["seed"], join.get("code")]).encode()).hexdigest()
+    stored_path = os.path.join(join_folder(seed_id, slot), RESULT)
+    stored = _read_json(stored_path)
+    if stored and stored.get("fingerprint") == fingerprint:
+        return stored["found"]
+    answer = _replay(config, join_folder(seed_id, slot), join, job_data, f"{seed_id} slot {slot}")
+    if answer.get("ok"):
+        found = (answer.get("slots") or {}).get(str(slot)) or {"error": "the replay gave no answer for it"}
+    else:
+        found = {"error": answer.get("error") or "its world couldn't be rebuilt"}
+    with open(stored_path, "w", encoding="utf-8") as file:
+        json.dump({"fingerprint": fingerprint, "found": found}, file)
+    return found
+
+
+def _replay(config: dict[str, Any], inputs_folder: str, inputs: dict[str, Any], job_data: dict[str, Any],
+            label: str) -> dict[str, Any]:
+    """Runs one replay in the lobby runner and returns its answer (see deploy/lobby-runner/logic.py)."""
+    players = os.path.join(inputs_folder, "Players")
+    yamls = {}
+    for name in sorted(os.listdir(players)):
+        with open(os.path.join(players, name), "rb") as file:
+            yamls[name] = file.read()
+    extra = {"logic_input.json": json.dumps(job_data).encode()}
+    for name in ("rolled_options.pickle", "slot_options.json"):
+        path = os.path.join(inputs_folder, name)
+        if os.path.exists(path):
+            with open(path, "rb") as file:
+                extra[name] = file.read()
+    code = _code_path(inputs.get("code", ""))
+    job = runner.Run(yamls=yamls, kind="logic", meta=inputs["meta"], meta_yaml=inputs["meta_yaml"],
+                     world_files=[(module, _world_path(sha256)) for module, sha256 in inputs["worlds"]],
+                     replaced_games=set(inputs["replaced_games"]), extra_files=extra,
+                     code_root=code if inputs.get("code") and os.path.isdir(code) else None)
+    result = runner.run(config, job)
+    answer = None
+    if result.ok and result.archive:
+        try:
+            answer = json.loads(result.archive)
+        except ValueError:
+            answer = None
+    if answer is None:
+        if result.timed_out:
+            answer = {"ok": False, "error": "Rebuilding the world took too long."}
+        else:
+            answer = {"ok": False, "error": "The world couldn't be rebuilt."}
+        logger.warning("Logic run for %s failed:\n%s", label, result.log[-5000:])
+    elif not answer.get("ok"):
+        logger.warning("Logic run for %s: %s\n%s", label, answer.get("error"), result.log[-5000:])
+    return answer
 
 
 def _start(seed_id: UUID, data: dict[str, Any], fingerprint: str, forced: bool) -> bool:
@@ -315,7 +401,8 @@ def status(room: Room, refresh: bool = False) -> dict[str, Any]:
         progress_of = data["slots"][str(slot)]
         found = dict((answer.get("slots") or {}).get(str(slot)) or {})
         if found.get("error") == "missing":
-            found["error"] = "it joined after the start (Add a player), so it isn't part of the replayed generation"
+            found["error"] = ("it joined after the start (Add a player) before the tracker kept late joins, so there's "
+                              "nothing to replay for it")
         slots.append({"slot": slot, "name": info.name, "game": info.game,
                       "checked": len(progress_of["checked"]), "total": len(progress_of["locations"]),
                       "in_logic": found.get("in_logic"), "out_of_logic": found.get("out_of_logic"),
@@ -552,10 +639,14 @@ def _clean_up() -> None:
         if not exists and not young:
             shutil.rmtree(path, ignore_errors=True)
             continue
-        inputs = _read_json(os.path.join(path, INPUTS)) or {}
-        used_worlds.update(sha256 for _, sha256 in inputs.get("worlds", []))
-        if inputs.get("code"):
-            used_code.add(inputs["code"])
+        kept = [_read_json(os.path.join(path, INPUTS)) or {}]
+        joins = os.path.join(path, JOINS)
+        kept += [_read_json(os.path.join(joins, join, INPUTS)) or {}
+                 for join in (os.listdir(joins) if os.path.isdir(joins) else [])]
+        for inputs in kept:
+            used_worlds.update(sha256 for _, sha256 in inputs.get("worlds", []))
+            if inputs.get("code"):
+                used_code.add(inputs["code"])
     worlds = os.path.join(base(), "worlds")
     for name in os.listdir(worlds) if os.path.isdir(worlds) else []:
         if name.removesuffix(".apworld") not in used_worlds:

@@ -308,9 +308,7 @@ def open_spots_of(room: Room) -> tuple[dict[int, set[int]], dict[int, set[int]]]
             answer = json.load(file).get("answer") or {}
     except (OSError, ValueError):
         return {}, {}
-    if not answer.get("ok"):
-        return {}, {}
-    reachable, excluded = {}, {}
+    reachable, excluded = {}, {}  # slots that joined late can have answers when the room's own replay failed
     for slot, found in (answer.get("slots") or {}).items():
         if "in_logic_ids" in found and "excluded_ids" in found:
             excluded[int(slot)] = set(found["excluded_ids"])
@@ -335,7 +333,7 @@ def _refresh_tracker(room_id: UUID) -> None:
             stored = None
     answer = (stored or {}).get("answer") or {}
     fresh = stored and stored.get("fingerprint") == fingerprint and all(
-        "excluded_ids" in found for found in (answer.get("slots") or {}).values())
+        "excluded_ids" in found or "error" in found for found in (answer.get("slots") or {}).values())
     if not fresh:
         _update(room_id, step="Working out which spots are reachable right now")
         logic._run(app.config, seed_id, data, fingerprint)
@@ -440,9 +438,11 @@ def _generate(room_id: UUID) -> None:
         from .lobbies.service import site_has_game
         world_files = [(state["world_module"], os.path.join(folder(room_id), WORLD_FILE))]
         replaced = {state["game"]} if site_has_game(state["game"]) else set()
+    from BaseClasses import get_seed
+    seed = get_seed()  # a known seed lets the logic tracker replay the generation for the newcomer
+    meta = {"server_options": {}, "generator_options": {"spoiler": 0}}
     job = runner.Run(yamls=stand_in_yamls(multidata, picked, own, player_yaml), kind="latejoin",
-                     world_files=world_files, replaced_games=replaced,
-                     meta={"server_options": {}, "generator_options": {"spoiler": 0}},
+                     world_files=world_files, replaced_games=replaced, meta=meta, seed=seed,
                      extra_files={"latejoin_input.json": json.dumps(
                          {"seed_name": multidata["seed_name"], "games": [GAME, state["game"]]}).encode("utf-8")})
     result = runner.run(app.config, job)
@@ -455,6 +455,9 @@ def _generate(room_id: UUID) -> None:
     picked = kept_spots(result.archive, picked)
     with open(os.path.join(folder(room_id), "picked.json"), "w", encoding="utf-8") as file:
         json.dump({str(slot): spots for slot, spots in picked.items()}, file)
+    # The attempt that worked had only the kept spots, so these are its YAMLs
+    keep_for_tracker(room_id, max(multidata["slot_info"]) + 1, state, multidata["seed_name"], seed, meta,
+                     stand_in_yamls(multidata, picked, own, player_yaml), world_files, replaced)
     with open(os.path.join(folder(room_id), "generation.log"), "w", encoding="utf-8") as file:
         file.write(result.log[-200000:])  # how many tries it took, for looking into a small exchange
     with db_session:
@@ -470,6 +473,21 @@ def _generate(room_id: UUID) -> None:
             _update(room_id, state=JOINING, join_requested=utcnow().isoformat(), step="Adding them to the room")
         else:
             _apply(room_id, restart=False)
+
+
+def keep_for_tracker(room_id: UUID, newcomer: int, state: dict[str, Any], seed_name: str, seed: int,
+                     meta: dict[str, Any], yamls: dict[str, bytes], world_files: list[tuple[str, str]],
+                     replaced: set[str]) -> None:
+    """Keeps the join's generation for the logic tracker, so it covers the newcomer too. A failure only costs that."""
+    from .lobbies import logic
+    try:
+        with db_session:
+            seed_id = Room[room_id].seed.id
+        logic.save_join_inputs(seed_id, newcomer, name=state["name"], game=state["game"], seed=seed,
+                               seed_name=seed_name, meta=meta, yamls=yamls, world_files=world_files,
+                               replaced_games=replaced)
+    except Exception:
+        logger.exception("Couldn't keep the late join's inputs for the logic tracker")
 
 
 def _running(room: Room) -> bool:

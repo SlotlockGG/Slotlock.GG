@@ -198,6 +198,26 @@ class TestLateJoin(LobbyTestBase):
         self.assertTrue(any(4 in sphere for sphere in after.get("spheres", [{4: 1}])))
         self.assertTrue(os.path.exists(os.path.join(latejoin.folder(room_id), "original.archipelago")))
 
+        # the logic tracker covers the newcomer, by replaying their join's generation (the room's own isn't kept here)
+        from WebHostLib.lobbies import logic
+        with db_session:
+            room = Room[room_id]
+            self.assertTrue(logic.available(room))
+            _, data, fingerprint = logic.progress(room)
+            seed_id = room.seed.id
+        logic._run(self.app.config, seed_id, data, fingerprint)
+        with open(os.path.join(logic.folder(seed_id), logic.RESULT), encoding="utf-8") as file:
+            found = json.load(file)["answer"]["slots"]["4"]
+        self.assertNotIn("error", found)
+        self.assertTrue(found["in_logic_ids"])
+        self.assertTrue(set(found["in_logic_ids"]) <= set(after["locations"][4]))
+        cached = os.path.getmtime(os.path.join(logic.join_folder(seed_id, 4), logic.RESULT))
+        logic._run(self.app.config, seed_id, data, fingerprint)  # nothing changed for them: no replay
+        self.assertEqual(os.path.getmtime(os.path.join(logic.join_folder(seed_id, 4), logic.RESULT)), cached)
+        with db_session:
+            open_spots, _ = latejoin.open_spots_of(Room[room_id])
+        self.assertEqual(open_spots[4], set(found["in_logic_ids"]) - set(found["excluded_ids"]))
+
         # the room server takes it, with a save from before (which doesn't know the new name yet)
         with db_session:
             after_blob = Room[room_id].seed.multidata

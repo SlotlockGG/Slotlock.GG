@@ -5,6 +5,9 @@ the lobby's generation up to the point where items would be placed (the rules, r
 then), stops, and asks the rebuilt world which of each slot's unchecked locations are reachable with the items the
 room has handed out so far.
 
+A slot added to a running room (Add a player) isn't part of that generation; for it, this replays the late join's own
+generation instead (deploy/lobby-runner/latejoin.py, the attempt that worked), with only that slot asked about.
+
 Input, in the work folder: logic_input.json (see WebHostLib/lobbies/logic.py) plus the generation's own files.
 Output: output/logic.json.
 """
@@ -129,6 +132,8 @@ def rebuild(work: str, data: dict[str, Any]) -> Any:
         if os.path.exists(meta_file):
             argv += ["--meta_file_path", meta_file]
         args, seed = Generate.main(Generate.mystery_argparse(argv))
+        if data.get("outputname"):  # a late join's generation, which takes the room's seed name
+            args.outputname = data["outputname"]
         server_options = generator_options = None
     elif data["mode"] == "options":
         args, seed = _args_from_options(work, data, output)
