@@ -1,17 +1,21 @@
 """Late join: the host adds a player to a game that is already being played.
 
-A finished generation can't be rolled again, so the newcomer's world is generated on its own and joined to the room:
+A finished generation can't be rolled again, so the newcomer's world is generated on its own and joined to the room,
+shuffled in as if they had been there from the start:
 
-1. The site picks, in other slots' worlds, a few unchecked and unhinted spots that hold filler for somebody else, or
-   the slot's own filler if its game's client gets its own items from the server (see SERVER_ITEM_GAMES).
+1. The site picks, in the other slots' worlds, unchecked and unhinted spots whose items can change hands: they hold
+   filler (or useful or trap items) for a player, and a spot holding its own slot's item only if that slot's game
+   gets its own items from the server (the room records what each game client asks for, see
+   MultiServer.Context.game_items_handling). Spots the logic tracker shows as reachable right now are "open".
 2. The lobby runner generates the newcomer's YAML together with one "Late Join Exchange" stand-in per slot already in
-   the room (worlds/late_join), named after it and with one spot per picked spot. So the newcomer gets the next slot
-   number, the room's seed name and everyone's names. The stand-ins' spots only take the newcomer's non-progression
-   items, and their "gifts" (one per picked spot) end up in the newcomer's world.
-3. The site swaps the stand-ins out: a stand-in's spot becomes the picked spot in the real slot's world, a gift
-   becomes the filler that sat there. The newcomer's progression all stays in their own world, so they can always
-   finish, and nobody else's logic changes: only filler moved.
+   the room (worlds/late_join), named after it, with one spot per picked spot and one gift per item sitting there. So
+   the newcomer gets the next slot number, the room's seed name and everyone's names, and the normal fill shuffles the
+   newcomer's items and the gifts across all of it. The newcomer's progression only goes to open spots (or their own
+   world), so it's always reachable.
+3. The site swaps the stand-ins out: stand-in spot i becomes the picked spot, gift i the item that sat in it. Only
+   non-progression items of the existing players moved, so nobody else's logic changes.
 4. The room's multidata gets the new slot, the seed gets its patch file, and the room restarts (players reconnect).
+   A newcomer item whose spot was checked while this ran goes into the newcomer's starting inventory.
 
 Kept per room, next to the logic tracker's files: latejoin/<room id>/ with state.json, the YAML, the generated
 zip and the original multidata (original.archipelago, written once, before the first change).
@@ -42,30 +46,10 @@ from .models import Command, Room
 logger = logging.getLogger("latejoin")
 
 GAME = "Late Join Exchange"  # worlds/late_join
-GIFT_ID = 9_160_000
-SPOT_BASE = 9_160_000
-TOTAL_SPOTS = 24  # spots handed over across the whole room
-
-# Games whose client gets the items found in its own world from the server (Connect's items_handling has the 0b010
-# bit, always, whatever the options). In those, a spot holding the slot's own filler can be handed over too. Other
-# games may give their own items in the game itself (a patched ROM, say): there, such a spot would keep giving its
-# old item and the newcomer's item would never be sent. Read from the bundled clients; config LATE_JOIN_SERVER_ITEM_GAMES
-# adds more (games with their own client elsewhere, once checked).
-SERVER_ITEM_GAMES = frozenset({
-    "A Hat in Time", "APQuest", "Ape Escape 2", "Castlevania - Lament of Innocence", "Civilization VI", "DELTARUNE",
-    "Donkey Kong Country", "Donkey Kong Country 2", "Donkey Kong Toluca", "Factorio", "Final Fantasy", "Hades",
-    "Jak and Daxter: The Precursor Legacy", "Kingdom Hearts", "Kingdom Hearts 2", "Kingdom Hearts III",
-    "Kingdom Hearts Birth by Sleep", "Kirby Super Star Ultra", "Luigi's Mansion", "Mario Super Sluggers",
-    "Mega Man", "Mega Man 2", "Mega Man 3", "Mega Man 4", "Mega Man X", "Mega Man X2", "Mega Man X3", "Mega Man X4",
-    "Mega Man Zero 3", "Metroid Prime", "Metroid: Zero Mission", "One Piece Unlimited Cruise 1", "Pizza Tower",
-    "Pokemon XD Gale of Darkness", "Ratchet & Clank 2", "Ratchet & Clank: Size Matters", "SMW: Spicy Mycena Waffles",
-    "Scooby-Doo! Night of 100 Frights", "Spyro 3", "Starcraft 2", "Super Mario Land 2",
-    "The Binding of Isaac Repentance", "Wargroove", "YOHANE THE PARHELION -BLAZE in the DEEPBLUE-",
-})
-
-
-def server_item_games() -> frozenset[str]:
-    return SERVER_ITEM_GAMES | frozenset(app.config.get("LATE_JOIN_SERVER_ITEM_GAMES") or ())
+SPOT_BASE = 9_160_000  # worlds/late_join: BASE_ID
+GIFT_BASE = 9_165_000  # worlds/late_join: GIFT_BASE
+MAX_SPOTS_PER_SLOT = 5000  # worlds/late_join: MAX_SPOTS
+MAX_SPOTS = 3000  # across the room, to keep the generation quick
 MAX_YAML_BYTES = 256 * 1024
 RESTART_WAIT = timedelta(minutes=3)
 
@@ -194,11 +178,12 @@ def request_join(room: Room, content: bytes) -> str | None:
 
 # Picking the spots to hand over
 
-def pick_spots(multidata: dict[str, Any], save: dict[str, Any], rng: random.Random,
-               total: int = TOTAL_SPOTS, own_items_from_server: frozenset[str] = frozenset()) -> dict[int, list[int]]:
-    """For each slot, unchecked spots in its world that hold filler for another player (or its own filler, if its
-    game is in `own_items_from_server`), haven't been hinted, and whose slot hasn't finished yet. Spread over as many
-    slots as possible."""
+def pick_spots(multidata: dict[str, Any], save: dict[str, Any], rng: random.Random, total: int,
+               open_spots: dict[int, set[int]] | None = None) -> dict[int, list[list[int]]]:
+    """Up to `total` spots that can change hands, drawn from the whole room: {slot: [[location, open], ...]}. A spot
+    qualifies when it's unchecked, unhinted, in the world of a slot that hasn't finished, and holds a non-progression
+    item of a player (not an item link group); one holding its own slot's item only if that slot's game clients get
+    their own items from the server. `open_spots` (from the logic tracker) are reachable right now."""
     from NetUtils import ClientStatus, SlotType
     slot_info = multidata["slot_info"]
     players = {slot for slot, info in slot_info.items() if info.type == SlotType.player}
@@ -206,43 +191,74 @@ def pick_spots(multidata: dict[str, Any], save: dict[str, Any], rng: random.Rand
                if team == 0}
     finished = {slot for (team, slot), status in save.get("client_game_state", {}).items()
                 if team == 0 and status == ClientStatus.CLIENT_GOAL}
+    own_from_server = own_items_from_server(save)
     hinted: set[tuple[int, int]] = set()
     for hints in list(save.get("hints", {}).values()) + list(multidata.get("precollected_hints", {}).values()):
         hinted.update((hint.finding_player, hint.location) for hint in hints)
 
-    candidates: dict[int, list[int]] = {}
+    pool: list[tuple[int, int]] = []
     for slot in sorted(players - finished):
-        own_ok = slot_info[slot].game in own_items_from_server
-        spots = [location for location, (item, owner, flags) in multidata["locations"].get(slot, {}).items()
-                 if flags == 0 and (owner != slot or own_ok) and owner in players
+        own_ok = slot in own_from_server
+        pool += [(slot, location) for location, (item, owner, flags) in multidata["locations"].get(slot, {}).items()
+                 if not flags & 0b001 and (owner != slot or own_ok) and owner in players
                  and location not in checked.get(slot, ()) and (slot, location) not in hinted]
-        if spots:
-            rng.shuffle(spots)
-            candidates[slot] = spots
-    picked: dict[int, list[int]] = {slot: [] for slot in candidates}
-    order = list(candidates)
-    rng.shuffle(order)
-    count = 0
-    while count < total and order:
-        for slot in list(order):
-            if count >= total:
-                break
-            if len(picked[slot]) < len(candidates[slot]):
-                picked[slot].append(candidates[slot][len(picked[slot])])
-                count += 1
-            else:
-                order.remove(slot)
-    return {slot: spots for slot, spots in picked.items() if spots}
+    rng.shuffle(pool)
+    picked: dict[int, list[list[int]]] = {}
+    for slot, location in pool:
+        if sum(map(len, picked.values())) >= total:
+            break
+        spots = picked.setdefault(slot, [])
+        if len(spots) < MAX_SPOTS_PER_SLOT:
+            spots.append([location, int(location in (open_spots or {}).get(slot, ()))])
+    return picked
 
 
-def stand_in_yamls(multidata: dict[str, Any], picked: dict[int, list[int]], player_yaml: bytes) -> dict[str, bytes]:
+def own_items_from_server(save: dict[str, Any]) -> set[int]:
+    """Slots whose game clients all got their own items from the server (items_handling 0b010), as the room saw."""
+    return {slot for team, slot, value in save.get("game_items_handling", ()) if team == 0 and value & 0b010}
+
+
+def spot_count(multidata: dict[str, Any], game: str) -> int:
+    """How many spots to offer: the newcomer's items should end up spread over the room like everyone else's, which
+    in a game of n players is about (n - 1) items elsewhere for every one at home."""
+    from worlds.AutoWorld import AutoWorldRegister
+    from NetUtils import SlotType
+    world = AutoWorldRegister.world_types.get(game)
+    size = min(len(getattr(world, "location_name_to_id", {}) or {}) or 200, 800)
+    players = sum(1 for info in multidata["slot_info"].values() if info.type == SlotType.player)
+    return min(MAX_SPOTS, max(1, players) * size)
+
+
+def open_spots_of(room: Room) -> dict[int, set[int]]:
+    """The spots the logic tracker last found reachable (they stay reachable), less excluded ones."""
+    from .lobbies import logic
+    try:
+        with open(os.path.join(logic.folder(room.seed.id), logic.RESULT), encoding="utf-8") as file:
+            answer = json.load(file).get("answer") or {}
+    except (OSError, ValueError):
+        return {}
+    if not answer.get("ok"):
+        return {}
+    spots = {}
+    for slot, found in (answer.get("slots") or {}).items():
+        if "in_logic_ids" in found and "excluded_ids" in found:
+            spots[int(slot)] = set(found["in_logic_ids"]) - set(found["excluded_ids"])
+    return spots
+
+
+def stand_in_yamls(multidata: dict[str, Any], picked: dict[int, list[list[int]]], save: dict[str, Any],
+                   player_yaml: bytes) -> dict[str, bytes]:
     """The YAMLs for the generation: a stand-in for every slot of the room (groups too, so the numbers line up),
     then the newcomer. Generate.py numbers players by file name."""
+    own_from_server = own_items_from_server(save)
     yamls = {}
     for slot, info in sorted(multidata["slot_info"].items()):
-        yamls[f"{slot:05d}.yaml"] = yaml.safe_dump(
-            {"name": info.name, "game": GAME, GAME: {"exchange_spots": len(picked.get(slot, ()))}},
-            allow_unicode=True).encode("utf-8")
+        spots = picked.get(slot, [])
+        options = {"exchange_spots": len(spots), "open_spots": [is_open for _, is_open in spots],
+                   "gift_owners": [multidata["locations"][slot][location][1] for location, _ in spots],
+                   "own_items_from_server": slot in own_from_server}
+        yamls[f"{slot:05d}.yaml"] = yaml.safe_dump({"name": info.name, "game": GAME, GAME: options},
+                                                   allow_unicode=True).encode("utf-8")
     yamls["99999-player.yaml"] = player_yaml
     return yamls
 
@@ -306,12 +322,13 @@ def _generate(room_id: UUID) -> None:
             return
         multidata = _decompress(room.seed.multidata)
         save = _save(room)
+        open_spots = open_spots_of(room)
     with open(os.path.join(folder(room_id), "player.yaml"), "rb") as file:
         player_yaml = file.read()
-    picked = pick_spots(multidata, save, random.Random(), own_items_from_server=server_item_games())
+    picked = pick_spots(multidata, save, random.Random(), spot_count(multidata, state["game"]), open_spots)
     with open(os.path.join(folder(room_id), "picked.json"), "w", encoding="utf-8") as file:
         json.dump({str(slot): spots for slot, spots in picked.items()}, file)
-    job = runner.Run(yamls=stand_in_yamls(multidata, picked, player_yaml), kind="latejoin",
+    job = runner.Run(yamls=stand_in_yamls(multidata, picked, save, player_yaml), kind="latejoin",
                      meta={"server_options": {}, "generator_options": {"spoiler": 0}},
                      extra_files={"latejoin_input.json": json.dumps(
                          {"seed_name": multidata["seed_name"], "games": [GAME, state["game"]]}).encode("utf-8")})
@@ -360,8 +377,8 @@ def read_archive(archive: bytes) -> tuple[bytes, dict[int, bytes]]:
     return multidata, files
 
 
-def merge(room_data: dict[str, Any], join_data: dict[str, Any], picked: dict[int, list[int]],
-          checked: dict[int, set[int]]) -> tuple[dict[str, Any], int, dict[str, int]]:
+def merge(room_data: dict[str, Any], join_data: dict[str, Any], picked: dict[int, list[list[int]]],
+          checked: dict[int, set[int]], own_from_server: set[int] = frozenset()) -> tuple[dict[str, Any], int, dict[str, int]]:
     """The room's multidata with the newcomer added. `join_data` is the newcomer's generation, its datapackage
     already reduced to checksums. Returns it, the new slot and a summary."""
     newcomer = max(room_data["slot_info"]) + 1
@@ -379,34 +396,41 @@ def merge(room_data: dict[str, Any], join_data: dict[str, Any], picked: dict[int
         raise ValueError(f"{info.game} on the site has changed since this game was generated, so its items "
                          f"wouldn't line up with the room's. Only games unchanged since then can be added.")
 
-    # every gift stands for the filler that sat in one of its slot's picked spots
-    gifts = {slot: [room_data["locations"][slot][location] for location in spots] for slot, spots in picked.items()}
-    used = {slot: 0 for slot in picked}
+    used: set[tuple[int, int]] = set()
 
-    def real(content: tuple[int, int, int]) -> tuple[int, int, int] | None:
+    def real(content: tuple[int, int, int]) -> tuple[int, int, int]:
+        """A placed item as the room knows it: the newcomer's stay, gift i of a stand-in is what sat in its spot i."""
         item, owner, flags = content
         if owner == newcomer:
             return item, owner, flags
-        if item == GIFT_ID and owner in gifts and used[owner] < len(gifts[owner]):
-            used[owner] += 1
-            return tuple(gifts[owner][used[owner] - 1])
+        index = item - GIFT_BASE
+        if owner in picked and 0 <= index < len(picked[owner]) and (owner, index) not in used:
+            used.add((owner, index))
+            return tuple(room_data["locations"][owner][picked[owner][index][0]])
         raise ValueError(f"The generation placed something unexpected: {content}")
 
     locations = {slot: dict(spots) for slot, spots in room_data["locations"].items()}
-    handed, lost = 0, 0
+    handed = progression_out = lost = 0
+    lost_items: list[int] = []
     for slot, spots in picked.items():
         placed = join_data["locations"].get(slot, {})
         if len(placed) > len(spots):
             raise ValueError("The generation has more exchange spots than were picked.")
-        for index, location in enumerate(spots[:len(placed)]):
+        for index, (location, is_open) in enumerate(spots[:len(placed)]):
             content = real(placed[SPOT_BASE + index])
-            if content[1] == newcomer and content[2] & 0b001:
-                raise ValueError("The generation put the new player's progression outside their world.")
+            if content[1] == newcomer and content[2] & 0b001 and not is_open:
+                raise ValueError("The generation put the new player's progression where it may not be reachable.")
+            if content[1] == slot and slot not in own_from_server and content != room_data["locations"][slot][location]:
+                raise ValueError("The generation put a player's own item where their game may not hand it out.")
             if location in checked.get(slot, ()):
-                lost += 1  # checked since it was picked: its old item is already out
+                lost += 1  # checked while this ran: its old item is already out
+                if content[1] == newcomer:
+                    lost_items.append(content[0])  # the newcomer starts with it instead
                 continue
             locations[slot][location] = content
-            handed += content[1] == newcomer
+            if content[1] == newcomer:
+                handed += 1
+                progression_out += bool(content[2] & 0b001)
     locations[newcomer] = {location: real(content) for location, content in join_data["locations"][newcomer].items()}
 
     merged = dict(room_data)
@@ -418,7 +442,7 @@ def merge(room_data: dict[str, Any], join_data: dict[str, Any], picked: dict[int
     if newcomer in join_data.get("er_hint_data", {}):
         merged["er_hint_data"][newcomer] = join_data["er_hint_data"][newcomer]
     merged["precollected_items"] = {**room_data["precollected_items"],
-                                    newcomer: join_data["precollected_items"].get(newcomer, [])}
+                                    newcomer: list(join_data["precollected_items"].get(newcomer, [])) + lost_items}
     merged["precollected_hints"] = {**room_data["precollected_hints"], newcomer: {
         hint for hint in join_data["precollected_hints"].get(newcomer, ())
         if hint.finding_player == newcomer and hint.receiving_player == newcomer}}
@@ -434,10 +458,11 @@ def merge(room_data: dict[str, Any], join_data: dict[str, Any], picked: dict[int
     if "checks_in_area" in room_data and newcomer in join_data.get("checks_in_area", {}):
         merged["checks_in_area"] = {**room_data["checks_in_area"], newcomer: join_data["checks_in_area"][newcomer]}
     received = sum(1 for content in locations[newcomer].values() if content[1] != newcomer)
-    return merged, newcomer, {"handed_over": handed, "received": received, "lost": lost}
+    return merged, newcomer, {"handed_over": handed, "progression_out": progression_out, "received": received,
+                              "lost": lost}
 
 
-def _apply(room_id: UUID, archive: bytes, picked: dict[int, list[int]]) -> None:
+def _apply(room_id: UUID, archive: bytes, picked: dict[int, list[list[int]]]) -> None:
     from .upload import process_multidata
     room = Room.get(id=room_id)
     if room is None:
@@ -456,7 +481,8 @@ def _apply(room_id: UUID, archive: bytes, picked: dict[int, list[int]]) -> None:
     checked = {slot: set(locations) for (team, slot), locations in save.get("location_checks", {}).items()
                if team == 0}
     try:
-        merged, newcomer, summary = merge(room_data, _decompress(join_blob), picked, checked)
+        merged, newcomer, summary = merge(room_data, _decompress(join_blob), picked, checked,
+                                          own_items_from_server(save))
     except ValueError as error:
         for slot in stray_slots:
             slot.delete()

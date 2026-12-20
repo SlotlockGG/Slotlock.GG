@@ -169,7 +169,7 @@ def rebuild(work: str, data: dict[str, Any]) -> Any:
 
 
 def reachable(multiworld: Any, data: dict[str, Any]) -> dict[str, Any]:
-    from BaseClasses import CollectionState
+    from BaseClasses import CollectionState, LocationProgressType
 
     if multiworld.seed_name != data["seed_name"]:
         return {"ok": False, "error": f"The rebuilt world doesn't match this room (the rebuilt seed is "
@@ -234,7 +234,10 @@ def reachable(multiworld: Any, data: dict[str, Any]) -> dict[str, Any]:
             goal = bool(multiworld.completion_condition[player](state))
         except Exception:
             goal = None
-        slots[slot] = {"in_logic": in_logic, "in_logic_ids": in_logic_ids, "out_of_logic": out_of_logic, "goal": goal}
+        excluded_ids = [location.address for location in multiworld.get_locations(player)
+                        if location.address is not None and location.progress_type == LocationProgressType.EXCLUDED]
+        slots[slot] = {"in_logic": in_logic, "in_logic_ids": in_logic_ids, "out_of_logic": out_of_logic, "goal": goal,
+                       "excluded_ids": excluded_ids}
     return {"ok": True, "slots": slots, "unknown_items": skipped}
 
 

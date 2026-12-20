@@ -64,19 +64,32 @@ class TestLateJoin(LobbyTestBase):
         }
         save = {"location_checks": {(0, 1): {11}}, "client_game_state": {(0, 3): ClientStatus.CLIENT_GOAL},
                 "hints": {(0, 2): {Hint(2, 1, 15, 1, False)}}}
-        picked = pick_spots(multidata, save, random.Random(1))
-        # 11 checked, 12 progression, 13 own item, 14 for a group, 15 hinted, 21 useful, slot 3 finished
-        self.assertEqual(picked, {1: [10], 2: [20]})
-        self.assertEqual(sum(map(len, pick_spots(multidata, save, random.Random(1), total=1).values())), 1)
-        # a game whose client gets its own items from the server may hand over its own filler too
-        own = pick_spots(multidata, save, random.Random(1), own_items_from_server=frozenset({"G"}))
-        self.assertEqual(sorted(own[1]), [10, 13])
+        picked = pick_spots(multidata, save, random.Random(1), 100)
+        # 11 checked, 12 progression, 13 own item, 14 for a group, 15 hinted, slot 3 finished; 21 (useful) may move
+        self.assertEqual({slot: sorted(spots) for slot, spots in picked.items()}, {1: [[10, 0]], 2: [[20, 0], [21, 0]]})
+        self.assertEqual(sum(map(len, pick_spots(multidata, save, random.Random(1), 1).values())), 1)
+        # a slot whose game clients get their own items from the server may hand over its own items too,
+        # and spots the tracker found reachable are open
+        save["game_items_handling"] = [[0, 1, 0b111], [0, 2, 0b101]]
+        picked = pick_spots(multidata, save, random.Random(1), 100, {1: {13}})
+        self.assertEqual(sorted(picked[1]), [[10, 0], [13, 1]])
 
-    def test_server_item_games_are_real_games(self) -> None:
-        from worlds.AutoWorld import AutoWorldRegister
-        from WebHostLib.latejoin import SERVER_ITEM_GAMES
-        loaded = set(AutoWorldRegister.world_types)
-        self.assertGreater(len(SERVER_ITEM_GAMES & loaded), len(SERVER_ITEM_GAMES) // 2)
+    def test_the_room_remembers_what_game_clients_ask_for(self) -> None:
+        from types import SimpleNamespace
+        from MultiServer import Context
+        from WebHostLib.latejoin import own_items_from_server
+        ctx = Context("", 0, "", "", 1, 40, True, "enabled", "enabled", "default", "auto", "enabled", 0, 0)
+        ctx.save = lambda *args, **kwargs: True
+
+        def client(slot, value, tracker=False):
+            return SimpleNamespace(team=0, slot=slot, items_handling=value, no_locations=tracker)
+        ctx.note_items_handling(client(1, 0b111))
+        ctx.note_items_handling(client(2, 0b111))
+        ctx.note_items_handling(client(2, 0b001))  # another client of the same slot keeps its own items
+        ctx.note_items_handling(client(3, 0b000, tracker=True))  # trackers don't count
+        self.assertEqual(ctx.game_items_handling, {(0, 1): 0b111, (0, 2): 0b001})
+        saved = [list(entry) for entry in [[0, 1, 0b111], [0, 2, 0b001]]]
+        self.assertEqual(own_items_from_server({"game_items_handling": saved}), {1})
 
     def test_adding_a_player(self) -> None:
         from MultiServer import Context

@@ -64,10 +64,10 @@
                 <summary>Add a player to this game</summary>
                 <p>
                     Someone wants in after the start? Upload their YAML and they get the next slot, with their own
-                    patch file below. Their world is generated on its own: their progression all stays in it, so they
-                    can always finish. To tie them in, a few unchecked filler spots in other worlds swap with filler
-                    and useful items from the new world. Nobody's logic changes.
-                    The room restarts once, so everyone reconnects.
+                    patch file below. Their items are shuffled into the other worlds as if they'd been there all along:
+                    into unchecked spots whose items can safely change hands, and their progression only into spots
+                    that can be reached right now. Nobody else's logic changes. The room restarts once, so everyone
+                    reconnects.
                 </p>
                 <form id="late-join-form">
                     <input type="file" id="late-join-yaml" name="yaml" accept=".yaml,.yml,.txt">
@@ -98,10 +98,11 @@
                   } else if (status.state === 'done') {
                     const s = status.summary || {};
                     line.textContent = `${status.name} joined as slot ${status.slot}. ` + (s.handed_over || s.received
-                      ? `${s.handed_over || 0} of their items now sit in other worlds, and ` +
+                      ? `${s.handed_over || 0} of their items now sit in other worlds ` +
+                        `(${s.progression_out || 0} of them progression), and ` +
                         `${s.received || 0} of other players' items sit in theirs.`
-                      : `No items could be traded: the other worlds have no spots that can safely change hands, ` +
-                        `so they play alongside everyone.`);
+                      : `No items could change hands: no unchecked spot in the other worlds could safely take ` +
+                        `them (a game whose client hasn't connected yet keeps its own items).`);
                   } else if (status.state === 'failed') {
                     line.textContent = `Couldn't add ${status.name}: ${status.error}`;
                   } else {

@@ -372,6 +372,9 @@ class Context:
         # The first connection to a slot claims it: the password it used is required from then on.
         self.slot_passwords: bool = slot_passwords
         self.slot_password_hashes: typing.Dict[team_slot, str] = {}
+        # what the game clients of each slot asked for, all of them together (bitwise and): whether a slot's game gets
+        # the items found in its own world from the server, which adding a player later relies on
+        self.game_items_handling: typing.Dict[team_slot, int] = {}
         self.shutdown_task = None
         self.data_filename = None
         self.save_filename = None
@@ -790,6 +793,16 @@ class Context:
                 import atexit
                 atexit.register(self._save, True)  # make sure we save on exit too
 
+    def note_items_handling(self, client: Client) -> None:
+        """Remembers what a game client (not a tracker or text client) asked for, see game_items_handling."""
+        if client.no_locations or client.team is None:
+            return
+        key = client.team, client.slot
+        value = client.items_handling & self.game_items_handling.get(key, 0b111)
+        if self.game_items_handling.get(key) != value:
+            self.game_items_handling[key] = value
+            self.save()
+
     def get_save(self) -> dict:
         self.recheck_hints()
         d = {
@@ -820,6 +833,8 @@ class Context:
             "allow_collecting_from": self.allow_collecting_from,
             "slot_passwords": [[team, slot, hashed] for (team, slot), hashed
                                in self.slot_password_hashes.items()],
+            "game_items_handling": [[team, slot, value] for (team, slot), value
+                                    in self.game_items_handling.items()],
         }
 
         return d
@@ -869,6 +884,9 @@ class Context:
 
         if "slot_passwords" in savedata:
             self.slot_password_hashes = {(team, slot): hashed for team, slot, hashed in savedata["slot_passwords"]}
+
+        if "game_items_handling" in savedata:
+            self.game_items_handling = {(team, slot): value for team, slot, value in savedata["game_items_handling"]}
 
         if "stored_data" in savedata:
             self.stored_data = savedata["stored_data"]
@@ -2247,6 +2265,7 @@ async def process_client_cmd(ctx: Context, client: Client, args: dict):
             client.version = args['version']
             client.tags = args['tags']
             client.no_locations = bool(client.tags & _non_game_messages.keys())
+            ctx.note_items_handling(client)
             # set NoText for old PopTracker clients that predate the tag to save traffic
             client.no_text = "NoText" in client.tags or ("PopTracker" in client.tags and client.version < (0, 5, 1))
             connected_packet = {
@@ -2302,6 +2321,7 @@ async def process_client_cmd(ctx: Context, client: Client, args: dict):
             if args.get('items_handling', None) is not None and client.items_handling != args['items_handling']:
                 try:
                     client.items_handling = args['items_handling']
+                    ctx.note_items_handling(client)
                     start_inventory = get_start_inventory(ctx, client.slot, client.remote_start_inventory)
                     items = get_received_items(ctx, client.team, client.slot, client.remote_items)
                     if (items or start_inventory) and not client.no_items:
