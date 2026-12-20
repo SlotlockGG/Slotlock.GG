@@ -13,11 +13,11 @@ shuffled in as if they had been there from the start:
    room's seed name and everyone's names, and the normal fill shuffles the newcomer's items and the gifts across all
    of it. Progression only goes to open spots or the newcomer's world, where the fill checks it can be reached, so
    everything stays beatable; excluded spots only take filler and traps.
-3. The room is stopped, then the stand-ins are swapped out: stand-in spot i becomes the picked spot, gift i the item
-   that sat in it. A picked spot checked while the newcomer was generated keeps what it had; the item meant for it
-   goes where that one went instead.
-4. The room's multidata gets the new slot, the seed gets its patch file, and the room starts again (players
-   reconnect).
+3. The stand-ins are swapped out: stand-in spot i becomes the picked spot, gift i the item that sat in it. A picked
+   spot checked while the newcomer was generated keeps what it had; the item meant for it goes where that one went
+   instead. A running room does this itself (the /latejoin command, see customserver.WebHostContext), between two
+   messages, so it sees every check and nobody gets disconnected; the seed's multidata gets the new slot and the seed
+   its patch file. If the room can't, it's stopped, merged and started again instead (players reconnect).
 
 Kept per room, next to the logic tracker's files: latejoin/<room id>/ with state.json, the YAML (and APWorld), the
 generated zip and the original multidata (original.archipelago, written once, before the first change).
@@ -55,9 +55,10 @@ MAX_SPOTS = 3000  # across the room, to keep the generation quick
 MAX_YAML_BYTES = 256 * 1024
 RESTART_WAIT = timedelta(minutes=3)
 
-QUEUED, GENERATING, STOPPING, RESTARTING, DONE, FAILED = \
-    "queued", "generating", "stopping", "restarting", "done", "failed"
-BUSY = (QUEUED, GENERATING, STOPPING, RESTARTING)
+QUEUED, GENERATING, JOINING, STOPPING, RESTARTING, DONE, FAILED = \
+    "queued", "generating", "joining", "stopping", "restarting", "done", "failed"
+BUSY = (QUEUED, GENERATING, JOINING, STOPPING, RESTARTING)
+JOIN_WAIT = timedelta(minutes=1)  # for a running room to take the newcomer in, before restarting it instead
 CLOSED, OPEN, EXCLUDED = 0, 1, 2  # worlds/late_join
 WORLD_FILE = "world.apworld"
 
@@ -65,7 +66,12 @@ _lock = threading.Lock()
 _working: set[UUID] = set()
 
 
+_base: str | None = None  # set in a room's process, which has no site config
+
+
 def base() -> str:
+    if _base:
+        return _base
     from .lobbies import logic
     return os.path.join(logic.base(), "latejoin")
 
@@ -356,6 +362,9 @@ def tick() -> None:
                     continue
                 _working.add(room_id)
             threading.Thread(target=_work, args=(room_id,), name=f"latejoin-{room_id}", daemon=True).start()
+        elif state.get("state") == JOINING:
+            with db_session:
+                _check_live_join(room_id, state)
         elif state.get("state") == STOPPING:
             with db_session:
                 _merge_when_stopped(room_id, state)
@@ -430,11 +439,13 @@ def _generate(room_id: UUID) -> None:
         room = Room.get(id=room_id)
         if room is None:
             _update(room_id, state=FAILED, error="The room is gone.")
+        elif not _prepare(room_id):
+            pass
         elif _running(room):
-            # Stopped first, so no check is lost between the merge and the restart
-            Command(room=room, commandtext="/exit")
+            # The room takes the newcomer in itself, so it sees every check and nobody is disconnected
+            Command(room=room, commandtext=f"/latejoin {base()}")
             commit()
-            _update(room_id, state=STOPPING, stop_requested=utcnow().isoformat(), step="Stopping the room")
+            _update(room_id, state=JOINING, join_requested=utcnow().isoformat(), step="Adding them to the room")
         else:
             _apply(room_id, restart=False)
 
@@ -454,6 +465,26 @@ def _merge_when_stopped(room_id: UUID, state: dict[str, Any]) -> None:
     if _running(room) and not waited:
         return
     _apply(room_id, restart=True)
+
+
+def _check_live_join(room_id: UUID, state: dict[str, Any]) -> None:
+    """A running room that doesn't take the newcomer in (it stopped, or can't) gets them the old way."""
+    from datetime import datetime
+    room = Room.get(id=room_id)
+    if room is None:
+        _update(room_id, state=FAILED, error="The room is gone.")
+        return
+    if _running(room) and utcnow() - datetime.fromisoformat(state["join_requested"]) < JOIN_WAIT:
+        return
+    for command in select(c for c in Command if c.room == room and c.commandtext.startswith("/latejoin")):
+        command.delete()
+    if _running(room):
+        Command(room=room, commandtext="/exit")
+        commit()
+        _update(room_id, state=STOPPING, stop_requested=utcnow().isoformat(), step="Stopping the room")
+    else:
+        commit()
+        _apply(room_id, restart=True)
 
 
 def _last_lines(log: str, count: int = 6) -> str:
@@ -652,46 +683,135 @@ def merge(room_data: dict[str, Any], join_data: dict[str, Any], picked: dict[int
     }
 
 
-def _apply(room_id: UUID, restart: bool) -> None:
+def _prepare(room_id: UUID) -> bool:
+    """Stores the newcomer's datapackage and patch file, and their merge input (join.multidata), once. Their Slot
+    stays without a seed until they're in. Returns whether it worked."""
     from .upload import process_multidata
-    room = Room.get(id=room_id)
-    with open(os.path.join(folder(room_id), "generated.zip"), "rb") as file:
-        archive = file.read()
-    with open(os.path.join(folder(room_id), "picked.json"), encoding="utf-8") as file:
-        picked = {int(slot): spots for slot, spots in json.load(file).items()}
     state = read_state(room_id) or {}
-    seed = room.seed
-    original = seed.multidata
+    if state.get("join_slot_id") and os.path.exists(os.path.join(folder(room_id), "join.multidata")):
+        return True
+    room = Room[room_id]
     backup = os.path.join(folder(room_id), "original.archipelago")
     if not os.path.exists(backup):
         with open(backup, "wb") as file:
-            file.write(original)
+            file.write(room.seed.multidata)
+    with open(os.path.join(folder(room_id), "generated.zip"), "rb") as file:
+        join_blob, files = read_archive(file.read())
+    stray_slots, join_blob = process_multidata(join_blob, files)
+    newcomer = max(_decompress(room.seed.multidata)["slot_info"]) + 1
+    join_slot = None
+    for slot in stray_slots:
+        if slot.player_id == newcomer and join_slot is None:
+            join_slot = slot
+        else:
+            slot.delete()  # the stand-ins
+    if join_slot is None:
+        commit()
+        _update(room_id, state=FAILED, error="The generation doesn't hold the new player where expected.")
+        return False
+    commit()
+    with open(os.path.join(folder(room_id), "join.multidata"), "wb") as file:
+        file.write(join_blob)
+    _update(room_id, join_slot_id=join_slot.id)
+    return True
+
+
+def finish(room_id: UUID, checked: dict[int, set[int]], own_from_server: set[int],
+           take_in: Any = None) -> tuple[dict[str, Any], int, dict[str, int]] | str:
+    """Merges the newcomer into the seed with the checks made so far, and calls take_in(merged, newcomer) (a running
+    room taking them in) before committing. Returns the merge, or what went wrong (nothing changed then)."""
+    room = Room[room_id]
+    state = read_state(room_id) or {}
+    seed = room.seed
+    original = seed.multidata
     room_data = _decompress(original)
+    if state.get("name") in room_data["connect_names"]:
+        return "They're in already."
+    with open(os.path.join(folder(room_id), "picked.json"), encoding="utf-8") as file:
+        picked = {int(slot): spots for slot, spots in json.load(file).items()}
+    with open(os.path.join(folder(room_id), "join.multidata"), "rb") as file:
+        join_data = _decompress(file.read())
+    own = set(room_data["slot_info"]) if state.get("move_local") else own_from_server
+    try:
+        merged, newcomer, summary = merge(room_data, join_data, picked, checked, own)
+    except ValueError as error:
+        return str(error)
+    from .models import Slot
+    join_slot = Slot.get(id=state.get("join_slot_id"))
+    if join_slot is None:
+        return "The new player's files are gone."
+    blob = _compress(original, merged)
+    if take_in is not None:
+        take_in(merged, newcomer)
+    join_slot.seed = seed
+    seed.multidata = blob
+    commit()
+    return merged, newcomer, summary
+
+
+def _drop_join_slot(room_id: UUID) -> None:
+    from .models import Slot
+    state = read_state(room_id) or {}
+    join_slot = Slot.get(id=state.get("join_slot_id"))
+    if join_slot is not None and join_slot.seed is None:
+        join_slot.delete()
+        commit()
+
+
+def _apply(room_id: UUID, restart: bool) -> None:
+    """Merges with the room stopped (or not running)."""
+    if not _prepare(room_id):
+        return
+    room = Room[room_id]
     save = _save(room)
     checked = {slot: set(locations) for (team, slot), locations in save.get("location_checks", {}).items()
                if team == 0}
-    join_blob, files = read_archive(archive)
-    stray_slots, join_blob = process_multidata(join_blob, files)  # stores the newcomer's datapackage and patch
-    try:
-        merged, newcomer, summary = merge(room_data, _decompress(join_blob), picked, checked,
-                                          movable_own(room_data, save, state.get("move_local", False)))
-    except ValueError as error:
-        for slot in stray_slots:
-            slot.delete()
-        commit()
-        _update(room_id, state=RESTARTING if restart else FAILED, error=str(error), failed=True, step=None,
+    result = finish(room_id, checked, own_items_from_server(save))
+    if isinstance(result, str):
+        _drop_join_slot(room_id)
+        _update(room_id, state=RESTARTING if restart else FAILED, error=result, failed=True, step=None,
                 restart_requested=utcnow().isoformat())
         return
-    for slot in stray_slots:
-        if slot.player_id == newcomer:
-            slot.seed = seed
-        else:
-            slot.delete()  # the stand-ins
-    seed.multidata = _compress(original, merged)
-    commit()
+    merged, newcomer, summary = result
     _update(room_id, state=RESTARTING if restart else DONE, slot=newcomer, summary=summary, step=None,
             restart_requested=utcnow().isoformat(), finished=None if restart else utcnow().isoformat())
     logger.info("Added %s to room %s as slot %s: %s", merged["slot_info"][newcomer].name, room_id, newcomer, summary)
+
+
+def join_live(ctx: Any, where: str) -> None:
+    """In the room's process, between two messages: takes the newcomer in without disconnecting anybody. If that
+    can't be done, the room is stopped and the site adds them while it's down (see _merge_when_stopped)."""
+    global _base
+    _base = where
+    room_id = ctx.room_id
+    state = read_state(room_id) or {}
+    if state.get("state") != JOINING:
+        return
+    checked = {slot: set(locations) for (team, slot), locations in ctx.location_checks.items() if team == 0}
+    own = {slot for (team, slot), value in ctx.game_items_handling.items() if team == 0 and value & 0b010}
+    try:
+        with db_session:
+            result = finish(room_id, checked, own, take_in=ctx.take_in_late_player)
+    except Exception:
+        logger.exception("Room %s couldn't take in the new player", room_id)
+        ctx.logger.exception("Couldn't take in the new player; restarting to add them")
+        # nothing was committed: the site adds them while the room is down
+        _update(room_id, state=STOPPING, stop_requested=utcnow().isoformat(), step="Stopping the room")
+        try:
+            ctx.server.ws_server.close()
+        finally:
+            ctx.exit_event.set()
+        return
+    if isinstance(result, str):
+        with db_session:
+            _drop_join_slot(room_id)
+        _update(room_id, state=FAILED, error=result, step=None, finished=utcnow().isoformat())
+        return
+    merged, newcomer, summary = result
+    ctx.save()
+    _update(room_id, state=DONE, slot=newcomer, summary=summary, step=None, live=True,
+            finished=utcnow().isoformat())
+    logger.info("Room %s took in %s as slot %s: %s", room_id, merged["slot_info"][newcomer].name, newcomer, summary)
 
 
 def _wake(room_id: UUID, state: dict[str, Any]) -> None:

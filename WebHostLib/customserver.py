@@ -25,13 +25,14 @@ import Utils
 
 from MultiServer import (
     Context, server, auto_shutdown, ServerCommandProcessor, ClientMessageProcessor, load_server_cert,
-    server_per_message_deflate_factory,
+    server_per_message_deflate_factory, mark_raw,
 )
 from Utils import restricted_loads, cache_argsless
 from NetUtils import GamesPackage
 from apmw.webhost.customserver.gamespackagecache import DBGamesPackageCache
 
 from .locker import Locker
+from NetUtils import LocationStore
 from .models import Command, Room, db
 
 
@@ -65,6 +66,13 @@ del MultiServer
 class DBCommandProcessor(ServerCommandProcessor):
     def output(self, text: str):
         self.ctx.logger.info(text)
+
+    @mark_raw
+    def _cmd_latejoin(self, where: str) -> bool:
+        """Take in the player the site just generated for this game (WebHostLib/latejoin.py)."""
+        from .latejoin import join_live
+        join_live(self.ctx, where)
+        return True
 
 
 class WebHostContext(Context):
@@ -105,6 +113,7 @@ class WebHostContext(Context):
         self.main_loop = asyncio.get_running_loop()
         self.static_server_data = static_server_data
         self.games_package_cache = games_package_cache
+        self.late_join_package_cache = games_package_cache  # the other one is dropped after loading
 
     def __del__(self):
         from Utils import format_SI_prefix
@@ -169,6 +178,66 @@ class WebHostContext(Context):
                 tuple(self.connect_names.get(name, ())) == tuple(slot) for name, slot in saved_names.items()):
             savegame["connect_names"] = self.connect_names
         return savegame
+
+    def take_in_late_player(self, merged: dict, newcomer: int) -> None:
+        """Adds a player to the running game: `merged` is the game's multidata with them in (WebHostLib/latejoin.py),
+        which only moved unchecked items between existing locations besides. Everybody stays connected."""
+        from MultiServer import min_client_version
+        from NetUtils import NetworkItem, Version
+        info = merged["slot_info"][newcomer]
+        game = info.game
+        if game not in self.played_games:
+            package = merged.get("datapackage", {}).get(game)
+            data = self.late_join_package_cache.get(game, package) if package else \
+                self.late_join_package_cache.get_static(game)
+            self.reduced_games_package[game], self.item_name_groups[game], self.location_name_groups[game] = data
+            game_package = self.reduced_games_package[game]
+            if "checksum" in game_package:
+                self.checksums[game] = game_package["checksum"]
+            for item_name, item_id in game_package["item_name_to_id"].items():
+                self.item_names[game][item_id] = item_name
+            for location_name, location_id in game_package["location_name_to_id"].items():
+                self.location_names[game][location_id] = location_name
+            self.item_names[game].update(self.item_names["Archipelago"])
+            self.location_names[game].update(self.location_names["Archipelago"])
+            self.all_item_and_group_names[game] = \
+                set(game_package["item_name_to_id"]) | set(self.item_name_groups[game])
+            self.all_location_and_group_names[game] = \
+                set(game_package["location_name_to_id"]) | set(self.location_name_groups.get(game, []))
+            self.read_data[f"item_name_groups_{game}"] = lambda lgame=game: self.item_name_groups[lgame]
+            self.read_data[f"location_name_groups_{game}"] = lambda lgame=game: self.location_name_groups[lgame]
+            self.played_games.add(game)
+        world_versions = merged.get("world_versions", {})
+        self.read_data["world_versions"] = lambda: world_versions
+        client_version = merged["minimum_versions"].get("clients", {}).get(newcomer)
+        if client_version:
+            self.minimum_client_versions[newcomer] = max(Version(*client_version), min_client_version)
+
+        # from here on nothing can fail halfway
+        self.slot_info[newcomer] = info
+        self.games[newcomer] = game
+        self.clients[0][newcomer] = []
+        self.player_names[0, newcomer] = info.name
+        self.player_name_lookup[info.name] = 0, newcomer
+        self.read_data[f"hints_0_{newcomer}"] = lambda: list(self.get_rechecked_hints(0, newcomer))
+        self.read_data[f"client_status_0_{newcomer}"] = lambda: self.client_game_state[0, newcomer]
+        self.slot_data[newcomer] = merged["slot_data"][newcomer]
+        self.read_data[f"slot_data_{newcomer}"] = lambda data=self.slot_data[newcomer]: data
+        self.er_hint_data[newcomer] = {int(address): name for address, name in
+                                       merged.get("er_hint_data", {}).get(newcomer, {}).items()}
+        self.start_inventory[newcomer] = [NetworkItem(code, -2, 0)
+                                          for code in merged["precollected_items"].get(newcomer, [])]
+        self.hints[0, newcomer].update(merged["precollected_hints"].get(newcomer, ()))
+        self.connect_names = merged["connect_names"]
+        self.locations = LocationStore(merged["locations"])
+        self.spheres = merged.get("spheres", self.spheres)
+
+        players = self.get_players_package()
+        update = self.dumper([{"cmd": "RoomUpdate", "players": players, "slot_info": self.slot_info}])
+        for clients in self.clients[0].values():
+            for client in clients:
+                asyncio.create_task(self.send_encoded_msgs(client, update))
+        self.broadcast_text_all(f"{info.name} joined the game, playing {game}.")
 
     @db_session
     def _save(self, exit_save: bool = False) -> bool:

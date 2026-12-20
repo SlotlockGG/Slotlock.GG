@@ -67,8 +67,8 @@
                     doesn't have it) and they get the next slot, with their own patch file below. Everything not
                     found yet is shuffled as if they'd been there all along: their items, progression included, go
                     into the other worlds, and other players' items, progression included, into theirs. Progression
-                    only goes where it can be reached, and excluded spots keep getting only filler. The room restarts
-                    once, so everyone reconnects.
+                    only goes where it can be reached, and excluded spots keep getting only filler. Nobody gets
+                    disconnected.
                 </p>
                 <form id="late-join-form">
                     <label>YAML <input type="file" id="late-join-yaml" name="yaml" accept=".yaml,.yml,.txt"></label>
@@ -98,7 +98,7 @@
                 let wasBusy = false;
 
                 function show(status) {
-                  const busy = ['queued', 'generating', 'stopping', 'restarting'].includes(status.state);
+                  const busy = ['queued', 'generating', 'joining', 'stopping', 'restarting'].includes(status.state);
                   button.disabled = busy || !!status.problem;
                   line.classList.toggle('late-join-error', status.state === 'failed' || !!status.problem);
                   if (status.problem && !busy) {
@@ -106,6 +106,8 @@
                   } else if (status.state === 'queued' || status.state === 'generating') {
                     line.textContent = status.step ? `${status.step} (for ${status.name})…`
                                                    : `Generating ${status.name} (${status.game})…`;
+                  } else if (status.state === 'joining') {
+                    line.textContent = `${status.name} is ready. Adding them to the room…`;
                   } else if (status.state === 'stopping') {
                     line.textContent = `${status.name} is ready. Stopping the room to add them…`;
                   } else if (status.state === 'restarting') {
@@ -153,7 +155,7 @@
                     line.textContent = 'Choose the new player\'s YAML first.';
                     return;
                   }
-                  if (!window.confirm('Add this player? The room restarts once, so everyone reconnects.')) return;
+                  if (!window.confirm('Add this player? Their items get shuffled into everyone\'s unchecked spots.')) return;
                   const body = new FormData();
                   body.append('yaml', file);
                   const world = document.getElementById('late-join-apworld').files[0];

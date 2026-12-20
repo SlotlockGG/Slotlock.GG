@@ -136,24 +136,42 @@ class TestLateJoin(LobbyTestBase):
             Room[room_id].last_port = 38281
             Room[room_id].last_activity = utcnow()
         status = self.wait(room_id, room_key)
-        self.assertEqual(status["state"], "stopping", status)  # the room stops before anything changes
+        self.assertEqual(status["state"], "joining", status)  # the running room takes them in itself
         with db_session:
-            self.assertEqual([c.commandtext for c in Room[room_id].commands], ["/exit"])
+            self.assertEqual([c.commandtext for c in Room[room_id].commands],
+                             [f"/latejoin {latejoin.base()}"])
             self.assertEqual(Room[room_id].seed.multidata, before_blob)
-        latejoin.tick()
-        self.assertEqual(latejoin.read_state(room_id)["state"], "stopping")  # still running
-        with db_session:  # what the room does as it shuts down
-            room = Room[room_id]
-            room.last_activity = utcnow() - timedelta(minutes=1, seconds=room.timeout)
-            for command in room.commands:
+            for command in Room[room_id].commands:
                 command.delete()
-        latejoin.tick()  # merges
-        self.assertEqual(latejoin.read_state(room_id)["state"], "restarting")
-        latejoin.tick()  # starts the room again
+
+        import logging
+        from apmw.webhost.customserver.gamespackagecache import DBGamesPackageCache
+        from WebHostLib.customserver import DBCommandProcessor, WebHostContext, get_static_server_data
+        static = get_static_server_data()
+        sent = []
+
+        def context() -> WebHostContext:
+            return WebHostContext(dict(static), DBGamesPackageCache(static["games_package"]), logging.getLogger("test"))
+
+        async def live() -> None:
+            ctx = context()
+            ctx.load(room_id)
+            ctx.location_checks[0, 1] = set(sorted(before["locations"][1])[:2])  # checks the site hasn't seen
+            ctx.broadcast_all = sent.append
+            DBCommandProcessor(ctx)(f"/latejoin {latejoin.base()}")
+            self.assertEqual(ctx.player_names[0, 4], "Newt")
+            self.assertEqual(ctx.connect_names["Newt"], (0, 4))
+            self.assertIn("Risk of Rain 2", ctx.played_games)
+            self.assertTrue(ctx.locations[4])
+            for location in ctx.locations[4]:
+                ctx.get_sphere(4, location)
+            for location in ctx.location_checks[0, 1]:  # checked meanwhile: kept what they had
+                self.assertEqual(tuple(ctx.locations[1][location]), tuple(before["locations"][1][location]))
+            self.assertTrue(ctx.item_names["Risk of Rain 2"])
+        asyncio.run(live())
+        self.assertIn("joined the game", str(sent))
         status = self.host.get(f"/api/rooms/{room_key}/late-join").get_json()
         self.assertEqual(status["state"], "done", status)
-        with db_session:
-            self.assertGreater(Room[room_id].last_activity, utcnow() - timedelta(seconds=30))  # started again
         self.assertEqual(status["slot"], 4)
         self.assertGreater(status["summary"]["handed_over"], 0)
 
@@ -172,17 +190,10 @@ class TestLateJoin(LobbyTestBase):
         self.assertTrue(os.path.exists(os.path.join(latejoin.folder(room_id), "original.archipelago")))
 
         # the room server takes it, with a save from before (which doesn't know the new name yet)
-        import logging
-        from apmw.webhost.customserver.gamespackagecache import DBGamesPackageCache
-        from WebHostLib.customserver import WebHostContext, get_static_server_data
-        static = get_static_server_data()
         with db_session:
             after_blob = Room[room_id].seed.multidata
 
         async def load() -> None:
-            def context() -> WebHostContext:
-                return WebHostContext(dict(static), DBGamesPackageCache(static["games_package"]),
-                                      logging.getLogger("test"))
             old = context()
             old._load(Context.decompress(before_blob), True)
             old_save = old.get_save()
@@ -196,6 +207,31 @@ class TestLateJoin(LobbyTestBase):
             with self.assertRaises(Exception):
                 ctx.set_save(stranger)
         asyncio.run(load())
+
+        # a room that doesn't take the next one in is restarted with them instead
+        self.act(self.host, "POST", f"/api/rooms/{room_key}/late-join/dismiss")
+        self.assertEqual(self.send(self.host, room_key, yaml_for("Zoe", "APQuest")).status_code, 200)
+        with db_session:
+            Room[room_id].last_activity = utcnow()
+        self.assertEqual(self.wait(room_id, room_key)["state"], "joining")
+        latejoin._update(room_id, join_requested=(utcnow() - timedelta(minutes=5)).isoformat())
+        latejoin.tick()
+        self.assertEqual(latejoin.read_state(room_id)["state"], "stopping")
+        with db_session:
+            self.assertEqual([c.commandtext for c in Room[room_id].commands], ["/exit"])
+            room = Room[room_id]
+            room.last_activity = utcnow() - timedelta(minutes=1, seconds=room.timeout)
+            for command in room.commands:
+                command.delete()
+        latejoin.tick()  # merges while it's down
+        self.assertEqual(latejoin.read_state(room_id)["state"], "restarting")
+        latejoin.tick()  # starts it again
+        status = self.host.get(f"/api/rooms/{room_key}/late-join").get_json()
+        self.assertEqual((status["state"], status["slot"]), ("done", 5), status)
+        with db_session:
+            self.assertGreater(Room[room_id].last_activity, utcnow() - timedelta(seconds=30))
+            self.assertEqual(Context.decompress(Room[room_id].seed.multidata)["connect_names"]["Zoe"], (0, 5))
+            self.assertEqual(len(Room[room_id].seed.slots), 5)
 
         self.act(self.host, "POST", f"/api/rooms/{room_key}/late-join/dismiss")
         self.assertIsNone(self.host.get(f"/api/rooms/{room_key}/late-join").get_json()["state"])
