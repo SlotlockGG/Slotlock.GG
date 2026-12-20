@@ -211,7 +211,8 @@ def request_join(room: Room, content: bytes, world: tuple[bytes, str] | None = N
 
 def pick_spots(multidata: dict[str, Any], save: dict[str, Any], rng: random.Random, total: int,
                open_spots: dict[int, set[int]] | None = None, excluded: dict[int, set[int]] | None = None,
-               movable_own: set[int] | None = None, newcomer_size: int | None = None) -> dict[int, list[list[int]]]:
+               movable_own: set[int] | None = None, newcomer_size: int | None = None,
+               locked: dict[int, set[int]] | None = None) -> dict[int, list[list[int]]]:
     """Up to `total` spots that can change hands, drawn from the whole room: {slot: [[location, kind], ...]}. A spot
     qualifies when it's unchecked, unhinted, in the world of a slot that hasn't finished, and holds an item of a
     player (not an item link group); one holding its own slot's item only if that slot is in `movable_own` (by
@@ -219,7 +220,10 @@ def pick_spots(multidata: dict[str, Any], save: dict[str, Any], rng: random.Rand
     reachable right now; `excluded` are the slots' excluded spots, as far as known. Progression that moves can only go
     to open spots or the newcomer's world (`newcomer_size` locations, about), so only as many spots holding
     progression are picked as leaves room there for the newcomer's own progression too; more and the fill fails. A slot the tracker knows nothing
-    about counts every spot holding filler or a trap as excluded, to be safe."""
+    about counts every spot holding filler or a trap as excluded, to be safe.
+
+    Spots a world filled on purpose before the shuffle (`locked`, from the tracker: a goal item on the final boss,
+    say) never move. For a slot the tracker can't tell that for, no spot holding its own progression moves."""
     from NetUtils import ClientStatus, SlotType
     slot_info = multidata["slot_info"]
     players = {slot for slot, info in slot_info.items() if info.type == SlotType.player}
@@ -229,7 +233,7 @@ def pick_spots(multidata: dict[str, Any], save: dict[str, Any], rng: random.Rand
                 if team == 0 and status == ClientStatus.CLIENT_GOAL}
     if movable_own is None:
         movable_own = own_items_from_server(save)
-    open_spots, excluded = open_spots or {}, excluded or {}
+    open_spots, excluded, locked = open_spots or {}, excluded or {}, locked or {}
     hinted: set[tuple[int, int]] = set()
     for hints in list(save.get("hints", {}).values()) + list(multidata.get("precollected_hints", {}).values()):
         hinted.update((hint.finding_player, hint.location) for hint in hints)
@@ -248,7 +252,8 @@ def pick_spots(multidata: dict[str, Any], save: dict[str, Any], rng: random.Rand
         pool += [(slot, location, kind(slot, location, flags), flags & 0b001)
                  for location, (item, owner, flags) in multidata["locations"].get(slot, {}).items()
                  if (owner != slot or own_ok) and owner in players
-                 and location not in checked.get(slot, ()) and (slot, location) not in hinted]
+                 and location not in checked.get(slot, ()) and (slot, location) not in hinted
+                 and (location not in locked[slot] if slot in locked else not (owner == slot and flags & 0b001))]
     rng.shuffle(pool)
     # The newcomer's own progression may take up most of their world, so moved progression mainly needs open
     # spots: half of them, the rest left for the newcomer's progression, and a quarter of the newcomer's world
@@ -300,20 +305,23 @@ def spot_count(multidata: dict[str, Any], game: str) -> int:
     return min(MAX_SPOTS, max(1, players) * size)
 
 
-def open_spots_of(room: Room) -> tuple[dict[int, set[int]], dict[int, set[int]]]:
-    """The spots the logic tracker last found reachable (they stay reachable), and the slots' excluded spots."""
+def open_spots_of(room: Room) -> tuple[dict[int, set[int]], dict[int, set[int]], dict[int, set[int]]]:
+    """The spots the logic tracker last found reachable (they stay reachable), the slots' excluded spots, and the
+    spots their worlds filled on purpose before the shuffle (locked)."""
     from .lobbies import logic
     try:
         with open(os.path.join(logic.folder(room.seed.id), logic.RESULT), encoding="utf-8") as file:
             answer = json.load(file).get("answer") or {}
     except (OSError, ValueError):
-        return {}, {}
-    reachable, excluded = {}, {}  # slots that joined late can have answers when the room's own replay failed
+        return {}, {}, {}
+    reachable, excluded, locked = {}, {}, {}  # slots that joined late can have answers when the room's own replay failed
     for slot, found in (answer.get("slots") or {}).items():
         if "in_logic_ids" in found and "excluded_ids" in found:
             excluded[int(slot)] = set(found["excluded_ids"])
             reachable[int(slot)] = set(found["in_logic_ids"]) - excluded[int(slot)]
-    return reachable, excluded
+        if "locked_ids" in found:
+            locked[int(slot)] = set(found["locked_ids"])
+    return reachable, excluded, locked
 
 
 def _refresh_tracker(room_id: UUID) -> None:
@@ -333,7 +341,7 @@ def _refresh_tracker(room_id: UUID) -> None:
             stored = None
     answer = (stored or {}).get("answer") or {}
     fresh = stored and stored.get("fingerprint") == fingerprint and all(
-        "excluded_ids" in found or "error" in found for found in (answer.get("slots") or {}).values())
+        "locked_ids" in found or "error" in found for found in (answer.get("slots") or {}).values())
     if not fresh:
         _update(room_id, step="Working out which spots are reachable right now")
         logic._run(app.config, seed_id, data, fingerprint)
@@ -425,12 +433,12 @@ def _generate(room_id: UUID) -> None:
         save = _save(room)
     _refresh_tracker(room_id)
     with db_session:
-        open_spots, excluded = open_spots_of(Room[room_id])
+        open_spots, excluded, locked = open_spots_of(Room[room_id])
     with open(os.path.join(folder(room_id), "player.yaml"), "rb") as file:
         player_yaml = file.read()
     own = movable_own(multidata, save, state.get("move_local", False))
     picked = pick_spots(multidata, save, random.Random(), spot_count(multidata, state["game"]), open_spots,
-                        excluded, own, world_size(state["game"]))
+                        excluded, own, world_size(state["game"]), locked)
     with open(os.path.join(folder(room_id), "picked.json"), "w", encoding="utf-8") as file:
         json.dump({str(slot): spots for slot, spots in picked.items()}, file)
     world_files, replaced = [], set()

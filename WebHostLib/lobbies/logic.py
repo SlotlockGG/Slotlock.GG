@@ -35,6 +35,7 @@ logger = logging.getLogger("lobby_logic")
 INPUTS = "inputs.json"
 RESULT = "result.json"
 LATE_JOIN_GAME = "Late Join Exchange"  # worlds/late_join, the stand-ins of a late join's generation
+REPLAY_CHECKS = 2  # bumped when deploy/lobby-runner/logic.py checks differently, so kept answers are worked out anew
 JOINS = "joins"  # joins/<slot>/: the inputs of a late join's generation, for the slot that joined
 SLOW_RELEASE = "slow_release.json"
 SLOW_RELEASE_PACES = (0, 5, 10, 15, 30, 60)  # minutes between batches; 0 sends each batch once it's in logic
@@ -317,7 +318,7 @@ def _join_answer(config: dict[str, Any], seed_id: UUID, slot: int, join: dict[st
                 "games": games, "world_folders": _world_folders(games), "mode": "yamls", "seed": join["seed"],
                 "meta": join["meta"], "outputname": join["seed_name"]}
     fingerprint = hashlib.sha256(json.dumps([progress_of["checked"], sorted(map(tuple, received)),
-                                             join["seed"], join.get("code")]).encode()).hexdigest()
+                                             join["seed"], join.get("code"), REPLAY_CHECKS]).encode()).hexdigest()
     stored_path = os.path.join(join_folder(seed_id, slot), RESULT)
     stored = _read_json(stored_path)
     if stored and stored.get("fingerprint") == fingerprint:

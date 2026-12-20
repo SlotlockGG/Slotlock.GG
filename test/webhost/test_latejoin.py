@@ -90,6 +90,14 @@ class TestLateJoin(LobbyTestBase):
         self.assertEqual(movable_own(multidata, save, True), {1, 2, 3, 4})
         self.assertIn(21, [location for location, _ in pick_spots(multidata, save, random.Random(1), 100,
                                                                    movable_own=movable_own(multidata, save, True))[2]])
+        # a spot its world filled on purpose (a goal item on the final boss) never moves, not even its own item;
+        # without the tracker, no spot holding a slot's own progression moves
+        goal = {**multidata, "locations": {**multidata["locations"], 1: {**multidata["locations"][1], 16: (9, 1, 1)}}}
+        everyone = movable_own(goal, save, True)
+        self.assertNotIn(16, [location for location, _ in pick_spots(goal, save, random.Random(1), 100,
+                                                                     movable_own=everyone)[1]])
+        tracked = pick_spots(goal, save, random.Random(1), 100, {1: {13, 16}}, {1: set()}, everyone, locked={1: {10}})
+        self.assertEqual(sorted(location for location, _ in tracked[1]), [12, 13, 16])
 
     def test_the_room_remembers_what_game_clients_ask_for(self) -> None:
         from types import SimpleNamespace
@@ -215,8 +223,9 @@ class TestLateJoin(LobbyTestBase):
         logic._run(self.app.config, seed_id, data, fingerprint)  # nothing changed for them: no replay
         self.assertEqual(os.path.getmtime(os.path.join(logic.join_folder(seed_id, 4), logic.RESULT)), cached)
         with db_session:
-            open_spots, _ = latejoin.open_spots_of(Room[room_id])
+            open_spots, _, locked = latejoin.open_spots_of(Room[room_id])
         self.assertEqual(open_spots[4], set(found["in_logic_ids"]) - set(found["excluded_ids"]))
+        self.assertEqual(locked[4], set(found["locked_ids"]))
 
         # the room server takes it, with a save from before (which doesn't know the new name yet)
         with db_session:

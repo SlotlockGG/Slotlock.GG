@@ -226,6 +226,16 @@ def _copy_code(target: str, skipped_worlds: set[str], root: str | None = None) -
                 _link(os.path.join(directory, name), os.path.join(target, relative, name))
     for folder in ("Players", os.path.join("data", "sprites"), os.path.join("data", "lua")):
         os.makedirs(os.path.join(target, folder), exist_ok=True)
+    if os.path.abspath(root) != os.path.abspath(local_path()):
+        # A snapshot of older game code still runs the current runner scripts (the replay's checks, for one)
+        scripts = os.path.join(local_path(), "deploy", "lobby-runner")
+        os.makedirs(os.path.join(target, "deploy", "lobby-runner"), exist_ok=True)
+        for entry in os.scandir(scripts):
+            if entry.is_file() and entry.name.endswith(".py"):
+                destination = os.path.join(target, "deploy", "lobby-runner", entry.name)
+                if os.path.exists(destination):
+                    os.remove(destination)
+                _link(entry.path, destination)
 
 
 def _link(source: str, destination: str) -> None:

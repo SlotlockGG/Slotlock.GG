@@ -24,7 +24,7 @@ AP_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file
 
 
 class _Stop(Exception):
-    """Raised when the replay reaches the item placement, which the tracker doesn't need."""
+    """Raised when the replay reaches the main item placement, which the tracker doesn't need."""
 
 
 def load_only(games: set[str], folders: set[str]) -> None:
@@ -157,6 +157,9 @@ def rebuild(work: str, data: dict[str, Any]) -> Any:
 
     def stop_before_fill(multiworld: Any, method_name: str, *args: Any) -> Any:
         if method_name == "pre_fill":
+            # The worlds' own placements (pre_fill included) are in, the main fill isn't: what's placed now is
+            # placed on purpose (a goal item on the final boss, say) and must never be handed over by a late join
+            call_all(multiworld, method_name, *args)
             captured["multiworld"] = multiworld
             raise _Stop
         return call_all(multiworld, method_name, *args)
@@ -188,16 +191,19 @@ def reachable(multiworld: Any, data: dict[str, Any]) -> dict[str, Any]:
         if player not in multiworld.worlds:
             differ[slot] = "missing"
             continue
+        # The server's own locations (negative ids, like "Server") aren't always listed for a slot
         rebuilt = {location.address: location for location in multiworld.get_locations(player)
-                   if location.address is not None}
-        if set(info["locations"]) != set(rebuilt):
+                   if location.address is not None and location.address >= 0}
+        if {address for address in info["locations"] if address >= 0} != set(rebuilt):
             differ[slot] = "its locations differ"
             continue
         placed = info.get("items") or {}
         for address, location in rebuilt.items():
             item = location.item
-            if placed and item is not None and item.code is not None and \
-                    placed.get(str(address)) != [item.code, item.player]:
+            now = placed.get(str(address))
+            # A spot whose item now belongs to someone else was handed over when a player was added to the room
+            if placed and item is not None and item.code is not None and now is not None and \
+                    now[1] == item.player and now != [item.code, item.player]:
                 differ[slot] = f"{location.name} holds a different item"
                 break
     if differ and len(differ) == len(data["slots"]):
@@ -241,8 +247,11 @@ def reachable(multiworld: Any, data: dict[str, Any]) -> dict[str, Any]:
             goal = None
         excluded_ids = [location.address for location in multiworld.get_locations(player)
                         if location.address is not None and location.progress_type == LocationProgressType.EXCLUDED]
+        locked_ids = [location.address for location in multiworld.get_locations(player)
+                      if location.address is not None and location.address >= 0
+                      and (location.item is not None or location.locked)]
         slots[slot] = {"in_logic": in_logic, "in_logic_ids": in_logic_ids, "out_of_logic": out_of_logic, "goal": goal,
-                       "excluded_ids": excluded_ids}
+                       "excluded_ids": excluded_ids, "locked_ids": locked_ids}
     return {"ok": True, "slots": slots, "unknown_items": skipped}
 
 
