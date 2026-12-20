@@ -310,3 +310,35 @@ class TestLogicTracker(LobbyTestBase):
         self.assertIn("in_logic", answer["slots"]["1"])
         self.assertTrue(answer["slots"]["1"]["in_logic"])
         self.assertIn("error", answer["slots"]["2"])
+
+    def test_late_join_runs_the_tracker_first(self) -> None:
+        """A late join in a room the tracker has never looked at runs it, to know which spots are reachable."""
+        from Generate import website_generation_args
+        from Main import main as ERmain
+        from WebHostLib import latejoin
+        from WebHostLib.generate import upload_to_db
+        from WebHostLib.lobbies import generation, logic
+        from WebHostLib.models import GameLobby
+        self.app.config["LOBBY_RUNNER"] = "local"
+        self.app.config["LOBBY_RUNNER_WORKDIR"] = tempfile.mkdtemp(prefix="lobby-logic-runs-")
+        self.app.config["LOBBY_CHECKS_ENABLED"] = False
+        lobby = self.ready_lobby(game="ChecksFinder")
+        self.act(self.host, "POST", f"/api/lobbies/{lobby}/generate")
+        generation_id, options, meta = self.queued(lobby)
+        output = tempfile.mkdtemp(prefix="lobby-logic-seed-")
+        ERmain(website_generation_args(options, meta, meta["seed"], output), meta["seed"],
+               baked_server_options=meta["server_options"], baked_generator_options=meta["generator_options"])
+        with self.app.test_request_context():
+            upload_to_db(output, generation_id, self.host_id, False)
+        with db_session:
+            generation.poll_generations()
+        with db_session:
+            room = GameLobby[self.lobby_id(lobby)].room
+            room_id = room.id
+            self.assertFalse(os.path.exists(os.path.join(logic.folder(room.seed.id), logic.RESULT)))
+        latejoin._write_state(room_id, {"state": latejoin.GENERATING, "name": "x", "game": "ChecksFinder"})
+        latejoin._refresh_tracker(room_id)
+        with db_session:
+            open_spots = latejoin.open_spots_of(GameLobby[self.lobby_id(lobby)].room)
+        self.assertTrue(open_spots and all(open_spots.values()), open_spots)
+        self.assertIsNone(latejoin.read_state(room_id).get("step"))

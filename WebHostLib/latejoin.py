@@ -246,6 +246,30 @@ def open_spots_of(room: Room) -> dict[int, set[int]]:
     return spots
 
 
+def _refresh_tracker(room_id: UUID) -> None:
+    """Runs the logic tracker now if its answer is missing or older than the room's progress, so the newcomer's
+    progression can go to the spots that are reachable right now. Rooms without a tracker skip this."""
+    from .lobbies import logic
+    with db_session:
+        room = Room[room_id]
+        if not logic.available(room):
+            return
+        _, data, fingerprint = logic.progress(room)
+        seed_id = room.seed.id
+        try:
+            with open(os.path.join(logic.folder(seed_id), logic.RESULT), encoding="utf-8") as file:
+                stored = json.load(file)
+        except (OSError, ValueError):
+            stored = None
+    answer = (stored or {}).get("answer") or {}
+    fresh = stored and stored.get("fingerprint") == fingerprint and all(
+        "excluded_ids" in found for found in (answer.get("slots") or {}).values())
+    if not fresh:
+        _update(room_id, step="Working out which spots are reachable right now")
+        logic._run(app.config, seed_id, data, fingerprint)
+        _update(room_id, step=None)
+
+
 def stand_in_yamls(multidata: dict[str, Any], picked: dict[int, list[list[int]]], save: dict[str, Any],
                    player_yaml: bytes) -> dict[str, bytes]:
     """The YAMLs for the generation: a stand-in for every slot of the room (groups too, so the numbers line up),
@@ -322,7 +346,9 @@ def _generate(room_id: UUID) -> None:
             return
         multidata = _decompress(room.seed.multidata)
         save = _save(room)
-        open_spots = open_spots_of(room)
+    _refresh_tracker(room_id)
+    with db_session:
+        open_spots = open_spots_of(Room[room_id])
     with open(os.path.join(folder(room_id), "player.yaml"), "rb") as file:
         player_yaml = file.read()
     picked = pick_spots(multidata, save, random.Random(), spot_count(multidata, state["game"]), open_spots)
@@ -533,6 +559,7 @@ def status(room: Room) -> dict[str, Any]:
         "name": state.get("name"),
         "game": state.get("game"),
         "error": state.get("error"),
+        "step": state.get("step"),
         "slot": state.get("slot"),
         "summary": state.get("summary"),
     }

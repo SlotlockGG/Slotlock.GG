@@ -92,7 +92,8 @@
                   if (status.problem && !busy) {
                     line.textContent = status.problem;
                   } else if (status.state === 'queued' || status.state === 'generating') {
-                    line.textContent = `Generating ${status.name} (${status.game})…`;
+                    line.textContent = status.step ? `${status.step} (for ${status.name})…`
+                                                   : `Generating ${status.name} (${status.game})…`;
                   } else if (status.state === 'restarting') {
                     line.textContent = `${status.name} is in. Restarting the room…`;
                   } else if (status.state === 'done') {
