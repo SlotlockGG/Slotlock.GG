@@ -68,6 +68,15 @@ class TestLateJoin(LobbyTestBase):
         # 11 checked, 12 progression, 13 own item, 14 for a group, 15 hinted, 21 useful, slot 3 finished
         self.assertEqual(picked, {1: [10], 2: [20]})
         self.assertEqual(sum(map(len, pick_spots(multidata, save, random.Random(1), total=1).values())), 1)
+        # a game whose client gets its own items from the server may hand over its own filler too
+        own = pick_spots(multidata, save, random.Random(1), own_items_from_server=frozenset({"G"}))
+        self.assertEqual(sorted(own[1]), [10, 13])
+
+    def test_server_item_games_are_real_games(self) -> None:
+        from worlds.AutoWorld import AutoWorldRegister
+        from WebHostLib.latejoin import SERVER_ITEM_GAMES
+        loaded = set(AutoWorldRegister.world_types)
+        self.assertGreater(len(SERVER_ITEM_GAMES & loaded), len(SERVER_ITEM_GAMES) // 2)
 
     def test_adding_a_player(self) -> None:
         from MultiServer import Context

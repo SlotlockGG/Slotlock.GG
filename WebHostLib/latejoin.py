@@ -2,7 +2,8 @@
 
 A finished generation can't be rolled again, so the newcomer's world is generated on its own and joined to the room:
 
-1. The site picks, in other slots' worlds, a few unchecked and unhinted spots that hold filler for somebody else.
+1. The site picks, in other slots' worlds, a few unchecked and unhinted spots that hold filler for somebody else, or
+   the slot's own filler if its game's client gets its own items from the server (see SERVER_ITEM_GAMES).
 2. The lobby runner generates the newcomer's YAML together with one "Late Join Exchange" stand-in per slot already in
    the room (worlds/late_join), named after it and with one spot per picked spot. So the newcomer gets the next slot
    number, the room's seed name and everyone's names. The stand-ins' spots only take the newcomer's non-progression
@@ -44,6 +45,27 @@ GAME = "Late Join Exchange"  # worlds/late_join
 GIFT_ID = 9_160_000
 SPOT_BASE = 9_160_000
 TOTAL_SPOTS = 24  # spots handed over across the whole room
+
+# Games whose client gets the items found in its own world from the server (Connect's items_handling has the 0b010
+# bit, always, whatever the options). In those, a spot holding the slot's own filler can be handed over too. Other
+# games may give their own items in the game itself (a patched ROM, say): there, such a spot would keep giving its
+# old item and the newcomer's item would never be sent. Read from the bundled clients; config LATE_JOIN_SERVER_ITEM_GAMES
+# adds more (games with their own client elsewhere, once checked).
+SERVER_ITEM_GAMES = frozenset({
+    "A Hat in Time", "APQuest", "Ape Escape 2", "Castlevania - Lament of Innocence", "Civilization VI", "DELTARUNE",
+    "Donkey Kong Country", "Donkey Kong Country 2", "Donkey Kong Toluca", "Factorio", "Final Fantasy", "Hades",
+    "Jak and Daxter: The Precursor Legacy", "Kingdom Hearts", "Kingdom Hearts 2", "Kingdom Hearts III",
+    "Kingdom Hearts Birth by Sleep", "Kirby Super Star Ultra", "Luigi's Mansion", "Mario Super Sluggers",
+    "Mega Man", "Mega Man 2", "Mega Man 3", "Mega Man 4", "Mega Man X", "Mega Man X2", "Mega Man X3", "Mega Man X4",
+    "Mega Man Zero 3", "Metroid Prime", "Metroid: Zero Mission", "One Piece Unlimited Cruise 1", "Pizza Tower",
+    "Pokemon XD Gale of Darkness", "Ratchet & Clank 2", "Ratchet & Clank: Size Matters", "SMW: Spicy Mycena Waffles",
+    "Scooby-Doo! Night of 100 Frights", "Spyro 3", "Starcraft 2", "Super Mario Land 2",
+    "The Binding of Isaac Repentance", "Wargroove", "YOHANE THE PARHELION -BLAZE in the DEEPBLUE-",
+})
+
+
+def server_item_games() -> frozenset[str]:
+    return SERVER_ITEM_GAMES | frozenset(app.config.get("LATE_JOIN_SERVER_ITEM_GAMES") or ())
 MAX_YAML_BYTES = 256 * 1024
 RESTART_WAIT = timedelta(minutes=3)
 
@@ -173,9 +195,10 @@ def request_join(room: Room, content: bytes) -> str | None:
 # Picking the spots to hand over
 
 def pick_spots(multidata: dict[str, Any], save: dict[str, Any], rng: random.Random,
-               total: int = TOTAL_SPOTS) -> dict[int, list[int]]:
-    """For each slot, unchecked spots in its world that hold filler for another player, haven't been hinted, and
-    whose slot hasn't finished yet. Spread over as many slots as possible."""
+               total: int = TOTAL_SPOTS, own_items_from_server: frozenset[str] = frozenset()) -> dict[int, list[int]]:
+    """For each slot, unchecked spots in its world that hold filler for another player (or its own filler, if its
+    game is in `own_items_from_server`), haven't been hinted, and whose slot hasn't finished yet. Spread over as many
+    slots as possible."""
     from NetUtils import ClientStatus, SlotType
     slot_info = multidata["slot_info"]
     players = {slot for slot, info in slot_info.items() if info.type == SlotType.player}
@@ -189,9 +212,10 @@ def pick_spots(multidata: dict[str, Any], save: dict[str, Any], rng: random.Rand
 
     candidates: dict[int, list[int]] = {}
     for slot in sorted(players - finished):
+        own_ok = slot_info[slot].game in own_items_from_server
         spots = [location for location, (item, owner, flags) in multidata["locations"].get(slot, {}).items()
-                 if flags == 0 and owner != slot and owner in players and location not in checked.get(slot, ())
-                 and (slot, location) not in hinted]
+                 if flags == 0 and (owner != slot or own_ok) and owner in players
+                 and location not in checked.get(slot, ()) and (slot, location) not in hinted]
         if spots:
             rng.shuffle(spots)
             candidates[slot] = spots
@@ -284,7 +308,7 @@ def _generate(room_id: UUID) -> None:
         save = _save(room)
     with open(os.path.join(folder(room_id), "player.yaml"), "rb") as file:
         player_yaml = file.read()
-    picked = pick_spots(multidata, save, random.Random())
+    picked = pick_spots(multidata, save, random.Random(), own_items_from_server=server_item_games())
     with open(os.path.join(folder(room_id), "picked.json"), "w", encoding="utf-8") as file:
         json.dump({str(slot): spots for slot, spots in picked.items()}, file)
     job = runner.Run(yamls=stand_in_yamls(multidata, picked, player_yaml), kind="latejoin",
