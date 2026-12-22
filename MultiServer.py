@@ -1608,13 +1608,15 @@ class CommandProcessor(metaclass=CommandMeta):
                     self._error_unknown_command(basecommand[1:])
                 else:
                     if getattr(method, "raw_text", False):  # method is requesting unprocessed text data
-                        arg = raw.split(maxsplit=1)
-                        if len(arg) > 1:
-                            return method(self, arg[1])  # argument text was found, so pass it along
-                        else:
-                            return method(self)  # argument may be optional, try running without args
+                        arguments = raw.split(maxsplit=1)[1:]  # may be optional
                     else:
-                        return method(self, *command[1:])  # pass each word as argument
+                        arguments = command[1:]  # pass each word as argument
+                    try:
+                        inspect.signature(method).bind(self, *arguments)
+                    except TypeError:
+                        self._error_wrong_arguments(basecommand[1:].lower(), method)
+                        return
+                    return method(self, *arguments)
             else:
                 self.default(raw)
         except Exception as e:
@@ -1660,6 +1662,13 @@ class CommandProcessor(metaclass=CommandMeta):
 
     def _error_unknown_command(self, raw: str):
         self.output(f"Could not find command {raw}. Known commands: {', '.join(self.commands)}")
+
+    def _error_wrong_arguments(self, name: str, method: typing.Callable):
+        arguments = [parameter for parameter in inspect.signature(method).parameters.values()][1:]
+        usage = " ".join(f"<{argument.name}>" if argument.default is argument.empty
+                         and argument.kind != argument.VAR_POSITIONAL else f"[{argument.name}]"
+                         for argument in arguments)
+        self.output(f"Usage: {self.marker}{name} {usage}".rstrip())
 
     def _error_parsing_command(self, exception: Exception):
         import traceback
