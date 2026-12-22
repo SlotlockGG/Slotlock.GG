@@ -5,9 +5,10 @@ the newcomer gets the same slot number and sees the same names as everyone else)
 This generates them like Generate.py would, but with the room's seed name, so the newcomer's files belong to the
 room. The website then swaps the stand-ins out (see WebHostLib/latejoin.py).
 
-Moved progression (gifts standing for progression, and the newcomer's) only fits in the stand-ins' open spots and the
-newcomer's world, and how much room that leaves isn't known before generating. So when the fill fails, this tries
+Moved progression (gifts standing for progression, and the newcomer's) only fits in the stand-ins' open and later spots
+and the newcomer's world, and how much room that leaves isn't known before generating. So when the fill fails, this tries
 again without half of the spots holding progression, and once there are none, with half of all spots, down to none.
+If it was the excluded spots that couldn't be filled (they only take filler), it leaves out half of those first.
 
 Input, in the work folder: latejoin_input.json {"seed_name", "games"} plus Players/, host.yaml and meta.yaml.
 Output: output/AP_<seed name>.zip, as from Generate.py, with latejoin_kept.json added: for every stand-in's slot,
@@ -26,9 +27,10 @@ import yaml
 
 AP_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 GAME = "Late Join Exchange"
+EXCLUDED = 2  # worlds/late_join
 
 
-LISTS = ("spot_kinds", "gift_owners", "gift_flags")
+LISTS = ("spot_kinds", "spot_spheres", "gift_owners", "gift_flags")
 
 
 def _stand_ins(players: str) -> dict[str, dict]:
@@ -50,10 +52,14 @@ def _write(path: str, document: dict) -> None:
         yaml.safe_dump(document, file, allow_unicode=True)
 
 
-def _fewer_spots(players: str, kept: dict[str, list[int]]) -> bool:
-    """Drops half of the spots holding progression, or once there are none, half of all spots. `kept` follows which
-    of the original spots are left. False once there's nothing left to drop."""
+def _fewer_spots(players: str, kept: dict[str, list[int]], excluded_failed: bool = False) -> bool:
+    """Drops half of the spots holding progression, or once there are none, half of all spots. If the excluded spots
+    couldn't be filled, that's half of those instead. `kept` follows which of the original spots are left. False once
+    there's nothing left to drop."""
     stand_ins = _stand_ins(players)
+    excluded_failed = excluded_failed and any(
+        int(kind) == EXCLUDED for document in stand_ins.values()
+        for kind in document[GAME].get("spot_kinds", [])[:int(document[GAME]["exchange_spots"])])
     progression = any(int(flags) & 1 for document in stand_ins.values()
                       for flags in document[GAME].get("gift_flags", [])[:int(document[GAME]["exchange_spots"])])
     changed = False
@@ -62,7 +68,10 @@ def _fewer_spots(players: str, kept: dict[str, list[int]]) -> bool:
         count = int(options["exchange_spots"])
         lists = {key: list(options.get(key, []))[:count] for key in LISTS}
         indices = kept.setdefault(path, list(range(count)))[:count]
-        if progression:
+        if excluded_failed:
+            holding = [position for position, kind in enumerate(lists["spot_kinds"]) if int(kind) == EXCLUDED]
+            drop = set(holding[len(holding) // 2:])
+        elif progression:
             holding = [position for position, flags in enumerate(lists["gift_flags"]) if int(flags) & 1]
             drop = set(holding[len(holding) // 2:])
         else:
@@ -134,7 +143,7 @@ def main() -> int:
                 print("Trying again with every world loaded.", flush=True)
                 os.environ["LOGIC_LOAD_ALL"] = "1"
                 os.execv(sys.executable, [sys.executable, os.path.abspath(__file__), *_own_args(options)])
-            if not _fewer_spots(players, kept):
+            if not _fewer_spots(players, kept, "excluded locations" in str(error)):
                 return 1
             left = {os.path.basename(path): len(indices) for path, indices in kept.items() if indices}
             print(f"Trying again with fewer spots handed over: {sum(left.values())} left.", flush=True)

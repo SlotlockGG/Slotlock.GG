@@ -6,13 +6,14 @@ shuffled in as if they had been there from the start:
 1. The site picks, in the other slots' worlds, unchecked and unhinted spots whose items can change hands, progression
    included. A spot holding its own slot's item only if that slot's game gets its own items from the server (the
    room records what each game client asks for, see MultiServer.Context.game_items_handling), or the host chose to
-   move those too. Each spot is open (the logic tracker found it reachable right now), excluded, or closed.
+   move those too. Each spot is open (the logic tracker found it reachable right now), later (it's known in which
+   sphere of the room it opens), excluded, or closed.
 2. The lobby runner generates the newcomer's YAML (and APWorld, if the host gave one) together with one "Late Join
    Exchange" stand-in per slot already in the room (worlds/late_join), named after it, with one spot per picked spot
    and one gift per item sitting there, of the same classification. So the newcomer gets the next slot number, the
    room's seed name and everyone's names, and the normal fill shuffles the newcomer's items and the gifts across all
-   of it. Progression only goes to open spots or the newcomer's world, where the fill checks it can be reached, so
-   everything stays beatable; excluded spots only take filler and traps.
+   of it. Progression only goes to open and later spots or the newcomer's world, where the fill checks it can be
+   reached, so everything stays beatable; excluded spots only take filler and traps.
 3. The stand-ins are swapped out: stand-in spot i becomes the picked spot, gift i the item that sat in it. A picked
    spot checked while the newcomer was generated keeps what it had; the item meant for it goes where that one went
    instead. A running room does this itself (the /latejoin command, see customserver.WebHostContext), between two
@@ -33,6 +34,7 @@ import random
 import threading
 import zipfile
 import zlib
+from collections import Counter
 from datetime import timedelta
 from typing import Any
 from uuid import UUID
@@ -59,7 +61,8 @@ QUEUED, GENERATING, JOINING, STOPPING, RESTARTING, DONE, FAILED = \
     "queued", "generating", "joining", "stopping", "restarting", "done", "failed"
 BUSY = (QUEUED, GENERATING, JOINING, STOPPING, RESTARTING)
 JOIN_WAIT = timedelta(minutes=1)  # for a running room to take the newcomer in, before restarting it instead
-CLOSED, OPEN, EXCLUDED = 0, 1, 2  # worlds/late_join
+CLOSED, OPEN, EXCLUDED, LATER = 0, 1, 2, 3  # worlds/late_join
+PROVEN = "late_join_spheres"  # in a room's multidata after a join: how many of its spheres are proven
 WORLD_FILE = "world.apworld"
 
 _lock = threading.Lock()
@@ -212,7 +215,8 @@ def request_join(room: Room, content: bytes, world: tuple[bytes, str] | None = N
 def pick_spots(multidata: dict[str, Any], save: dict[str, Any], rng: random.Random, total: int,
                open_spots: dict[int, set[int]] | None = None, excluded: dict[int, set[int]] | None = None,
                movable_own: set[int] | None = None, newcomer_size: int | None = None,
-               locked: dict[int, set[int]] | None = None) -> dict[int, list[list[int]]]:
+               locked: dict[int, set[int]] | None = None,
+               spheres: dict[tuple[int, int], int] | None = None) -> dict[int, list[list[int]]]:
     """Up to `total` spots that can change hands, drawn from the whole room: {slot: [[location, kind], ...]}. A spot
     qualifies when it's unchecked, unhinted, in the world of a slot that hasn't finished, and holds an item of a
     player (not an item link group); one holding its own slot's item only if that slot is in `movable_own` (by
@@ -223,7 +227,10 @@ def pick_spots(multidata: dict[str, Any], save: dict[str, Any], rng: random.Rand
     about counts every spot holding filler or a trap as excluded, to be safe.
 
     Spots a world filled on purpose before the shuffle (`locked`, from the tracker: a goal item on the final boss,
-    say) never move. For a slot the tracker can't tell that for, no spot holding its own progression moves."""
+    say) never move. For a slot the tracker can't tell that for, no spot holding its own progression moves.
+
+    `spheres` (see proven_spheres) says in which sphere spots open: those can take progression too, so then there's
+    no need to hold back spots holding progression."""
     from NetUtils import ClientStatus, SlotType
     slot_info = multidata["slot_info"]
     players = {slot for slot, info in slot_info.items() if info.type == SlotType.player}
@@ -244,7 +251,9 @@ def pick_spots(multidata: dict[str, Any], save: dict[str, Any], rng: random.Rand
                 return EXCLUDED
         elif not flags & 0b011:
             return EXCLUDED
-        return OPEN if location in open_spots.get(slot, ()) else CLOSED
+        if location in open_spots.get(slot, ()):
+            return OPEN
+        return LATER if spheres and (slot, location) in spheres else CLOSED
 
     pool: list[tuple[int, int, int, int]] = []
     for slot in sorted(players - finished):
@@ -258,7 +267,7 @@ def pick_spots(multidata: dict[str, Any], save: dict[str, Any], rng: random.Rand
     # The newcomer's own progression may take up most of their world, so moved progression mainly needs open
     # spots: half of them, the rest left for the newcomer's progression, and a quarter of the newcomer's world
     open_count = sum(1 for _, _, spot_kind, _ in pool[:total] if spot_kind == OPEN)
-    progression_cap = open_count // 2 + (newcomer_size or 0) // 4 if newcomer_size is not None else total
+    progression_cap = open_count // 2 + (newcomer_size or 0) // 4 if newcomer_size is not None and not spheres else total
     picked: dict[int, list[list[int]]] = {}
     count = progression = 0
     for slot, location, spot_kind, holds_progression in pool:
@@ -348,8 +357,29 @@ def _refresh_tracker(room_id: UUID) -> None:
         _update(room_id, step=None)
 
 
+def proven_spheres(multidata: dict[str, Any], first_slots: int) -> dict[tuple[int, int], int]:
+    """In which sphere of the room each spot opens, {(slot, location): sphere}: it needs nothing but progression from
+    earlier spheres. The last sphere is left out, as it may be the locations that can't be reached at all. Joins from
+    before the spheres were kept up (`first_slots`, how many slots the room had before its first join) moved items
+    without updating them, so rooms with one have none."""
+    spheres = multidata.get("spheres") or []
+    count = multidata.get(PROVEN)
+    if count is None:
+        count = max(1, len(spheres) - 1) if len(multidata["slot_info"]) <= first_slots else 0
+    return {(slot, location): number for number, sphere in enumerate(spheres[:count])
+            for slot, locations in sphere.items() for location in locations}
+
+
+def _first_slots(room_id: UUID, multidata: dict[str, Any]) -> int:
+    try:
+        with open(os.path.join(folder(room_id), "original.archipelago"), "rb") as file:
+            return len(_decompress(file.read())["slot_info"])
+    except OSError:
+        return len(multidata["slot_info"])  # nobody has joined yet
+
+
 def stand_in_yamls(multidata: dict[str, Any], picked: dict[int, list[list[int]]], own: set[int],
-                   player_yaml: bytes) -> dict[str, bytes]:
+                   player_yaml: bytes, spheres: dict[tuple[int, int], int] | None = None) -> dict[str, bytes]:
     """The YAMLs for the generation: a stand-in for every slot of the room (groups too, so the numbers line up),
     then the newcomer. Generate.py numbers players by file name."""
     yamls = {}
@@ -357,6 +387,7 @@ def stand_in_yamls(multidata: dict[str, Any], picked: dict[int, list[list[int]]]
         spots = picked.get(slot, [])
         contents = [multidata["locations"][slot][location] for location, _ in spots]
         options = {"exchange_spots": len(spots), "spot_kinds": [spot_kind for _, spot_kind in spots],
+                   "spot_spheres": [(spheres or {}).get((slot, location), -1) for location, _ in spots],
                    "gift_owners": [owner for _, owner, _ in contents],
                    "gift_flags": [flags for _, _, flags in contents],
                    "own_items_from_server": slot in own}
@@ -437,8 +468,9 @@ def _generate(room_id: UUID) -> None:
     with open(os.path.join(folder(room_id), "player.yaml"), "rb") as file:
         player_yaml = file.read()
     own = movable_own(multidata, save, state.get("move_local", False))
+    spheres = proven_spheres(multidata, _first_slots(room_id, multidata))
     picked = pick_spots(multidata, save, random.Random(), spot_count(multidata, state["game"]), open_spots,
-                        excluded, own, world_size(state["game"]), locked)
+                        excluded, own, world_size(state["game"]), locked, spheres)
     with open(os.path.join(folder(room_id), "picked.json"), "w", encoding="utf-8") as file:
         json.dump({str(slot): spots for slot, spots in picked.items()}, file)
     world_files, replaced = [], set()
@@ -449,7 +481,7 @@ def _generate(room_id: UUID) -> None:
     from BaseClasses import get_seed
     seed = get_seed()  # a known seed lets the logic tracker replay the generation for the newcomer
     meta = {"server_options": {}, "generator_options": {"spoiler": 0}}
-    job = runner.Run(yamls=stand_in_yamls(multidata, picked, own, player_yaml), kind="latejoin",
+    job = runner.Run(yamls=stand_in_yamls(multidata, picked, own, player_yaml, spheres), kind="latejoin",
                      world_files=world_files, replaced_games=replaced, meta=meta, seed=seed,
                      extra_files={"latejoin_input.json": json.dumps(
                          {"seed_name": multidata["seed_name"], "games": [GAME, state["game"]]}).encode("utf-8")})
@@ -465,7 +497,7 @@ def _generate(room_id: UUID) -> None:
         json.dump({str(slot): spots for slot, spots in picked.items()}, file)
     # The attempt that worked had only the kept spots, so these are its YAMLs
     keep_for_tracker(room_id, max(multidata["slot_info"]) + 1, state, multidata["seed_name"], seed, meta,
-                     stand_in_yamls(multidata, picked, own, player_yaml), world_files, replaced)
+                     stand_in_yamls(multidata, picked, own, player_yaml, spheres), world_files, replaced)
     with open(os.path.join(folder(room_id), "generation.log"), "w", encoding="utf-8") as file:
         file.write(result.log[-200000:])  # how many tries it took, for looking into a small exchange
     with db_session:
@@ -584,7 +616,8 @@ class Unplaceable(ValueError):
 
 
 def merge(room_data: dict[str, Any], join_data: dict[str, Any], picked: dict[int, list[list[int]]],
-          checked: dict[int, set[int]], own: set[int] = frozenset()) -> tuple[dict[str, Any], int, dict[str, int]]:
+          checked: dict[int, set[int]], own: set[int] = frozenset(),
+          first_slots: int = 0) -> tuple[dict[str, Any], int, dict[str, int]]:
     """The room's multidata with the newcomer added. `join_data` is the newcomer's generation, its datapackage
     already reduced to checksums; `own` the slots whose own items may move. Returns it, the new slot and a summary."""
     newcomer = max(room_data["slot_info"]) + 1
@@ -604,9 +637,13 @@ def merge(room_data: dict[str, Any], join_data: dict[str, Any], picked: dict[int
 
     original = room_data["locations"]
     kinds = {(slot, location): kind for slot, spots in picked.items() for location, kind in spots}
+    proven = proven_spheres(room_data, first_slots)
     # Where everything ends up: picked spots and the newcomer's world, and where each picked spot's item went
     placed: dict[tuple[int, int], tuple[int, int, int]] = {}
     went: dict[tuple[int, int], tuple[int, int]] = {}
+    # Which item that is: the spot it came from, or ("new", where the generation put it) for the newcomer's
+    holds: dict[tuple[int, int], tuple] = {}
+    started: set[tuple] = set()  # the ones that become starting items
     for slot, spots in [*picked.items(), (newcomer, None)]:
         generated = join_data["locations"].get(slot, {})
         if spots is not None and len(generated) > len(spots):
@@ -615,6 +652,7 @@ def merge(room_data: dict[str, Any], join_data: dict[str, Any], picked: dict[int
             where = (slot, address) if spots is None else (slot, spots[address - SPOT_BASE][0])
             if owner == newcomer:
                 placed[where] = (item, owner, flags)
+                holds[where] = ("new", where)
                 continue
             index = item - GIFT_BASE
             if owner not in picked or not 0 <= index < len(picked[owner]):
@@ -623,6 +661,7 @@ def merge(room_data: dict[str, Any], join_data: dict[str, Any], picked: dict[int
             if origin in went:
                 raise ValueError("The generation placed an item twice.")
             went[origin] = where
+            holds[where] = origin
             placed[where] = tuple(original[owner][origin[1]])
 
     def problem(where: tuple[int, int], content: tuple[int, int, int]) -> str | None:
@@ -631,7 +670,7 @@ def merge(room_data: dict[str, Any], join_data: dict[str, Any], picked: dict[int
         if slot == newcomer or content == tuple(original[slot][location]):
             return None
         kind = kinds[where]
-        if flags & 0b001 and kind != OPEN:
+        if flags & 0b001 and kind not in (OPEN, LATER):
             return "progression where it may not be reachable"
         if flags & 0b011 and kind == EXCLUDED:
             return "a useful item in an excluded spot"
@@ -643,10 +682,6 @@ def merge(room_data: dict[str, Any], join_data: dict[str, Any], picked: dict[int
         if problem(where, content):
             raise ValueError(f"The generation put {problem(where, content)}.")
 
-    def origin_of(where: tuple[int, int]) -> tuple[int, int] | None:
-        """The picked spot whose item now sits at `where` (None for the newcomer's items)."""
-        return next((origin for origin, target in went.items() if target == where), None)
-
     def is_checked(where: tuple[int, int]) -> bool:
         return where[0] != newcomer and where[1] in checked.get(where[0], ())
 
@@ -656,52 +691,71 @@ def merge(room_data: dict[str, Any], join_data: dict[str, Any], picked: dict[int
             return content == tuple(original[slot][location]) or problem(where, content) is None
         if content[2] & 0b011 and not placed[where][2] & 0b011:
             return False  # may be one of the newcomer's excluded locations
-        return not (content[1] == newcomer and content[2] & 0b001)  # might be locked behind itself
+        return not content[2] & 0b001  # might be locked behind itself
+
+    def in_time(where: tuple[int, int], spot: tuple[int, int], content: tuple[int, int, int]) -> bool:
+        """Whether `where` opens no later than `spot`, for progression the generation counted on finding there."""
+        return not content[2] & 0b001 or (where[0] != newcomer and (kinds.get(where) == OPEN or (
+            where in proven and spot in proven and proven[where] <= proven[spot])))
+
+    def put(where: tuple[int, int], content: tuple[int, int, int], token: tuple) -> None:
+        if went.get(holds.get(where)) == where:
+            del went[holds[where]]  # what was here isn't any more, so this place isn't its free one either
+        placed[where], holds[where] = content, token
+        if token[0] != "new":
+            went[token] = where
+
+    def settle(spot: tuple[int, int], free: tuple[int, int] | None, content: tuple[int, int, int],
+               token: tuple) -> bool:
+        """Finds the item meant for `spot` another place: the free one, or a spot whose filler takes the free one."""
+        if free is None:
+            return False
+        if fits(free, content) and in_time(free, spot, content):
+            put(free, content, token)
+            return True
+        for where, filler in placed.items():
+            if where[0] != newcomer and not filler[2] & 0b001 and not is_checked(where) \
+                    and problem(where, content) is None and in_time(where, spot, content) and fits(free, filler):
+                put(free, filler, holds[where])
+                put(where, content, token)
+                return True
+        return False
 
     # A picked spot checked while the newcomer was generated has handed out its old item already: it keeps that,
-    # and the item meant for it goes where the old one went (that spot is free, its item is out). If it can't go
-    # there, it goes back where it came from, and what the fill put there takes the free spot. The newcomer's
-    # items that fit nowhere become starting items (the free spot then hands out its item a second time).
+    # and the item meant for it goes where the old one went (that place is free, its item is out), or to a spot whose
+    # filler goes there. Progression may not turn up later than planned, so it may fit neither. Then it goes back
+    # where it came from, and the same goes for the item meant for that spot, and so on. That ends at the free place,
+    # or at one of the newcomer's items, which becomes a starting item (the free place then hands out its item twice).
     kept = 0
     start_with: list[int] = []
     for spot in [spot for spot in kinds if is_checked(spot)]:
-        content = placed.get(spot)
+        content, token = placed.get(spot), holds.get(spot)
         if content is None:
             continue
         kept += 1
-        placed[spot] = tuple(original[spot[0]][spot[1]])
-        source = origin_of(spot)
-        if content == placed[spot] or (source is not None and is_checked(source)):
-            continue  # nothing changed, or that item is out already
-        target, seen = went.get(spot), {spot}
-        while target is not None and target not in seen and is_checked(target):
-            seen.add(target)
-            target = went.get(target)
-        if target in seen or target == spot:
-            target = None
-        if target is not None and fits(target, content):
-            placed[target] = content
-            if source is not None:
-                went[source] = target
+        if token == spot:
             continue
-        if content[1] == newcomer:
-            start_with.append(content[0])
-            continue
-        moved_in = placed.get(source)
-        if target is not None and moved_in is not None and fits(target, moved_in):
-            moved_from = origin_of(source)
-            placed[source], placed[target] = content, moved_in
-            went[source] = source
-            if moved_from is not None:
-                went[moved_from] = target
-            continue
-        if moved_in is not None and moved_in[1] == newcomer:
-            placed[source] = content
-            went[source] = source
-            start_with.append(moved_in[0])
-            continue
-        raise Unplaceable("Players checked spots that were being handed over just as the new player was "
-                          "added, and an item couldn't be moved somewhere safe. Try again.")
+        free, seen = went.get(spot), {spot}
+        while free is not None and free not in seen and is_checked(free):
+            seen.add(free)
+            free = went.get(free)
+        if free in seen:
+            free = None
+        placed[spot], holds[spot] = tuple(original[spot[0]][spot[1]]), spot
+        while True:
+            if token[0] != "new" and is_checked(token):
+                break  # that item is out already
+            if settle(spot, free, content, token):
+                break
+            if token[0] == "new":
+                start_with.append(content[0])
+                started.add(token)
+                break
+            displaced = placed[token], holds[token]
+            put(token, content, token)
+            if token == free:
+                break
+            spot, (content, token) = token, displaced
 
     locations = {slot: dict(spots) for slot, spots in original.items()}
     locations[newcomer] = {}
@@ -734,7 +788,13 @@ def merge(room_data: dict[str, Any], join_data: dict[str, Any], picked: dict[int
         merged["datapackage"] = {**room_data.get("datapackage", {}), info.game: new_package}
     if "checks_in_area" in room_data and newcomer in join_data.get("checks_in_area", {}):
         merged["checks_in_area"] = {**room_data["checks_in_area"], newcomer: join_data["checks_in_area"][newcomer]}
-    if room_data.get("spheres"):
+    if proven:
+        spheres, count, given = play_through(original, join_data, picked, newcomer, proven, holds, started, checked, kinds)
+        merged["spheres"], merged[PROVEN] = spheres, count
+        start_with += [placed[where][0] for where, token in holds.items() if token in given]
+        merged["precollected_items"][newcomer] = \
+            list(join_data["precollected_items"].get(newcomer, [])) + start_with
+    elif room_data.get("spheres"):
         # Hints sort by sphere: the newcomer's locations take their spheres from their own generation
         spheres = [{player: set(found) for player, found in sphere.items()} for sphere in room_data["spheres"]]
         found_any = set()
@@ -762,6 +822,89 @@ def merge(room_data: dict[str, Any], join_data: dict[str, Any], picked: dict[int
         "kept": kept,
         "starting_items": len(start_with),
     }
+
+
+def play_through(original: dict[int, dict[int, tuple[int, int, int]]], join_data: dict[str, Any],
+                 picked: dict[int, list[list[int]]], newcomer: int, proven: dict[tuple[int, int], int],
+                 holds: dict[tuple[int, int], tuple], started: set[tuple], checked: dict[int, set[int]],
+                 kinds: dict[tuple[int, int], int]) -> tuple[list[dict[int, set[int]]], int, list[tuple]]:
+    """Plays the merged game in order, to make sure no progression ended up waiting for itself. Returns its spheres
+    and how many of them are proven (what's left, possibly out of reach from the start, comes last), and which of the
+    newcomer's items they have to start with for that.
+
+    A room's spot opens once all progression that was in the room's earlier spheres is out, wherever it is now; a
+    location of the newcomer once all of their progression in earlier spheres of their own generation is."""
+    # (whose order, sphere) per location, and per progression item; items of unproven spheres gate nothing proven
+    opens: dict[tuple[int, int], tuple[str, int]] = {}
+    gates: dict[tuple, tuple[str, int]] = {}
+    for (slot, location), number in proven.items():
+        opens[slot, location] = ("room", 0 if kinds.get((slot, location)) == OPEN else number)
+        if original[slot][location][2] & 0b001:
+            gates[slot, location] = ("room", number)
+    opens.update({where: ("room", 0) for where, kind in kinds.items() if kind == OPEN})
+    join_spheres = join_data.get("spheres") or []
+    for number, sphere in enumerate(join_spheres[:max(1, len(join_spheres) - 1)]):
+        for slot, addresses in sphere.items():
+            for address in addresses:
+                where = (slot, address) if slot == newcomer else (slot, picked[slot][address - SPOT_BASE][0])
+                if slot == newcomer:
+                    opens[where] = ("new", number)
+                _, owner, flags = join_data["locations"][slot][address]
+                if owner == newcomer and flags & 0b001:
+                    gates["new", where] = ("new", number)
+    if len(join_spheres) > 1:
+        # Of the last one, only what holds others' progression is sure to be in reach: the stand-ins' goal asks for it
+        opens.update({(newcomer, address): ("new", len(join_spheres) - 1)
+                      for address in join_spheres[-1].get(newcomer, ())
+                      if join_data["locations"][newcomer][address][1] != newcomer
+                      and join_data["locations"][newcomer][address][2] & 0b001})
+
+    waiting: dict[str, Counter[int]] = {"room": Counter(), "new": Counter()}
+    for order, number in gates.values():
+        waiting[order][number] += 1
+    out: set[tuple] = set()
+
+    def collect(token: tuple) -> None:
+        if token in gates and token not in out:
+            out.add(token)
+            order, number = gates[token]
+            waiting[order][number] -= 1
+
+    for token in started:
+        collect(token)
+    for slot, locations in checked.items():
+        for location in locations:
+            collect(holds.get((slot, location), (slot, location)))
+    given: list[tuple] = []
+    result: list[dict[int, set[int]]] = []
+    closed = dict(opens)
+    while closed:
+        reach = {order: min((number for number, count in counts.items() if count), default=float("inf"))
+                 for order, counts in waiting.items()}
+        opening = [where for where, (order, number) in closed.items() if number <= reach[order]]
+        if not opening:
+            # Items put back meanwhile can make this order (coarser than the newcomer's real rules) wait for itself
+            stuck = next((token for token, (order, number) in gates.items()
+                          if order == "new" and number == reach["new"] and token not in out), None)
+            if stuck is None:
+                raise Unplaceable("Adding the new player would leave an item out of reach. Try again.")
+            given.append(stuck)
+            collect(stuck)
+            continue
+        sphere: dict[int, set[int]] = {}
+        for where in opening:
+            del closed[where]
+            sphere.setdefault(where[0], set()).add(where[1])
+        for where in opening:
+            collect(holds.get(where, where))
+        result.append(sphere)
+    count = len(result)
+    rest: dict[int, set[int]] = {}
+    for slot, locations in [*original.items(), (newcomer, join_data["locations"][newcomer])]:
+        left = {location for location in locations if (slot, location) not in opens}
+        if left:
+            rest[slot] = left
+    return result + ([rest] if rest else []), count, given
 
 
 def _prepare(room_id: UUID) -> bool:
@@ -814,7 +957,8 @@ def finish(room_id: UUID, checked: dict[int, set[int]], own_from_server: set[int
         join_data = _decompress(file.read())
     own = set(room_data["slot_info"]) if state.get("move_local") else own_from_server
     try:
-        merged, newcomer, summary = merge(room_data, join_data, picked, checked, own)
+        merged, newcomer, summary = merge(room_data, join_data, picked, checked, own,
+                                          _first_slots(room_id, room_data))
     except ValueError as error:
         return str(error)
     from .models import Slot

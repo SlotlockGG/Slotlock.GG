@@ -99,6 +99,91 @@ class TestLateJoin(LobbyTestBase):
         tracked = pick_spots(goal, save, random.Random(1), 100, {1: {13, 16}}, {1: set()}, everyone, locked={1: {10}})
         self.assertEqual(sorted(location for location, _ in tracked[1]), [12, 13, 16])
 
+    def test_progression_may_go_to_later_spheres(self) -> None:
+        from NetUtils import NetworkSlot, SlotType
+        from WebHostLib.latejoin import CLOSED, LATER, OPEN, PROVEN, pick_spots, proven_spheres
+        room = {"slot_info": {1: NetworkSlot("A", "G", SlotType.player), 2: NetworkSlot("B", "G", SlotType.player)},
+                "locations": {1: {10: (1, 2, 1), 11: (2, 2, 1)}, 2: {20: (1, 1, 1), 21: (2, 1, 2)}},
+                "precollected_hints": {}, "spheres": [{1: {10}}, {2: {20}, 1: {11}}, {2: {21}}]}
+        spheres = proven_spheres(room, 2)
+        self.assertEqual(spheres, {(1, 10): 0, (2, 20): 1, (1, 11): 1})  # the last may be out of reach for good
+        picked = pick_spots(room, {}, random.Random(1), 10, {1: {10}}, newcomer_size=1, spheres=spheres)
+        self.assertEqual({(slot, *spot) for slot, spots in picked.items() for spot in spots},
+                         {(1, 10, OPEN), (1, 11, LATER), (2, 20, LATER), (2, 21, CLOSED)})
+        # someone joined before the spheres were kept up: they can't be trusted; since then, they can
+        self.assertEqual(proven_spheres(room, 1), {})
+        self.assertEqual(set(proven_spheres({**room, PROVEN: 1}, 1)), {(1, 10)})
+
+    def test_checks_while_joining_lose_nothing(self) -> None:
+        """Whatever players check while the newcomer is generated: nothing is lost or left waiting for itself."""
+        from collections import Counter
+        from NetUtils import NetworkSlot, SlotType
+        from WebHostLib import latejoin
+        count = 12
+        info = {slot: NetworkSlot(name, "G", SlotType.player) for slot, name in ((1, "A"), (2, "B"))}
+        for seed in range(150):
+            rng = random.Random(seed)
+            owners = {slot: [3 - slot] * count for slot in info}
+            room = {"seed_name": "s", "slot_info": info, "connect_names": {}, "slot_data": {}, "precollected_items": {},
+                    "precollected_hints": {}, "minimum_versions": {"server": (0, 6, 0), "clients": {}},
+                    "locations": {slot: {slot * 100 + n: (slot * 1000 + n, owners[slot][n], rng.choice((0, 1, 1)))
+                                         for n in range(count)} for slot in info},
+                    "spheres": [{slot: {slot * 100 + n for n in range(count) if n // 3 == sphere} for slot in info}
+                                for sphere in range(5) if sphere < 4]}
+            spheres = latejoin.proven_spheres(room, 2)
+            picked = latejoin.pick_spots(room, {}, rng, 100, {}, {1: set(), 2: set()}, {1, 2}, spheres=spheres)
+            stage = {(slot, latejoin.SPOT_BASE + index): spheres.get((slot, location))
+                     for slot, spots in picked.items() for index, (location, _) in enumerate(spots)}
+            # a stand-in generation: items swapped around with the newcomer's as its rules allow
+            places = [*stage, *((3, 300 + n) for n in range(count))]
+            contents = {(slot, latejoin.SPOT_BASE + index):
+                        (latejoin.GIFT_BASE + index, slot, room["locations"][slot][location][2])
+                        for slot, spots in picked.items() for index, (location, _) in enumerate(spots)}
+            source = {contents[where][:2]: stage[where] for where in contents}
+            contents.update({(3, 300 + n): (3000 + n, 3, int(n < 6)) for n in range(count)})
+
+            def spheres_of(contents):
+                left, found, result = dict(contents), set(), []
+                while left:
+                    def is_open(where):
+                        if where[0] == 3:  # the newcomer's n-th location needs their first n // 4 * 2 items
+                            return {(3000 + n, 3) for n in range((where[1] - 300) // 4 * 2)} <= found
+                        needed = {gift for gift, sphere in source.items() if sphere is not None and
+                                  flags_of[gift] & 1 and sphere < (4 if stage[where] is None else stage[where])}
+                        return needed <= found
+                    now = [where for where in left if is_open(where)]
+                    if not now:
+                        return None
+                    found |= {left.pop(where)[:2] for where in now}
+                    result.append({slot: {a for s, a in now if s == slot} for slot in {s for s, _ in now}})
+                return result
+            flags_of = {content[:2]: content[2] for content in contents.values()}
+            for _ in range(150):
+                a, b = rng.sample(places, 2)
+                swapped = {**contents, a: contents[b], b: contents[a]}
+                if all(not swapped[w][2] & 1 or w[0] == 3 or stage[w] is not None for w in (a, b)) \
+                        and spheres_of(swapped):
+                    contents = swapped
+            join = {"seed_name": "s", "slot_info": {**info, 3: NetworkSlot("N", "H", SlotType.player)},
+                    "slot_data": {3: {}}, "precollected_items": {}, "precollected_hints": {},
+                    "minimum_versions": {"server": (0, 6, 0), "clients": {3: (0, 6, 0)}},
+                    "spheres": spheres_of(contents), "locations": {1: {}, 2: {}, 3: {}}}
+            for (slot, address), content in contents.items():
+                join["locations"][slot][address] = content
+            depth = rng.randrange(3)  # reachable checks: the first spheres, and some of the next
+            checked = {slot: {location for (s, location), sphere in spheres.items()
+                              if s == slot and (sphere < depth or (sphere == depth and rng.random() < 0.5))}
+                       for slot in info}
+            merged, _, _ = latejoin.merge(room, join, picked, checked, {1, 2}, 2)
+            before = Counter(item for spots in room["locations"].values() for item in spots.values())
+            after = Counter(item for spots in merged["locations"].values() for item in spots.values())
+            self.assertFalse(before - after, seed)
+            mine = {item[0] for spots in merged["locations"].values() for item in spots.values() if item[1] == 3}
+            self.assertEqual(mine | set(merged["precollected_items"][3]), {3000 + n for n in range(count)}, seed)
+            for slot, locations in checked.items():
+                for location in locations:
+                    self.assertEqual(merged["locations"][slot][location], room["locations"][slot][location])
+
     def test_the_room_remembers_what_game_clients_ask_for(self) -> None:
         from types import SimpleNamespace
         from MultiServer import Context
@@ -201,6 +286,8 @@ class TestLateJoin(LobbyTestBase):
         self.assertEqual(after["seed_name"], before["seed_name"])
         self.assertEqual(after["connect_names"]["Newt"], (0, 4))
         self.assertNotIn(latejoin.GAME, after["world_versions"])
+        self.assertTrue(after[latejoin.PROVEN])  # the next one can go by the spheres again
+        self.assertGreater(status["summary"]["progression_out"], 0)
         for slot, locations in before["locations"].items():
             self.assertEqual(set(after["locations"][slot]), set(locations))
         self.assertTrue(any(4 in sphere for sphere in after.get("spheres", [{4: 1}])))
