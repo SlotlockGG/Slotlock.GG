@@ -142,7 +142,7 @@ def snapshot(lobby: GameLobby) -> dict[str, Any]:
             "missing_games": problems.get("missing_games", []),
         })
     worlds = []
-    for world in sorted(lobby.world_files, key=lambda w: w.id):
+    for world in sorted(lobby.world_files, key=lambda w: (w.id is None, w.id or 0)):
         if world.status == "rejected":
             continue
         worlds.append({

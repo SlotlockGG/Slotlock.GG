@@ -68,7 +68,7 @@ def expire_if_idle(lobby: GameLobby) -> bool:
 
 def world_sources(lobby: GameLobby) -> dict[str, LobbyWorldFile]:
     sources: dict[str, LobbyWorldFile] = {}
-    for world in sorted(lobby.world_files, key=lambda w: (not w.for_everyone, w.id)):
+    for world in sorted(lobby.world_files, key=lambda w: (not w.for_everyone, w.id is None, w.id or 0)):  # no id until saved
         if world.status == "approved" and world.game not in sources:
             sources[world.game] = world
     return sources
