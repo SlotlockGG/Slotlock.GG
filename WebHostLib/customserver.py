@@ -19,7 +19,7 @@ from collections.abc import Iterable
 
 import psutil
 import websockets
-from pony.orm import commit, db_session, select
+from pony.orm import db_session, select
 
 import Utils
 
@@ -123,7 +123,10 @@ class WebHostContext(Context):
         cmdprocessor = DBCommandProcessor(self)
 
         while not self.exit_event.is_set():
-            await self.main_loop.run_in_executor(None, self._process_db_commands, cmdprocessor)
+            try:
+                await self.main_loop.run_in_executor(None, self._process_db_commands, cmdprocessor)
+            except Exception as e:  # such as a locked database: the commands are still there for the next try
+                self.logger.exception(e)
             try:
                 await asyncio.wait_for(self.exit_event.wait(), 5)
             except asyncio.TimeoutError:
@@ -131,12 +134,12 @@ class WebHostContext(Context):
 
     def _process_db_commands(self, cmdprocessor):
         with db_session:
-            commands = select(command for command in Command if command.room.id == self.room_id)
-            if commands:
-                for command in commands:
-                    self.main_loop.call_soon_threadsafe(cmdprocessor, command.commandtext)
-                    command.delete()
-                commit()
+            commands = select(command for command in Command if command.room.id == self.room_id).order_by(Command.id)[:]
+            texts = [command.commandtext for command in commands]
+            for command in commands:
+                command.delete()
+        for text in texts:  # only once they're gone from the database, or a failed commit would run them again
+            self.main_loop.call_soon_threadsafe(cmdprocessor, text)
 
     @db_session
     def load(self, room_id: int):

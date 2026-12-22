@@ -150,6 +150,24 @@ def cleanup(config: dict[str, Any]):
         logging.info(f"{rooms} Rooms, {seeds} Seeds and {slots} Slots have been deleted.")
 
 
+def start_active_rooms(config: dict, hosters: list) -> None:
+    with db_session:
+        rooms = select(
+            room for room in Room if
+            room.last_activity >= utcnow() - timedelta(
+                seconds=config["MAX_ROOM_TIMEOUT"])).order_by(desc(Room.last_port))
+        for room in rooms:
+            # we have to filter twice, as the per-room timeout can't currently be PonyORM transpiled.
+            if room.last_activity >= utcnow() - timedelta(seconds=room.timeout + 5):
+                hosters[room.id.int % len(hosters)].start_room(room.id)
+
+
+def generation_waiting() -> bool:
+    """Whether a generation is queued, found out without locking the database."""
+    with db_session:
+        return Generation.exists(state=STATE_QUEUED)
+
+
 def autohost(config: dict):
     def keep_running():
         stop_event = _stop_event
@@ -166,15 +184,11 @@ def autohost(config: dict):
                     for hoster in hosters:
                         hoster.maintain()
 
-                    with db_session:
-                        rooms = select(
-                            room for room in Room if
-                            room.last_activity >= utcnow() - timedelta(
-                                seconds=config["MAX_ROOM_TIMEOUT"])).order_by(desc(Room.last_port))
-                        for room in rooms:
-                            # we have to filter twice, as the per-room timeout can't currently be PonyORM transpiled.
-                            if room.last_activity >= utcnow() - timedelta(seconds=room.timeout + 5):
-                                hosters[room.id.int % len(hosters)].start_room(room.id)
+                    try:
+                        start_active_rooms(config, hosters)
+                    except Exception as e:  # such as a locked database: without this loop no room starts anymore
+                        logging.exception(e)
+                        stop_event.wait(5)
 
         except AlreadyRunningException:
             logging.info("Autohost reports as already running, not starting another.")
@@ -232,6 +246,9 @@ def autogen(config: dict):
                                                 gen.meta = json.dumps(meta)
                                             _mark_generation_complete(gid)
                                         commit()
+
+                            if not generation_waiting():
+                                continue  # locking the database 10 times a second would hold up everyone else
 
                             with db_session:
                                 # for update locks the database row(s) during transaction, preventing writes from elsewhere

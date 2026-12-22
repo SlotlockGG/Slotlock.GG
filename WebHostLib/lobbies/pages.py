@@ -35,6 +35,7 @@ def lobby_page(lobby_id: UUID) -> str:
         abort(404)
     service.expire_if_idle(lobby)
     snapshot = api.snapshot(lobby)
+    lobby = GameLobby[lobby_id]  # the snapshot may have had to start over
     return render_template("lobbies/lobby.html", lobby=lobby, snapshot=snapshot,
                            games=_website_games(),
                            live_port=app.config.get("LOBBY_LIVE_PORT"),

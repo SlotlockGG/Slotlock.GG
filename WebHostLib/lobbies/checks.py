@@ -120,7 +120,11 @@ def _run_next() -> bool:
         commit()
         live.publish(lobby.id, lobby.revision)
 
-    result = runner.run(_config, job)
+    try:
+        result = runner.run(_config, job)
+    except Exception as error:  # or the test would show as running until the website restarts
+        logger.exception("Lobby YAML test %s stopped with an error", check_id)
+        result = runner.Result(ok=False, archive=None, log=f"Something went wrong on the website: {error}")
 
     with db_session:
         check = LobbyCheck.get(id=check_id)

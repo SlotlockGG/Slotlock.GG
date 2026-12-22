@@ -9,7 +9,8 @@ from typing import Any, Callable
 from uuid import UUID
 
 from flask import Response, abort, jsonify, request, send_file, session
-from pony.orm import commit
+from pony.orm import commit, rollback
+from pony.orm.core import UnrepeatableReadError
 
 from Utils import utcnow
 from . import extra_slots, generation, live, readiness, service, settings as lobby_settings
@@ -84,6 +85,19 @@ def _time(value: Any) -> str:
 
 
 def snapshot(lobby: GameLobby) -> dict[str, Any]:
+    """What the visitor may see of the lobby. Changes must be committed before: it's read again from scratch if
+    somebody else changes the lobby in the middle of reading it."""
+    lobby_id = lobby.id
+    for _ in range(4):
+        try:
+            return _snapshot(lobby)
+        except UnrepeatableReadError:
+            rollback()
+            lobby = get_lobby(lobby_id)
+    return _snapshot(lobby)
+
+
+def _snapshot(lobby: GameLobby) -> dict[str, Any]:
     sid = session_id()
     me = service.member_of(lobby, sid)
     host = service.is_host(lobby, sid)

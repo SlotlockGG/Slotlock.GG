@@ -10,7 +10,7 @@ from flask_caching import Cache
 from flask_compress import Compress
 from flask_limiter import Limiter
 from pony.flask import Pony
-from werkzeug.routing import BaseConverter
+from werkzeug.routing import BaseConverter, ValidationError
 
 from Utils import title_sorted, get_file_safe_name,world_list_sorted
 from .cli import CLI
@@ -67,7 +67,8 @@ app.config["WAITRESS_THREADS"] = 10
 app.config["PONY"] = {
     'provider': 'sqlite',
     'filename': os.path.abspath('ap.db3'),
-    'create_db': True
+    'create_db': True,
+    'timeout': 30,  # seconds to wait for another process that's writing
 }
 app.config["MAX_ROLL"] = 20
 app.config["CACHE_TYPE"] = "SimpleCache"
@@ -176,9 +177,13 @@ def to_url(value: uuid.UUID) -> str:
 
 
 class B64UUIDConverter(BaseConverter):
+    regex = "[A-Za-z0-9_-]{22}"  # anything else isn't an id, so there's no such page
 
     def to_python(self, value: str) -> uuid.UUID:
-        return to_python(value)
+        try:
+            return to_python(value)
+        except ValueError as error:  # not an id: the page doesn't exist
+            raise ValidationError(str(error)) from None
 
     def to_url(self, value: typing.Any) -> str:
         assert isinstance(value, uuid.UUID)

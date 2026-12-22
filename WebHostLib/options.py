@@ -1,8 +1,10 @@
 import collections.abc
+import functools
 import json
+import logging
 import os
 from textwrap import dedent
-from typing import Dict, Union
+from typing import Any, Dict, Union
 from docutils.core import publish_parts
 
 import yaml
@@ -239,6 +241,7 @@ def encodeURIComponent_filter(s):
     return quote(str(s), safe='~()*!.\'')  
 
 @app.template_filter("rst_to_html")
+@functools.lru_cache(maxsize=20_000)  # slow, and a game's descriptions stay the same
 def filter_rst_to_html(text: str) -> str:
     """Converts reStructuredText (such as a Python docstring) to HTML."""
     if text.startswith(" ") or text.startswith("\t"):
@@ -259,38 +262,35 @@ def test_ordered(obj):
     return isinstance(obj, collections.abc.Sequence)
 
 
+def get_preset_value(world: type, option_name: str, preset_option: Any) -> Any:
+    if preset_option == "random":
+        return preset_option
+    option = world.options_dataclass.type_hints[option_name].from_any(preset_option)
+    if isinstance(option, Options.NamedRange) and isinstance(preset_option, str):
+        if preset_option not in option.special_range_names:
+            raise ValueError(f"'{preset_option}' isn't one of {list(option.special_range_names)}")
+        return option.value
+    if isinstance(option, (Options.Range, Options.OptionSet, Options.OptionList, Options.OptionCounter)):
+        return option.value
+    # Values must not be resolved to a different option via option.from_text (or an alias)
+    if isinstance(preset_option, str) and option.name_lookup[option.value] != preset_option:
+        raise ValueError(f"'{preset_option}' isn't the name of a choice")
+    return option.current_key
+
+
 @app.route("/games/<string:game>/option-presets", methods=["GET"])
 @cache.cached()
 def option_presets(game: str) -> Response:
-    world = AutoWorldRegister.world_types[game]
+    world = AutoWorldRegister.world_types.get(game) or abort(404)
 
     presets = {}
     for preset_name, preset in world.web.options_presets.items():
         presets[preset_name] = {}
         for preset_option_name, preset_option in preset.items():
-            if preset_option == "random":
-                presets[preset_name][preset_option_name] = preset_option
-                continue
-
-            option = world.options_dataclass.type_hints[preset_option_name].from_any(preset_option)
-            if isinstance(option, Options.NamedRange) and isinstance(preset_option, str):
-                assert preset_option in option.special_range_names, \
-                    f"Invalid preset value '{preset_option}' for '{preset_option_name}' in '{preset_name}'. " \
-                    f"Expected {option.special_range_names.keys()} or {option.range_start}-{option.range_end}."
-
-                presets[preset_name][preset_option_name] = option.value
-            elif isinstance(option, (Options.Range, Options.OptionSet, Options.OptionList, Options.OptionCounter)):
-                presets[preset_name][preset_option_name] = option.value
-            elif isinstance(preset_option, str):
-                # Ensure the option value is valid for Choice and Toggle options
-                assert option.name_lookup[option.value] == preset_option, \
-                    f"Invalid option value '{preset_option}' for '{preset_option_name}' in preset '{preset_name}'. " \
-                    f"Values must not be resolved to a different option via option.from_text (or an alias)."
-                # Use the name of the option
-                presets[preset_name][preset_option_name] = option.current_key
-            else:
-                # Use the name of the option
-                presets[preset_name][preset_option_name] = option.current_key
+            try:
+                presets[preset_name][preset_option_name] = get_preset_value(world, preset_option_name, preset_option)
+            except Exception as error:  # one mistake in a world must not cost the game all its presets
+                logging.warning(f"{game}: left '{preset_option_name}' out of preset '{preset_name}': {error!r}")
 
     class SetEncoder(json.JSONEncoder):
         def default(self, obj):
