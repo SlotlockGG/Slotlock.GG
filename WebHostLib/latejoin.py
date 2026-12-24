@@ -295,6 +295,31 @@ def movable_own(multidata: dict[str, Any], save: dict[str, Any], move_local: boo
     return own_items_from_server(save)
 
 
+def nothing_to_swap(multidata: dict[str, Any], save: dict[str, Any], locked: dict[int, set[int]]) -> str:
+    """Why pick_spots found nothing, and what the host can do about it."""
+    could_move = pick_spots(multidata, save, random.Random(), MAX_SPOTS, movable_own=set(multidata["slot_info"]),
+                            locked=locked)
+    if not could_move:
+        return ("Nothing in this room can be swapped anymore: what's left has been found or hinted, has to stay where "
+                "it is, or belongs to someone who has finished. They'd be playing on their own.")
+    known = {slot for team, slot, _ in save.get("game_items_handling", ()) if team == 0}
+    names = {slot: multidata["slot_info"][slot].name for slot in sorted(could_move)}
+    waiting = [name for slot, name in names.items() if slot not in known]
+    problem = "Nothing would be mixed, so they weren't added. The only items left to swap are players' own, and "
+    override = "\"Also move items in games that hand out their own items themselves\""
+    if waiting:
+        return (problem + f"the room doesn't know yet whether their games allow that. Have {_some_names(waiting)} "
+                f"connect with their game, wait a minute and add the player again. Or tick {override}.")
+    return (problem + f"these games hand those out themselves ({_some_names(list(names.values()))}). To move them "
+            f"anyway, tick {override}; read the note below it first.")
+
+
+def _some_names(names: list[str], most: int = 3) -> str:
+    """"A", "A or B", "A, B or C", "A, B, C or someone else"."""
+    shown = names[:most] + (["someone else"] if len(names) > most else [])
+    return " or ".join(filter(None, (", ".join(shown[:-1]), shown[-1])))
+
+
 def world_size(game: str) -> int:
     """About how many locations the newcomer's world has (its game's location count, capped)."""
     import worlds
@@ -471,6 +496,9 @@ def _generate(room_id: UUID) -> None:
     spheres = proven_spheres(multidata, _first_slots(room_id, multidata))
     picked = pick_spots(multidata, save, random.Random(), spot_count(multidata, state["game"]), open_spots,
                         excluded, own, world_size(state["game"]), locked, spheres)
+    if not picked:
+        _update(room_id, state=FAILED, error=nothing_to_swap(multidata, save, locked))
+        return
     with open(os.path.join(folder(room_id), "picked.json"), "w", encoding="utf-8") as file:
         json.dump({str(slot): spots for slot, spots in picked.items()}, file)
     world_files, replaced = [], set()
@@ -493,6 +521,11 @@ def _generate(room_id: UUID) -> None:
     with open(os.path.join(folder(room_id), "generated.zip"), "wb") as file:
         file.write(result.archive)
     picked = kept_spots(result.archive, picked)
+    if not any(picked.values()):
+        _update(room_id, state=FAILED, log=result.log[-20000:],
+                error="The generator found no way to mix their items with the room's, so they weren't added. Trying "
+                      "again can work, as the items to swap are picked at random.")
+        return
     with open(os.path.join(folder(room_id), "picked.json"), "w", encoding="utf-8") as file:
         json.dump({str(slot): spots for slot, spots in picked.items()}, file)
     # The attempt that worked had only the kept spots, so these are its YAMLs

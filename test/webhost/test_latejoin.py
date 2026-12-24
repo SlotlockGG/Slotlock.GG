@@ -99,6 +99,57 @@ class TestLateJoin(LobbyTestBase):
         tracked = pick_spots(goal, save, random.Random(1), 100, {1: {13, 16}}, {1: set()}, everyone, locked={1: {10}})
         self.assertEqual(sorted(location for location, _ in tracked[1]), [12, 13, 16])
 
+    def test_why_nothing_can_be_swapped(self) -> None:
+        from NetUtils import ClientStatus, NetworkSlot, SlotType
+        from WebHostLib.latejoin import _some_names, nothing_to_swap
+        room = {"slot_info": {1: NetworkSlot("Ann", "G", SlotType.player), 2: NetworkSlot("Bob", "G", SlotType.player)},
+                "locations": {1: {10: (1, 1, 0)}, 2: {20: (1, 2, 0)}}, "precollected_hints": {}}
+        self.assertIn("Have Ann or Bob connect", nothing_to_swap(room, {}, {}))
+        # Ann's game hands out its own items, so connecting again won't help; Bob's isn't known yet
+        save = {"game_items_handling": [[0, 1, 0b001]]}
+        self.assertIn("Have Bob connect", nothing_to_swap(room, save, {}))
+        save["game_items_handling"].append([0, 2, 0b101])
+        self.assertIn("hand those out themselves (Ann or Bob)", nothing_to_swap(room, save, {}))
+        # not even the host's choice would help
+        save = {"location_checks": {(0, 1): {10}}, "client_game_state": {(0, 2): ClientStatus.CLIENT_GOAL}}
+        self.assertIn("can be swapped anymore", nothing_to_swap(room, save, {}))
+        self.assertIn("can be swapped anymore", nothing_to_swap(room, {}, {1: {10}, 2: {20}}))
+        self.assertEqual(_some_names(["A"]), "A")
+        self.assertEqual(_some_names(list("ABC")), "A, B or C")
+        self.assertEqual(_some_names(list("ABCDE")), "A, B, C or someone else")
+
+    def test_a_join_that_would_mix_nothing_is_stopped(self) -> None:
+        """One player who never connected: nothing may move, so nobody is added until that changes."""
+        import pickle
+        from unittest.mock import patch
+        from WebHostLib import latejoin
+        from WebHostLib.lobbies import runner
+        from WebHostLib.models import Room
+        room_id, room_key = self.make_room({"Ann": "APQuest"})
+        with db_session:
+            before = Room[room_id].seed.multidata
+        with patch.object(runner, "run", side_effect=AssertionError("generated for nothing")):
+            self.assertEqual(self.send(self.host, room_key, yaml_for("Newt", "APQuest")).status_code, 200)
+            status = self.wait(room_id, room_key)
+        self.assertEqual(status["state"], "failed", status)
+        self.assertIn("Have Ann connect", status["error"])
+        self.assertTrue(status["available"])  # they can try again right away
+        with db_session:
+            self.assertEqual(Room[room_id].seed.multidata, before)
+            self.assertEqual(len(Room[room_id].seed.slots), 1)
+            # Ann connects, and her game gets its own items from the server
+            Room[room_id].multisave = pickle.dumps({"game_items_handling": [(0, 1, 0b111)]})
+        # the generator dropping every swap is no mix either
+        with patch.object(latejoin, "kept_spots", side_effect=lambda archive, picked: {slot: [] for slot in picked}):
+            self.assertEqual(self.send(self.host, room_key, yaml_for("Newt", "APQuest")).status_code, 200)
+            status = self.wait(room_id, room_key)
+        self.assertEqual(status["state"], "failed", status)
+        self.assertIn("no way to mix", status["error"])
+        self.assertEqual(self.send(self.host, room_key, yaml_for("Newt", "APQuest")).status_code, 200)
+        status = self.wait(room_id, room_key)
+        self.assertEqual(status["state"], "done", status)
+        self.assertGreater(status["summary"]["handed_over"], 0)
+
     def test_progression_may_go_to_later_spheres(self) -> None:
         from NetUtils import NetworkSlot, SlotType
         from WebHostLib.latejoin import CLOSED, LATER, OPEN, PROVEN, pick_spots, proven_spheres
