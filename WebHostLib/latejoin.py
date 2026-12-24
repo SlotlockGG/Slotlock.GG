@@ -884,7 +884,10 @@ def merge(room_data: dict[str, Any], join_data: dict[str, Any], picked: dict[int
     merged = dict(room_data)
     merged["locations"] = locations
     merged["slot_info"] = {**room_data["slot_info"], newcomer: info}
-    merged["connect_names"] = {**room_data["connect_names"], info.name: (0, newcomer)}
+    # Besides their name, the ones ROM games connect with (made by their world, and stored in the ROM)
+    merged["connect_names"] = {**{name: (0, newcomer) for name, slot in join_data["connect_names"].items()
+                                  if tuple(slot) == (0, newcomer)},
+                               **room_data["connect_names"], info.name: (0, newcomer)}
     merged["slot_data"] = {**room_data["slot_data"], newcomer: join_data["slot_data"][newcomer]}
     merged["er_hint_data"] = {**room_data.get("er_hint_data", {})}
     if newcomer in join_data.get("er_hint_data", {}):

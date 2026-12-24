@@ -216,6 +216,7 @@ class TestLateJoin(LobbyTestBase):
                         and spheres_of(swapped):
                     contents = swapped
             join = {"seed_name": "s", "slot_info": {**info, 3: NetworkSlot("N", "H", SlotType.player)},
+                    "connect_names": {"A": (0, 1), "B": (0, 2), "N": (0, 3), "rom of N": (0, 3), "rom of A": (0, 1)},
                     "slot_data": {3: {}}, "precollected_items": {}, "precollected_hints": {},
                     "minimum_versions": {"server": (0, 6, 0), "clients": {3: (0, 6, 0)}},
                     "spheres": spheres_of(contents), "locations": {1: {}, 2: {}, 3: {}}}
@@ -226,6 +227,7 @@ class TestLateJoin(LobbyTestBase):
                               if s == slot and (sphere < depth or (sphere == depth and rng.random() < 0.5))}
                        for slot in info}
             merged, _, _ = latejoin.merge(room, join, picked, checked, {1, 2}, 2)
+            self.assertEqual(merged["connect_names"], {"N": (0, 3), "rom of N": (0, 3)})  # the room has no others here
             before = Counter(item for spots in room["locations"].values() for item in spots.values())
             after = Counter(item for spots in merged["locations"].values() for item in spots.values())
             self.assertFalse(before - after, seed)
@@ -350,6 +352,29 @@ class TestLateJoin(LobbyTestBase):
         self.act(self.host, "POST", f"/api/rooms/{room_key}/late-join/dismiss")
         status = self.host.get(f"/api/rooms/{room_key}/late-join").get_json()
         self.assertEqual((status["state"], status["results"]), (None, []))
+
+    def test_a_rom_game_can_connect(self) -> None:
+        """ROM games connect with a name stored in the ROM instead of the slot's, which the room has to know."""
+        import base64
+        import pickle
+        from MultiServer import Context
+        from WebHostLib import latejoin
+        from WebHostLib.models import Room
+        room_id, room_key = self.make_room({"Ann": "Risk of Rain 2", "Bob": "Risk of Rain 2"})
+        with db_session:
+            Room[room_id].multisave = pickle.dumps({"game_items_handling": [(0, 1, 0b111), (0, 2, 0b111)]})
+        self.assertEqual(self.send(self.host, room_key, yaml_for("Kong", "Donkey Kong Toluca")).status_code, 200)
+        status = self.wait(room_id, room_key)
+        self.assertEqual(status["state"], "done", status)
+        with db_session:
+            seed = Room[room_id].seed
+            names = Context.decompress(seed.multidata)["connect_names"]
+            patch, = [slot.data for slot in seed.slots if slot.player_id == 3]
+        self.assertEqual({name: slot for name, slot in names.items() if slot[1] != 3}, {"Ann": (0, 1), "Bob": (0, 2)})
+        rom_name, = [name for name, slot in names.items() if tuple(slot) == (0, 3) and name != "Kong"]
+        self.assertIn("Kong", names)
+        with zipfile.ZipFile(io.BytesIO(patch)) as archive:
+            self.assertTrue(any(base64.b64decode(rom_name) in archive.read(name) for name in archive.namelist()))
 
     def test_kept_apworlds_stay_whole(self) -> None:
         """Changing the given file later doesn't change the kept copy, and giving it again repairs a damaged one."""
