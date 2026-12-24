@@ -71,6 +71,31 @@ class TestFiles(unittest.TestCase):
         with self.assertRaises(files.FileProblem):
             files.read_apworld(b"not a zip", "x.apworld")
 
+    def test_apworld_game_name(self) -> None:
+        """The manifest may be next to the world folder, and names read from the code may hold quotes."""
+        from WebHostLib.lobbies import files
+
+        def read(source: str, **manifests: dict) -> files.WorldInfo:
+            buffer = io.BytesIO()
+            with zipfile.ZipFile(buffer, "w") as archive:
+                archive.writestr("my_game/__init__.py", f"class W(World):\n    {source}\n")
+                for where, manifest in manifests.items():
+                    archive.writestr({"root": "", "inside": "my_game/"}[where] + "archipelago.json",
+                                     json.dumps(manifest))
+            return files.read_apworld(buffer.getvalue(), "my_game.apworld")
+
+        info = read("game = NAME", root={"game": "Nubby's Number Factory", "world_version": "1.0.0"})
+        self.assertEqual((info.game, info.version), ("Nubby's Number Factory", "1.0.0"))
+        info = read("game = NAME", root={"compatible_version": 7}, inside={"game": "Inside", "world_version": "2.0.0"})
+        self.assertEqual((info.game, info.version), ("Inside", "2.0.0"))
+        self.assertEqual(read("game = NAME", root={"game": "Root"}, inside={"game": "Inside"}).game, "Root")
+        for source, game in (('game = "Nubby\'s Number Factory"', "Nubby's Number Factory"),
+                             ("game: str = 'Nubby\\'s Number Factory'", "Nubby's Number Factory"),
+                             ("game: ClassVar[str] = 'The \"Best\" Game'", 'The "Best" Game'),
+                             ('game = "Plain"  # not "this"', "Plain")):
+            with self.subTest(source):
+                self.assertEqual(read(source).game, game)
+
     def test_manual_apworld_uses_game_json(self) -> None:
         from WebHostLib.lobbies import files
         buffer = io.BytesIO()

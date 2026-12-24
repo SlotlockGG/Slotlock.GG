@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import hashlib
 import io
 import json
@@ -123,14 +124,19 @@ def read_apworld(data: bytes, filename: str) -> WorldInfo:
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", module):
             raise FileProblem(f"{filename}'s world folder “{module}” isn't a valid Python name.")
         game, version = None, None
-        if f"{module}/archipelago.json" in names:
+        # The manifest can be next to the world folder too; the world loader looks there first
+        for manifest_name in ("archipelago.json", f"{module}/archipelago.json"):
+            if manifest_name not in names:
+                continue
             try:
-                manifest = json.loads(archive.read(f"{module}/archipelago.json"))
+                manifest = json.loads(archive.read(manifest_name))
             except ValueError:
-                manifest = {}
+                continue
             if isinstance(manifest, dict):
-                game = manifest.get("game") if isinstance(manifest.get("game"), str) else None
-                version = str(manifest["world_version"]) if manifest.get("world_version") else None
+                if not game and isinstance(manifest.get("game"), str):
+                    game = manifest["game"].strip()
+                if not version and manifest.get("world_version"):
+                    version = str(manifest["world_version"])
         if not game:
             game = _manual_game(archive, module, names)
         if not game:
@@ -141,7 +147,10 @@ def read_apworld(data: bytes, filename: str) -> WorldInfo:
     return WorldInfo(game=game.strip(), version=version, module=module, sha256=hashlib.sha256(data).hexdigest())
 
 
-_GAME_ASSIGNMENT = re.compile(r"""^\s+game\s*(?::\s*[\w\[\]."']+\s*)?=\s*["']([^"'\n]+)["']""", re.MULTILINE)
+# The name may hold the other kind of quote ("Nubby's Number Factory") or escaped ones
+_GAME_ASSIGNMENT = re.compile(
+    r"""^\s+game\s*(?::\s*[\w\[\]."']+\s*)?=\s*(?P<text>(?P<quote>["'])(?:\\.|(?!(?P=quote))[^\\\n])+(?P=quote))""",
+    re.MULTILINE)
 
 
 def _manual_game(archive: zipfile.ZipFile, module: str, names: list[str]) -> str | None:
@@ -170,7 +179,10 @@ def _game_from_source(archive: zipfile.ZipFile, module: str, names: list[str]) -
             continue
         match = _GAME_ASSIGNMENT.search(source)
         if match:
-            return match.group(1)
+            try:
+                return ast.literal_eval(match["text"])
+            except (SyntaxError, ValueError):
+                continue
     return None
 
 
