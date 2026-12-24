@@ -158,12 +158,11 @@ def _store(target: str, seed: int, meta: dict[str, Any], meta_yaml: str, yamls: 
     for module, path in world_files or []:
         sha256 = _sha256(path)
         stored = _world_path(sha256)
-        if not os.path.exists(stored):
+        # A copy of its own, so nothing done to the given file later changes it. One that got damaged is replaced.
+        if not os.path.exists(stored) or _sha256(stored) != sha256:
             os.makedirs(os.path.dirname(stored), exist_ok=True)
-            try:
-                os.link(path, stored)  # survives the lobby's own files being deleted
-            except OSError:
-                shutil.copyfile(path, stored)
+            shutil.copyfile(path, stored + ".partial")
+            os.replace(stored + ".partial", stored)
         worlds.append([module, sha256])
 
     partial = target + ".partial"

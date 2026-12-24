@@ -61,19 +61,21 @@
         {{ macros.list_patches_room(room, world_versions, room.owner == session["_id"], host_controls, slotlock_status) }}
         {% if late_join %}
             <details id="late-join" class="late-join">
-                <summary>Add a player to this game</summary>
+                <summary>Add players to this game</summary>
                 <p>
                     Someone wants in after the start? Upload their YAML (and the game's .apworld, if the site
-                    doesn't have it) and they get the next slot, with their own patch file below. Everything not
+                    doesn't have it) and they get the next slot, with their own patch file below. You can choose
+                    several YAMLs and APWorlds at once; the players are then added one after another. Everything not
                     found yet is shuffled as if they'd been there all along: their items, progression included, go
                     into the other worlds, and other players' items, progression included, into theirs. Progression
                     only goes where it can be reached, and excluded spots keep getting only filler. Nobody gets
                     disconnected.
                 </p>
                 <form id="late-join-form">
-                    <label>YAML <input type="file" id="late-join-yaml" name="yaml" accept=".yaml,.yml,.txt"></label>
-                    <label>APWorld <small>(optional)</small>
-                        <input type="file" id="late-join-apworld" name="apworld" accept=".apworld"></label>
+                    <label>YAMLs
+                        <input type="file" id="late-join-yaml" name="yaml" accept=".yaml,.yml,.txt" multiple></label>
+                    <label>APWorlds <small>(optional)</small>
+                        <input type="file" id="late-join-apworld" name="apworld" accept=".apworld" multiple></label>
                     <label class="late-join-check">
                         <input type="checkbox" id="late-join-local" name="move_local">
                         Also move items in games that hand out their own items themselves
@@ -84,9 +86,11 @@
                         game first. Moving them anyway can make such a game hand out the old item as well, or not at
                         all.
                     </p>
-                    <button type="submit" id="late-join-submit">Add player</button>
+                    <button type="submit" id="late-join-submit">Add players</button>
                 </form>
+                <ul id="late-join-results" class="late-join-results" hidden></ul>
                 <p id="late-join-status" role="status"></p>
+                <p id="late-join-waiting" class="late-join-note" hidden></p>
             </details>
             <script>
               (() => {
@@ -97,9 +101,29 @@
                 const button = document.getElementById('late-join-submit');
                 let timer = null;
                 let wasBusy = false;
+                if (sessionStorage.getItem('late-join-open')) {
+                  sessionStorage.removeItem('late-join-open');
+                  box.open = true;
+                }
+
+                const results = document.getElementById('late-join-results');
+                const waitingLine = document.getElementById('late-join-waiting');
+                const maxUpload = {{ config["MAX_CONTENT_LENGTH"] or 0 }};
+
+                function outcome(player) {
+                  if (player.state === 'failed') return `Couldn't add ${player.name}: ${player.error}`;
+                  const s = player.summary || {};
+                  const parts = [`${player.name} joined as slot ${player.slot}.`,
+                    `${s.handed_over || 0} of their items now sit in other worlds ` +
+                    `(${s.progression_out || 0} progression), and ${s.received || 0} of other players' items ` +
+                    `sit in theirs (${s.progression_in || 0} progression).`];
+                  if (s.kept) parts.push(`${s.kept} spots were checked meanwhile and kept their items.`);
+                  if (s.starting_items) parts.push(`${s.starting_items} of their items became starting items.`);
+                  return parts.join(' ');
+                }
 
                 function show(status) {
-                  const busy = ['queued', 'generating', 'joining', 'stopping', 'restarting'].includes(status.state);
+                  const busy = status.busy;
                   button.disabled = busy || !!status.problem;
                   line.classList.toggle('late-join-error', status.state === 'failed' || !!status.problem);
                   if (status.problem && !busy) {
@@ -114,29 +138,40 @@
                   } else if (status.state === 'restarting') {
                     line.textContent = status.error ? `Couldn't add ${status.name}: ${status.error} Restarting the room…`
                                                     : `${status.name} is in. Restarting the room…`;
-                  } else if (status.state === 'done') {
-                    const s = status.summary || {};
-                    const parts = [`${status.name} joined as slot ${status.slot}.`,
-                      `${s.handed_over || 0} of their items now sit in other worlds ` +
-                      `(${s.progression_out || 0} progression), and ${s.received || 0} of other players' items ` +
-                      `sit in theirs (${s.progression_in || 0} progression).`];
-                    if (s.kept) parts.push(`${s.kept} spots were checked meanwhile and kept their items.`);
-                    if (s.starting_items) parts.push(`${s.starting_items} of their items became starting items.`);
-                    line.textContent = parts.join(' ');
-                  } else if (status.state === 'failed') {
-                    line.textContent = `Couldn't add ${status.name}: ${status.error}`;
+                  } else if (status.state === 'done' || status.state === 'failed') {
+                    line.textContent = outcome(status);
                   } else {
                     line.textContent = '';
                   }
+                  results.replaceChildren(...status.results.map((player) => {
+                    const item = document.createElement('li');
+                    item.textContent = outcome(player);
+                    item.classList.toggle('late-join-error', player.state === 'failed');
+                    return item;
+                  }));
+                  results.hidden = !status.results.length;
+                  waitingLine.textContent = `Up next: ${status.waiting.map((player) => player.name).join(', ')}`;
+                  waitingLine.hidden = !status.waiting.length;
                   if (busy) {
                     box.open = true;
                     wasBusy = true;
                     clearTimeout(timer);
                     timer = setTimeout(refresh, 3000);
-                  } else if (wasBusy && status.state === 'done') {
+                  } else if (wasBusy) {
                     wasBusy = false;
-                    setTimeout(() => window.location.reload(), 2500);  // shows the new slot
+                    if ([...status.results, status].some((player) => player.state === 'done')) {
+                      setTimeout(() => {  // shows the new slots, and still how it went
+                        sessionStorage.setItem('late-join-open', '1');
+                        window.location.reload();
+                      }, 2500);
+                    }
                   }
+                }
+
+                function problem(text) {
+                  line.classList.add('late-join-error');
+                  line.textContent = text;
+                  button.disabled = false;
                 }
 
                 async function refresh() {
@@ -151,27 +186,32 @@
 
                 form.addEventListener('submit', async (event) => {
                   event.preventDefault();
-                  const file = document.getElementById('late-join-yaml').files[0];
-                  if (!file) {
-                    line.textContent = 'Choose the new player\'s YAML first.';
-                    return;
+                  const files = [...document.getElementById('late-join-yaml').files];
+                  const worlds = [...document.getElementById('late-join-apworld').files];
+                  if (!files.length) return problem('Choose the new players\' YAMLs first.');
+                  const size = [...files, ...worlds].reduce((total, file) => total + file.size, 0);
+                  if (maxUpload && size > maxUpload - 65536) {
+                    return problem(`These files are too big to send together (at most ${maxUpload >> 20} MB). ` +
+                                   'Add the players in smaller groups.');
                   }
-                  if (!window.confirm('Add this player? Their items get shuffled into everyone\'s unchecked spots.')) return;
+                  if (!window.confirm(files.length > 1
+                    ? `Add the players in these ${files.length} YAMLs? ` +
+                      'Their items get shuffled into everyone\'s unchecked spots.'
+                    : 'Add this player? Their items get shuffled into everyone\'s unchecked spots.')) return;
                   const body = new FormData();
-                  body.append('yaml', file);
-                  const world = document.getElementById('late-join-apworld').files[0];
-                  if (world) body.append('apworld', world);
+                  for (const file of files) body.append('yaml', file);
+                  for (const world of worlds) body.append('apworld', world);
                   if (document.getElementById('late-join-local').checked) body.append('move_local', '1');
                   button.disabled = true;
-                  const response = await fetch(api, {method: 'POST', body, credentials: 'same-origin',
-                                                     headers: {'X-Lobby': '1'}});
-                  const answer = await response.json();
-                  if (!response.ok) {
-                    line.classList.add('late-join-error');
-                    line.textContent = answer.error || 'That didn\'t work.';
-                    button.disabled = false;
-                    return;
+                  let response, answer;
+                  try {
+                    response = await fetch(api, {method: 'POST', body, credentials: 'same-origin',
+                                                 headers: {'X-Lobby': '1'}});
+                    answer = await response.json();
+                  } catch (error) {
+                    return problem('The upload didn\'t work. Try again.');
                   }
+                  if (!response.ok) return problem(answer.error || 'That didn\'t work.');
                   show(answer);
                 });
 

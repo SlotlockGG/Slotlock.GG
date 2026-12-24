@@ -252,6 +252,130 @@ class TestLateJoin(LobbyTestBase):
         saved = [list(entry) for entry in [[0, 1, 0b111], [0, 2, 0b001]]]
         self.assertEqual(own_items_from_server({"game_items_handling": saved}), {1})
 
+    def send_all(self, room_key: str, yamls: dict[str, str], worlds: dict[str, bytes]):
+        return self.host.post(f"/api/rooms/{room_key}/late-join", headers=HEADERS, content_type="multipart/form-data",
+                              data={"yaml": [(io.BytesIO(text.encode()), name) for name, text in yamls.items()],
+                                    "apworld": [(io.BytesIO(data), name) for name, data in worlds.items()]})
+
+    @staticmethod
+    def apworld_of(module: str) -> bytes:
+        """A bundled world as an uploaded APWorld."""
+        from Utils import local_path
+        root, output = local_path("worlds"), io.BytesIO()
+        with zipfile.ZipFile(output, "w") as archive:
+            for path, folders, names in os.walk(os.path.join(root, module)):
+                folders[:] = [name for name in folders if name not in ("__pycache__", "test", "docs")]
+                for name in names:
+                    full = os.path.join(path, name)
+                    archive.write(full, os.path.relpath(full, root).replace(os.sep, "/"))
+        return output.getvalue()
+
+    def test_several_players_at_once(self) -> None:
+        """They join one after another, each with their own APWorld, and one that fails doesn't stop the rest."""
+        import hashlib
+        import pickle
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from MultiServer import Context
+        from WebHostLib import latejoin
+        from WebHostLib.lobbies import logic, runner
+        from WebHostLib.models import Room
+        room_id, room_key = self.make_room({"Ann": "Risk of Rain 2", "Bob": "Risk of Rain 2"})
+        with db_session:
+            Room[room_id].multisave = pickle.dumps({"game_items_handling": [(0, 1, 0b111), (0, 2, 0b111)]})
+        quest, finder = self.apworld_of("apquest"), self.apworld_of("checksfinder")
+
+        # every problem is told at once, and nobody is queued
+        error = self.send_all(room_key, {"a.yaml": yaml_for("ann", "APQuest"), "b.yaml": yaml_for("New", "Nope"),
+                                         "c.yaml": yaml_for("Newt", "APQuest"), "d.yaml": yaml_for("newt", "APQuest")},
+                              {}).get_json()["error"]
+        self.assertIn("a.yaml: Someone in the room is already called ann", error)
+        self.assertIn("b.yaml: The site doesn't have Nope", error)
+        self.assertIn("d.yaml: More than one of the new players is called newt", error)
+        self.assertNotIn("c.yaml", error)
+        error = self.send_all(room_key, {"a.yaml": yaml_for("Newt", "APQuest")},
+                              {"q.apworld": quest, "q2.apworld": quest, "f.apworld": finder}).get_json()["error"]
+        self.assertIn("q.apworld and q2.apworld are both for APQuest", error)
+        self.assertIn("f.apworld is for ChecksFinder, which none of the YAMLs play", error)
+        many = {f"{index}.yaml": yaml_for(f"P{index}", "APQuest") for index in range(latejoin.MAX_PLAYERS + 1)}
+        self.assertIn("At most", self.send_all(room_key, many, {}).get_json()["error"])
+        self.assertIsNone(latejoin.read_state(room_id))
+
+        both = yaml_for("Newt", "APQuest") + "---\n" + yaml_for("Broken", "APQuest")  # one file can hold several
+        response = self.send_all(room_key, {"two.yaml": both, "zoe.yaml": yaml_for("Zoe", "ChecksFinder")},
+                                 {"apquest.apworld": quest, "checksfinder.apworld": finder})
+        status = response.get_json()
+        self.assertEqual(response.status_code, 200, status)
+        self.assertEqual((status["name"], [player["name"] for player in status["waiting"]]),
+                         ("Newt", ["Broken", "Zoe"]))
+        self.assertIn("Newt and 2 more are still being added",
+                      self.send(self.host, room_key, yaml_for("Other", "APQuest")).get_json()["error"])
+
+        class Inline:  # the test database lives in this thread's connection
+            def __init__(self, target, args, **_) -> None:
+                self.start = lambda: target(*args)
+
+        def run(config, job):
+            if b"Broken" in job.yamls["99999-player.yaml"]:
+                return runner.Result(False, None, "It broke")
+            return real_run(config, job)
+        real_run = runner.run
+        seen = []
+        with patch.object(latejoin, "threading", SimpleNamespace(Thread=Inline)), \
+                patch.object(runner, "run", side_effect=run):
+            for _ in range(6):
+                latejoin.tick()
+                status = self.host.get(f"/api/rooms/{room_key}/late-join").get_json()
+                seen.append((status["name"], status["busy"]))
+        self.assertEqual(seen[:3], [("Newt", True), ("Broken", True), ("Zoe", False)], status)
+        self.assertEqual(seen[3:], [("Zoe", False)] * 3)
+        self.assertEqual([(player["name"], player["state"], player["slot"]) for player in status["results"]],
+                         [("Newt", "done", 3), ("Broken", "failed", None)], status)
+        self.assertEqual((status["state"], status["slot"], status["waiting"]), ("done", 4, []), status)
+        with db_session:
+            room = Room[room_id]
+            data, seed_id = Context.decompress(room.seed.multidata), room.seed.id
+            self.assertEqual(len(room.seed.slots), 4)
+        self.assertEqual({info.name: info.game for info in data["slot_info"].values()},
+                         {"Ann": "Risk of Rain 2", "Bob": "Risk of Rain 2", "Newt": "APQuest", "Zoe": "ChecksFinder"})
+
+        # the logic tracker's copies of both APWorlds are whole
+        for slot, content in ((3, quest), (4, finder)):
+            with open(os.path.join(logic.join_folder(seed_id, slot), logic.INPUTS), encoding="utf-8") as file:
+                (_, sha256), = json.load(file)["worlds"]
+            self.assertEqual(sha256, hashlib.sha256(content).hexdigest())
+            with open(logic._world_path(sha256), "rb") as file:
+                self.assertEqual(file.read(), content)
+
+        self.act(self.host, "POST", f"/api/rooms/{room_key}/late-join/dismiss")
+        status = self.host.get(f"/api/rooms/{room_key}/late-join").get_json()
+        self.assertEqual((status["state"], status["results"]), (None, []))
+
+    def test_kept_apworlds_stay_whole(self) -> None:
+        """Changing the given file later doesn't change the kept copy, and giving it again repairs a damaged one."""
+        import hashlib
+        from WebHostLib.lobbies import logic
+        given = os.path.join(tempfile.mkdtemp(prefix="latejoin-world-"), "world.apworld")
+        kept = logic._world_path(hashlib.sha256(b"first").hexdigest())
+
+        def store() -> None:
+            with open(given, "wb") as file:
+                file.write(b"first")
+            logic.save_join_inputs(uuid4(), 3, name="Newt", game="Game", seed=1, seed_name="s", meta={}, yamls={},
+                                   world_files=[("game", given)], replaced_games=set())
+
+        def content() -> bytes:
+            with open(kept, "rb") as file:
+                return file.read()
+        store()
+        with open(given, "wb") as file:
+            file.write(b"second")
+        self.assertEqual(content(), b"first")
+        with open(kept, "wb") as file:
+            file.write(b"damaged")
+        store()
+        self.assertEqual(content(), b"first")
+
     def test_adding_a_player(self) -> None:
         from MultiServer import Context
         from WebHostLib import latejoin
@@ -266,8 +390,8 @@ class TestLateJoin(LobbyTestBase):
         self.assertEqual(self.send(self.host, room_key, yaml_for("Newt", "Risk of Rain 2"), headers={}).status_code,
                          400)
         self.assertIn("already called", self.send(self.host, room_key, yaml_for("ann", "APQuest")).get_json()["error"])
-        two = yaml_for("Newt", "APQuest") + "---\n" + yaml_for("Newt2", "APQuest")
-        self.assertIn("exactly one", self.send(self.host, room_key, two).get_json()["error"])
+        many = yaml_for("Newt", "APQuest") + "quantity: 2\n"
+        self.assertIn("quantity", self.send(self.host, room_key, many).get_json()["error"])
         self.assertIn("doesn't have", self.send(self.host, room_key, yaml_for("Newt", "Nope")).get_json()["error"])
         self.assertIn("can't be added", self.send(self.host, room_key, yaml_for("Newt", latejoin.GAME)).get_json()["error"])
         world = io.BytesIO()
@@ -277,10 +401,11 @@ class TestLateJoin(LobbyTestBase):
         answer = self.host.post(f"/api/rooms/{room_key}/late-join", headers=HEADERS, content_type="multipart/form-data",
                                 data={"yaml": (io.BytesIO(yaml_for("Newt", "Nope").encode()), "new.yaml"),
                                       "apworld": (io.BytesIO(world.getvalue()), "other_game.apworld")}).get_json()
-        self.assertIn("the APWorld is for Other Game", answer["error"])
+        self.assertIn("doesn't have Nope", answer["error"])
+        self.assertIsNone(latejoin.read_state(room_id))  # nobody was queued
         page = self.host.get(f"/room/{room_key}").get_data(as_text=True)
-        self.assertIn("Add a player to this game", page)
-        self.assertNotIn("Add a player to this game", self.player.get(f"/room/{room_key}").get_data(as_text=True))
+        self.assertIn("Add players to this game", page)
+        self.assertNotIn("Add players to this game", self.player.get(f"/room/{room_key}").get_data(as_text=True))
 
         response = self.send(self.host, room_key, yaml_for("Newt", "Risk of Rain 2"))
         self.assertEqual(response.status_code, 200, response.get_json())

@@ -1,4 +1,4 @@
-"""Late join: the host adds a player to a game that is already being played.
+"""Late join: the host adds players to a game that is already being played.
 
 A finished generation can't be rolled again, so the newcomer's world is generated on its own and joined to the room,
 shuffled in as if they had been there from the start:
@@ -20,8 +20,10 @@ shuffled in as if they had been there from the start:
    messages, so it sees every check and nobody gets disconnected; the seed's multidata gets the new slot and the seed
    its patch file. If the room can't, it's stopped, merged and started again instead (players reconnect).
 
-Kept per room, next to the logic tracker's files: latejoin/<room id>/ with state.json, the YAML (and APWorld), the
-generated zip and the original multidata (original.archipelago, written once, before the first change).
+Several players sent together go through this one after another, so each is shuffled with the ones before too.
+
+Kept per room, next to the logic tracker's files: latejoin/<room id>/ with state.json, uploads/ (the YAMLs and APWorlds
+of the last request), the generated zip and the original multidata (original.archipelago, written once, before the first change).
 """
 from __future__ import annotations
 
@@ -31,13 +33,14 @@ import logging
 import os
 import pickle
 import random
+import shutil
 import threading
 import zipfile
 import zlib
 from collections import Counter
 from datetime import timedelta
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import yaml
 from flask import abort, jsonify, request, session
@@ -54,7 +57,8 @@ SPOT_BASE = 9_160_000  # worlds/late_join: BASE_ID
 GIFT_BASE = 9_165_000  # worlds/late_join: GIFT_BASE
 MAX_SPOTS_PER_SLOT = 5000  # worlds/late_join: MAX_SPOTS
 MAX_SPOTS = 3000  # across the room, to keep the generation quick
-MAX_YAML_BYTES = 256 * 1024
+MAX_YAML_BYTES = 256 * 1024  # one player
+MAX_YAMLS_BYTES = 512 * 1024  # one file, which may hold several (lobbies/files.py: MAX_YAML_BYTES)
 RESTART_WAIT = timedelta(minutes=3)
 
 QUEUED, GENERATING, JOINING, STOPPING, RESTARTING, DONE, FAILED = \
@@ -63,7 +67,9 @@ BUSY = (QUEUED, GENERATING, JOINING, STOPPING, RESTARTING)
 JOIN_WAIT = timedelta(minutes=1)  # for a running room to take the newcomer in, before restarting it instead
 CLOSED, OPEN, EXCLUDED, LATER = 0, 1, 2, 3  # worlds/late_join
 PROVEN = "late_join_spheres"  # in a room's multidata after a join: how many of its spheres are proven
-WORLD_FILE = "world.apworld"
+UPLOADS = "uploads"
+OLD_YAML, OLD_WORLD = "player.yaml", "world.apworld"  # where they were before several could be sent
+MAX_PLAYERS = 20  # per request
 
 _lock = threading.Lock()
 _working: set[UUID] = set()
@@ -129,19 +135,26 @@ def _save(room: Room) -> dict[str, Any]:
 
 # What the host sends
 
+def is_busy(state: dict[str, Any] | None) -> bool:
+    return bool(state) and (state.get("state") in BUSY or bool(state.get("queue")))
+
+
 def problem_with_room(room: Room) -> str | None:
     if not enabled():
         return "Adding players needs the site's generator, which is off here."
     if len(room.seed.rooms) > 1:
         return "This game has more than one room, so a player can't be added to just this one."
     state = read_state(room.id)
-    if state and state.get("state") in BUSY:
-        return f"{state.get('name')} is still being added."
+    if is_busy(state):
+        waiting = len(state.get("queue") or [])
+        others = f" and {waiting} more" if waiting else ""
+        return f"{state.get('name')}{others} {'are' if waiting else 'is'} still being added."
     return None
 
 
-def check_yaml(content: bytes, multidata: dict[str, Any], custom_game: str | None = None) -> tuple[str, str] | str:
-    """Returns (name, game), or what's wrong with the YAML."""
+def check_yaml(content: bytes, taken: set[str], custom_games: set[str] | frozenset[str] = frozenset()) \
+        -> tuple[str, str] | str:
+    """Returns (name, game), or what's wrong with the YAML. `taken` are the names in use, casefolded."""
     from worlds.AutoWorld import AutoWorldRegister
     if len(content) > MAX_YAML_BYTES:
         return "That YAML is too big."
@@ -150,10 +163,14 @@ def check_yaml(content: bytes, multidata: dict[str, Any], custom_game: str | Non
     except (UnicodeDecodeError, yaml.YAMLError) as error:
         return f"That YAML can't be read: {error}"
     if len(documents) != 1 or not isinstance(documents[0], dict):
-        return "The YAML must hold exactly one player."
+        return "That isn't a player YAML."
     player = documents[0]
-    if int(player.get("quantity", 1) or 1) != 1:
-        return "The YAML must hold exactly one player (no quantity)."
+    try:
+        quantity = int(player.get("quantity", 1) or 1)
+    except (TypeError, ValueError):
+        quantity = 0
+    if quantity != 1:
+        return "A quantity can't be used here. Give every player their own YAML."
     name, game = player.get("name"), player.get("game")
     if isinstance(game, dict):
         weighted = [key for key, weight in game.items() if weight]
@@ -162,52 +179,111 @@ def check_yaml(content: bytes, multidata: dict[str, Any], custom_game: str | Non
         return "Pick a single game in the YAML; a random game can't be added later."
     if game in (GAME, "Archipelago"):
         return f"{game} can't be added."
-    if game != custom_game and (game not in AutoWorldRegister.world_types or
-                                getattr(AutoWorldRegister.world_types[game], "hidden", False)):
-        if custom_game:
-            return f"The YAML is for {game}, but the APWorld is for {custom_game}."
+    if game not in custom_games and (game not in AutoWorldRegister.world_types or
+                                     getattr(AutoWorldRegister.world_types[game], "hidden", False)):
         return f"The site doesn't have {game}. Add its .apworld too."
     if not isinstance(name, str) or not name.strip():
         return "The YAML needs a name."
     name = name.strip()
     if "{" in name or len(name) > 16:
         return "The name must be at most 16 characters, with no {placeholders}."
-    taken = {info.name.casefold() for info in multidata["slot_info"].values()}
     if name.casefold() in taken:
         return f"Someone in the room is already called {name}."
     return name, game
 
 
-def request_join(room: Room, content: bytes, world: tuple[bytes, str] | None = None,
-                 move_local: bool = False) -> str | None:
-    """Queues a newcomer, with an APWorld for a game the site doesn't have (or another version of one) if given.
-    Returns what's wrong, if something is."""
+def split_yaml(content: bytes, filename: str) -> list[tuple[str, bytes]]:
+    """A YAML file's players, as (what to call it in a message, its own YAML)."""
+    from .lobbies.files import FileProblem, read_yamls
+    try:
+        players = read_yamls(content, filename)
+    except FileProblem:
+        return [(filename, content)]  # check_yaml says what's wrong with it
+    if len(players) == 1:
+        return [(filename, content)]
+    return [(f"{filename} ({player.name})", player.content) for player in players]
+
+
+def request_joins(room: Room, yamls: list[tuple[str, bytes]], worlds: list[tuple[str, bytes]] = (),
+                  move_local: bool = False) -> str | None:
+    """Queues newcomers, given as (file name, content), with the APWorlds of games the site doesn't have (or other
+    versions of ones it has). They join one after another, so each is mixed with the ones before, and one that can't
+    be added doesn't hold up the rest. Returns what's wrong, if something is; then nobody is queued."""
     from .lobbies.files import FileProblem, read_apworld
     problem = problem_with_room(room)
     if problem:
         return problem
-    info = None
-    if world is not None:
+    problems: list[str] = []
+    custom: dict[str, tuple[str, str, bytes]] = {}  # game: (file name, module, content)
+    for filename, content in worlds:
         try:
-            info = read_apworld(*world)
+            info = read_apworld(content, filename)
         except FileProblem as error:
-            return str(error)
-    checked = check_yaml(content, _decompress(room.seed.multidata), info.game if info else None)
-    if isinstance(checked, str):
-        return checked
-    name, game = checked
-    os.makedirs(folder(room.id), exist_ok=True)
-    with open(os.path.join(folder(room.id), "player.yaml"), "wb") as file:
-        file.write(content)
-    world_path = os.path.join(folder(room.id), WORLD_FILE)
-    if info:
-        with open(world_path, "wb") as file:
-            file.write(world[0])
-    elif os.path.exists(world_path):
-        os.remove(world_path)
-    _write_state(room.id, {"state": QUEUED, "name": name, "game": game, "requested": utcnow().isoformat(),
-                           "world_module": info.module if info else None, "move_local": bool(move_local)})
+            problems.append(str(error))
+            continue
+        if info.game in custom:
+            problems.append(f"{custom[info.game][0]} and {filename} are both for {info.game}. Keep one of them.")
+            continue
+        custom[info.game] = (filename, info.module, content)
+    players = [player for filename, content in yamls for player in split_yaml(content, filename)]
+    if not players:
+        return "Choose the new players' YAMLs."
+    if len(players) > MAX_PLAYERS:
+        return f"At most {MAX_PLAYERS} players can be added at a time."
+    room_names = {info.name.casefold() for info in _decompress(room.seed.multidata)["slot_info"].values()}
+    new_names: set[str] = set()
+    checked_players: list[tuple[str, str, bytes]] = []
+    for label, content in players:
+        checked = check_yaml(content, room_names, set(custom))
+        if not isinstance(checked, str) and checked[0].casefold() in new_names:
+            checked = f"More than one of the new players is called {checked[0]}."
+        if isinstance(checked, str):
+            problems.append(f"{label}: {checked}" if len(players) > 1 else checked)
+            continue
+        new_names.add(checked[0].casefold())
+        checked_players.append((*checked, content))
+    if len(checked_players) == len(players):
+        played = {game for _, game, _ in checked_players}
+        problems += [f"{filename} is for {game}, which none of the YAMLs play."
+                     for game, (filename, _, _) in custom.items() if game not in played]
+    if problems:
+        return "\n".join(problems)
+
+    # Every upload gets files of its own: nothing that was handed on before is ever written to again
+    uploads = os.path.join(folder(room.id), UPLOADS)
+    shutil.rmtree(uploads, ignore_errors=True)
+    for name in (OLD_YAML, OLD_WORLD):
+        if os.path.exists(os.path.join(folder(room.id), name)):
+            os.remove(os.path.join(folder(room.id), name))
+    batch = f"{UPLOADS}/{uuid4().hex}"
+    os.makedirs(os.path.join(folder(room.id), batch))
+
+    def keep(name: str, content: bytes) -> str:
+        with open(os.path.join(folder(room.id), batch, name), "xb") as file:
+            file.write(content)
+        return f"{batch}/{name}"
+
+    world_paths = {game: keep(f"{index}.apworld", content)
+                   for index, (game, (_, _, content)) in enumerate(custom.items())}
+    queue = [{"name": name, "game": game, "yaml": keep(f"{index}.yaml", content),
+              "world_module": custom[game][1] if game in custom else None, "world": world_paths.get(game)}
+             for index, (name, game, content) in enumerate(checked_players)]
+    _write_state(room.id, {**queue[0], "state": QUEUED, "requested": utcnow().isoformat(),
+                           "move_local": bool(move_local), "queue": queue[1:], "results": []})
     return None
+
+
+def _result(state: dict[str, Any]) -> dict[str, Any]:
+    return {key: state.get(key) for key in ("name", "game", "state", "slot", "summary", "error")}
+
+
+def _next_player(room_id: UUID, state: dict[str, Any]) -> dict[str, Any]:
+    """Once a newcomer is in (or couldn't be added), it's the next one's turn. They start with a clean state."""
+    fresh = {**state["queue"][0], "state": QUEUED, "requested": utcnow().isoformat(),
+             "move_local": state.get("move_local", False), "queue": state["queue"][1:],
+             "results": [*state.get("results", []), _result(state)]}
+    _write_state(room_id, fresh)
+    return fresh
 
 
 # Picking the spots to hand over
@@ -435,6 +511,11 @@ def tick() -> None:
         state = read_state(room_id)
         if not state:
             continue
+        if state.get("state") in (DONE, FAILED) and state.get("queue"):
+            with _lock:
+                if room_id in _working:
+                    continue
+            state = _next_player(room_id, state)
         if state.get("state") == QUEUED:
             with _lock:
                 if room_id in _working:
@@ -485,12 +566,15 @@ def _generate(room_id: UUID) -> None:
         if room is None:
             _update(room_id, state=FAILED, error="The room is gone.")
             return
+        if len(room.seed.rooms) > 1:  # made since this was asked for
+            _update(room_id, state=FAILED, error=problem_with_room(room))
+            return
         multidata = _decompress(room.seed.multidata)
         save = _save(room)
     _refresh_tracker(room_id)
     with db_session:
         open_spots, excluded, locked = open_spots_of(Room[room_id])
-    with open(os.path.join(folder(room_id), "player.yaml"), "rb") as file:
+    with open(os.path.join(folder(room_id), state.get("yaml", OLD_YAML)), "rb") as file:
         player_yaml = file.read()
     own = movable_own(multidata, save, state.get("move_local", False))
     spheres = proven_spheres(multidata, _first_slots(room_id, multidata))
@@ -504,7 +588,7 @@ def _generate(room_id: UUID) -> None:
     world_files, replaced = [], set()
     if state.get("world_module"):
         from .lobbies.service import site_has_game
-        world_files = [(state["world_module"], os.path.join(folder(room_id), WORLD_FILE))]
+        world_files = [(state["world_module"], os.path.join(folder(room_id), state.get("world", OLD_WORLD)))]
         replaced = {state["game"]} if site_has_game(state["game"]) else set()
     from BaseClasses import get_seed
     seed = get_seed()  # a known seed lets the logic tracker replay the generation for the newcomer
@@ -1095,8 +1179,9 @@ def _wake(room_id: UUID, state: dict[str, Any]) -> None:
 def status(room: Room) -> dict[str, Any]:
     state = read_state(room.id) or {}
     return {
-        "available": problem_with_room(room) is None or state.get("state") in BUSY,
-        "problem": problem_with_room(room) if state.get("state") not in BUSY else None,
+        "available": problem_with_room(room) is None or is_busy(state),
+        "problem": problem_with_room(room) if not is_busy(state) else None,
+        "busy": is_busy(state),
         "state": state.get("state"),
         "name": state.get("name"),
         "game": state.get("game"),
@@ -1104,6 +1189,8 @@ def status(room: Room) -> dict[str, Any]:
         "step": state.get("step"),
         "slot": state.get("slot"),
         "summary": state.get("summary"),
+        "results": state.get("results") or [],  # the ones sent along who had their turn already
+        "waiting": [{"name": player["name"], "game": player["game"]} for player in state.get("queue") or []],
     }
 
 
@@ -1124,14 +1211,16 @@ def api_late_join(room_id: UUID) -> Any:
     if request.headers.get("X-Lobby") != "1":  # only the page's own script, not a form on another site
         return jsonify(error="Missing X-Lobby header."), 400
     room = _host_room(room_id)
-    upload = request.files.get("yaml")
-    if upload is None:
-        return jsonify(error="Choose the new player's YAML."), 400
+    uploads = [upload for upload in request.files.getlist("yaml") if upload.filename]
+    if not uploads:
+        return jsonify(error="Choose the new players' YAMLs."), 400
+    if len(uploads) > MAX_PLAYERS:
+        return jsonify(error=f"At most {MAX_PLAYERS} players can be added at a time."), 400
     from .lobbies.files import MAX_APWORLD_BYTES
-    world = request.files.get("apworld")
-    world = (world.read(MAX_APWORLD_BYTES + 1), world.filename or "") if world and world.filename else None
-    problem = request_join(room, upload.read(MAX_YAML_BYTES + 1), world,
-                           request.form.get("move_local") in ("1", "true", "on"))
+    worlds = [(upload.filename, upload.read(MAX_APWORLD_BYTES + 1))
+              for upload in request.files.getlist("apworld") if upload.filename]
+    yamls = [(upload.filename, upload.read(MAX_YAMLS_BYTES + 1)) for upload in uploads]
+    problem = request_joins(room, yamls, worlds, request.form.get("move_local") in ("1", "true", "on"))
     if problem:
         return jsonify(error=problem), 400
     return jsonify(status(room))
@@ -1143,6 +1232,6 @@ def api_late_join_dismiss(room_id: UUID) -> Any:
         return jsonify(error="Missing X-Lobby header."), 400
     room = _host_room(room_id)
     state = read_state(room.id)
-    if state and state.get("state") in (DONE, FAILED):
-        _update(room.id, state=None)
+    if state and not is_busy(state):
+        _write_state(room.id, {})
     return jsonify(status(room))

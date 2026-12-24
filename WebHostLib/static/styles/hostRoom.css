@@ -162,6 +162,15 @@
     opacity: 0.8;
 }
 
+#host-room .late-join-results{
+    margin: 0.75rem 0 0;
+    padding-left: 1.2rem;
+}
+
+#host-room .late-join-results li{
+    margin-bottom: 0.35rem;
+}
+
 #host-room .late-join-error{
     color: #E8A0A0;
     white-space: pre-wrap;
