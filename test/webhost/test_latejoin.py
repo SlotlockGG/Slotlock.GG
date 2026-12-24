@@ -182,15 +182,19 @@ class TestLateJoin(LobbyTestBase):
                     "spheres": [{slot: {slot * 100 + n for n in range(count) if n // 3 == sphere} for slot in info}
                                 for sphere in range(5) if sphere < 4]}
             spheres = latejoin.proven_spheres(room, 2)
-            picked = latejoin.pick_spots(room, {}, rng, 100, {}, {1: set(), 2: set()}, {1, 2}, spheres=spheres)
-            stage = {(slot, latejoin.SPOT_BASE + index): spheres.get((slot, location))
-                     for slot, spots in picked.items() for index, (location, _) in enumerate(spots)}
+            # in a game under way, spots of later spheres are often reachable already
+            reachable = {slot: {slot * 100 + n for n in range(count) if seed % 2 and rng.random() < 0.4} for slot in info}
+            picked = latejoin.pick_spots(room, {}, rng, 100, reachable, {1: set(), 2: set()}, {1, 2}, spheres=spheres)
+            sphere_of = {(slot, latejoin.SPOT_BASE + index): spheres.get((slot, location))
+                         for slot, spots in picked.items() for index, (location, _) in enumerate(spots)}
+            stage = {(slot, latejoin.SPOT_BASE + index): 0 if kind == latejoin.OPEN else spheres.get((slot, location))
+                     for slot, spots in picked.items() for index, (location, kind) in enumerate(spots)}
             # a stand-in generation: items swapped around with the newcomer's as its rules allow
             places = [*stage, *((3, 300 + n) for n in range(count))]
             contents = {(slot, latejoin.SPOT_BASE + index):
                         (latejoin.GIFT_BASE + index, slot, room["locations"][slot][location][2])
                         for slot, spots in picked.items() for index, (location, _) in enumerate(spots)}
-            source = {contents[where][:2]: stage[where] for where in contents}
+            source = {contents[where][:2]: sphere_of[where] for where in contents}
             contents.update({(3, 300 + n): (3000 + n, 3, int(n < 6)) for n in range(count)})
 
             def spheres_of(contents):
@@ -224,7 +228,8 @@ class TestLateJoin(LobbyTestBase):
                 join["locations"][slot][address] = content
             depth = rng.randrange(3)  # reachable checks: the first spheres, and some of the next
             checked = {slot: {location for (s, location), sphere in spheres.items()
-                              if s == slot and (sphere < depth or (sphere == depth and rng.random() < 0.5))}
+                              if s == slot and (sphere < depth or (sphere == depth and rng.random() < 0.5)
+                                                or (location in reachable[slot] and rng.random() < 0.3))}
                        for slot in info}
             merged, _, _ = latejoin.merge(room, join, picked, checked, {1, 2}, 2)
             self.assertEqual(merged["connect_names"], {"N": (0, 3), "rom of N": (0, 3)})  # the room has no others here

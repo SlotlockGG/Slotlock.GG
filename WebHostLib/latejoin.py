@@ -810,10 +810,14 @@ def merge(room_data: dict[str, Any], join_data: dict[str, Any], picked: dict[int
             return False  # may be one of the newcomer's excluded locations
         return not content[2] & 0b001  # might be locked behind itself
 
+    def opens(where: tuple[int, int]) -> float:
+        """The sphere a room's spot opens in: the first for one that's reachable now, whatever sphere it was in."""
+        return 0 if kinds.get(where) == OPEN else proven.get(where, float("inf"))
+
     def in_time(where: tuple[int, int], spot: tuple[int, int], content: tuple[int, int, int]) -> bool:
         """Whether `where` opens no later than `spot`, for progression the generation counted on finding there."""
-        return not content[2] & 0b001 or (where[0] != newcomer and (kinds.get(where) == OPEN or (
-            where in proven and spot in proven and proven[where] <= proven[spot])))
+        return not content[2] & 0b001 or (where[0] != newcomer and opens(where) < float("inf")
+                                          and opens(where) <= opens(spot))
 
     def put(where: tuple[int, int], content: tuple[int, int, int], token: tuple) -> None:
         if went.get(holds.get(where)) == where:
