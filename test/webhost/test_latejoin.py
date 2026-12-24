@@ -353,6 +353,40 @@ class TestLateJoin(LobbyTestBase):
         status = self.host.get(f"/api/rooms/{room_key}/late-join").get_json()
         self.assertEqual((status["state"], status["results"]), (None, []))
 
+    def test_a_big_room_gets_progression_in_later_spheres(self) -> None:
+        """With many players every round of the fill used to hold back an early gift, which closed all later spots."""
+        import subprocess
+        import sys
+        import yaml
+        from MultiServer import Context
+        from WebHostLib import latejoin
+        work = tempfile.mkdtemp(prefix="latejoin-spheres-")
+        os.makedirs(os.path.join(work, "Players"))
+        # Half of the spots are open now and hold progression (more than the newcomer has), half are in the next sphere
+        players, spots = 6, 80
+        kinds = [latejoin.OPEN] * (spots // 2) + [latejoin.LATER] * (spots // 2)
+        for slot in range(1, players + 1):
+            options = {"exchange_spots": spots, "spot_kinds": kinds, "own_items_from_server": True,
+                       "spot_spheres": [int(kind == latejoin.LATER) for kind in kinds],
+                       "gift_owners": [slot] * spots, "gift_flags": [int(kind == latejoin.OPEN) for kind in kinds]}
+            with open(os.path.join(work, "Players", f"{slot:05d}.yaml"), "w", encoding="utf-8") as file:
+                yaml.safe_dump({"name": f"P{slot}", "game": latejoin.GAME, latejoin.GAME: options}, file)
+        with open(os.path.join(work, "Players", "99999-player.yaml"), "w", encoding="utf-8") as file:
+            file.write(yaml_for("Newt", "Risk of Rain 2"))
+        with open(os.path.join(work, "latejoin_input.json"), "w", encoding="utf-8") as file:
+            json.dump({"seed_name": "1", "games": [latejoin.GAME, "Risk of Rain 2"]}, file)
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        run = subprocess.run([sys.executable, os.path.join(root, "deploy", "lobby-runner", "latejoin.py"),
+                              "--work", work, "--seed", "1"], capture_output=True, text=True, cwd=root,
+                             env={**os.environ, "SKIP_REQUIREMENTS_UPDATE": "true"})
+        self.assertEqual(run.returncode, 0, run.stderr[-3000:])
+        with zipfile.ZipFile(os.path.join(work, "output", "AP_1.zip")) as archive:
+            data, = [archive.read(name) for name in archive.namelist() if name.endswith(".archipelago")]
+        later = [owner for slot, found in Context.decompress(data)["locations"].items() if slot <= players
+                 for address, (_, owner, flags) in found.items()
+                 if flags & 0b001 and kinds[address - latejoin.SPOT_BASE] == latejoin.LATER]
+        self.assertIn(players + 1, later)
+
     def test_a_rom_game_can_connect(self) -> None:
         """ROM games connect with a name stored in the ROM instead of the slot's, which the room has to know."""
         import base64

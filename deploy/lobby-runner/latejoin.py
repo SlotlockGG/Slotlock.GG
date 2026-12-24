@@ -17,6 +17,7 @@ which of the spots it was given (by position) are still in, in order.
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import sys
@@ -88,6 +89,22 @@ def _fewer_spots(players: str, kept: dict[str, list[int]], excluded_failed: bool
     return changed
 
 
+def _place_one_at_a_time() -> None:
+    """The fill places one item per player at once, and only where none of them is needed first. A stand-in's later
+    spots need every gift out of earlier spheres, and with many players nearly every such round holds one of those: no
+    later spot would ever take progression, and the newcomer would only be mixed into what's reachable already."""
+    import Fill
+    fill_restrictive = Fill.fill_restrictive
+
+    @functools.wraps(fill_restrictive)
+    def one_at_a_time(*args, **kwargs) -> None:
+        if kwargs.get("name") == "Progression":  # the main fill; worlds' own fills stay as they are
+            kwargs["one_item_per_player"] = False
+        fill_restrictive(*args, **kwargs)
+
+    Fill.fill_restrictive = one_at_a_time
+
+
 def _add_kept(output: str, kept: dict[str, list[int]], players: str) -> None:
     """Tells the site which of the picked spots are still in."""
     answer = {}
@@ -121,6 +138,7 @@ def main() -> int:
 
     import Generate
     from Main import main as generate
+    _place_one_at_a_time()
     players = os.path.join(work, "Players")
     argv = ["--player_files_path", players, "--outputpath", os.path.join(work, "output")]
     meta = os.path.join(work, "meta.yaml")
