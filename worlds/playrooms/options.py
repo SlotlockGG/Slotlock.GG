@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from Options import (Choice, DeathLink, OptionGroup, PerGameCommonOptions, Range, Toggle)
+from Options import (Choice, DeathLink, DefaultOnToggle, OptionGroup, PerGameCommonOptions, Range, Toggle)
 
 
 class Goal(Choice):
@@ -10,12 +10,16 @@ class Goal(Choice):
     all_pits: fill all eight ball pits. (Pits fill in order, so this ends at the same moment as final_pit.)
     pit_count: fill the first X ball pits, see Pits Required.
     ball_percentage: collect X% of all balls from the rooms, see Ball Percentage.
+    rainbow_hunt: one ball in each of the seven rooms is replaced by a Rainbow Ball that slowly changes colour.
+               Collect the number set in Rainbow Balls Required. Each Rainbow Ball is also a check.
     """
     display_name = "Goal"
     option_final_pit = 0
     option_all_pits = 1
     option_pit_count = 2
     option_ball_percentage = 3
+    option_rainbow_hunt = 4
+    alias_ball_hunt = 4
     default = 0
 
 
@@ -108,7 +112,7 @@ class ScareItems(Choice):
 
 
 class Sparrowsanity(Toggle):
-    """Finding each of the 20 sparrows sends a check."""
+    """Finding each of the 20 sparrows sends a check. With Hotel Room Locks on, the 4 Hotel sparrows have no checks."""
     display_name = "Sparrowsanity"
 
 
@@ -143,6 +147,36 @@ class BallPalette(Choice):
     option_toxic = 21
     option_vaporwave = 22
     default = 1
+
+
+class HotelRoomLocks(DefaultOnToggle):
+    """Locks the door of each of the Hotel's 56 rooms. Each room has a key item named after its door number
+    (Hotel Room 684 Key), and a "Hotel: Clean Room 684" check for picking up every ball in it. The hallways and
+    lobby only need Hotel Access. Which hotel rooms hold sparrows changes, so the 4 Hotel sparrows have no checks
+    while this is on."""
+    display_name = "Hotel Room Locks"
+
+
+class SchoolClassroomLocks(DefaultOnToggle):
+    """Locks the doors of the School's three classrooms. Each has a key item (Classroom Near Entrance Key,
+    Classroom Near Ball Vent Key, Projector Classroom Key) and a "School: Clean ..." check for picking up every
+    ball in it. The hallways only need School Access."""
+    display_name = "School Classroom Locks"
+
+
+class RainbowBallsRequired(Range):
+    """Rainbow Hunt goal: how many of the seven Rainbow Balls (one per room) you need to collect."""
+    display_name = "Rainbow Balls Required"
+    range_start = 1
+    range_end = 7
+    default = 5
+
+
+class BallieRequired(DefaultOnToggle):
+    """Ballie, the mascot on the in-game computer, is an item and stays hidden until it is received.
+    On: Ballie is a progression item and the goal is only sent once he has been received.
+    Off: Ballie is a filler item and the goal does not need him."""
+    display_name = "Ballie Required for Goal"
 
 
 class EquipmentColors(Choice):
@@ -230,7 +264,7 @@ class CashWeight(Range):
 
 
 class BonusBallsWeight(Range):
-    """Relative weight of Bonus Balls filler."""
+    """Relative weight of Bonus Balls filler (fills 10% of the empty space in your carried balls)."""
     display_name = "Bonus Balls Weight"
     range_start = 0
     range_end = 100
@@ -310,6 +344,8 @@ class GameMode(Choice):
 @dataclass
 class PlayroomsOptions(PerGameCommonOptions):
     goal: Goal
+    ballie_required: BallieRequired
+    rainbow_balls_required: RainbowBallsRequired
     pits_required: PitsRequired
     ball_percentage: BallPercentage
     room_percent_step: RoomPercentStep
@@ -320,6 +356,8 @@ class PlayroomsOptions(PerGameCommonOptions):
     ball_palette: BallPalette
     equipment_colors: EquipmentColors
     sparrowsanity: Sparrowsanity
+    hotel_room_locks: HotelRoomLocks
+    school_classroom_locks: SchoolClassroomLocks
     scaresanity: Scaresanity
     scare_items: ScareItems
     ball_vacuum_count: BallVacuumCount
@@ -339,8 +377,8 @@ class PlayroomsOptions(PerGameCommonOptions):
 
 
 option_groups = [
-    OptionGroup("Goal", [Goal, PitsRequired, BallPercentage]),
-    OptionGroup("Locations", [RoomPercentStep, Sparrowsanity, Scaresanity, ScareItems]),
+    OptionGroup("Goal", [Goal, PitsRequired, BallPercentage, RainbowBallsRequired, BallieRequired]),
+    OptionGroup("Locations", [RoomPercentStep, Sparrowsanity, Scaresanity, ScareItems, HotelRoomLocks, SchoolClassroomLocks]),
     OptionGroup("Logic", [LogicDifficulty, FlashlightMode, StartWithHandUpgrades, EarlyHandVacuum, PriceScale,
                           SkillProgression]),
     OptionGroup("Item Pool", [BallVacuumCount, RobotVacuumCount, ChargingStationCount,

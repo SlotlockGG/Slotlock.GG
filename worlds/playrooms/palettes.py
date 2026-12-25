@@ -1,5 +1,3 @@
-"""Ball colour themes for the ball_palette option (cosmetic only). Each is a list of hex colours; the mod
-repeats the list if the game has more colour slots than the theme has colours."""
 from typing import Dict, List
 
 PALETTES: Dict[str, List[str]] = {
@@ -35,11 +33,8 @@ def _hsv(h: float, s: float, v: float) -> str:
     return "#%02X%02X%02X" % (round(r * 255), round(g * 255), round(b * 255))
 
 
-# Hues of classic ball-pit colours (red, orange, yellow, green, blue), in degrees. The game's own balls are
-# already a bright rainbow, so random palettes steer away from these to look clearly different.
 _TOY_HUES = [0, 30, 55, 120, 215]
 
-# Shade styles: (saturation range, value range)
 _STYLES = {
     "pastel": ((0.25, 0.45), (0.92, 1.00)),
     "deep":   ((0.75, 1.00), (0.35, 0.55)),
@@ -55,13 +50,8 @@ def _hue_dist(a: float, b: float) -> float:
 
 
 def random_colors(random, count: int = 8) -> List[str]:
-    """Random colours that don't look like the vanilla balls: hues kept away from the classic toy colours
-    and from each other, and a mix of shade styles (pastel, deep, muted, neon, light). The first five are
-    the ones the game uses, so they get the most care."""
     hues: List[float] = []
     for _ in range(count):
-        # Any random hue that is clear of the toy colours and of the other main colours; if none turns up,
-        # the best one tried.
         best, best_score = 0.0, -1.0
         for _try in range(200):
             h = random.uniform(0, 360)
@@ -84,6 +74,4 @@ def random_colors(random, count: int = 8) -> List[str]:
 
 
 def equipment_colors(random, count: int = 40) -> List[str]:
-    """Bright random colours for tinting equipment. The game multiplies the model by the colour, so dark
-    values would turn the equipment black."""
     return [_hsv(random.random(), random.uniform(0.45, 0.9), random.uniform(0.7, 1.0)) for _ in range(count)]

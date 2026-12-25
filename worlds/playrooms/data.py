@@ -1,4 +1,3 @@
-"""Game data extracted from Playrooms (Unity 6000.6.3f1 build). Generated - edit with care."""
 
 KEYS = {'door_key_playroom_right_2': 'Waiting Area Access',
  'door_key_playroom_right_1': 'Backroom Access',
@@ -373,12 +372,7 @@ SKILLS = [{'id': 'ball_submit_speed',
   'prereq': []}]
 
 
-# ---------------------------------------------------------------------------
-# Rooms. "balls" is the per-room ball total from the Room component; "key" is the
-# door key that opens it (None = open from the start).
-# ---------------------------------------------------------------------------
 ROOMS = [
-    # (game room id, display name, balls, key item)
     ("Playroom", "Playroom", 5000, None),
     ("RoomWaitingArea", "Waiting Area", 10000, KEYS["door_key_playroom_right_2"]),
     ("Backroom", "Backroom", 35000, KEYS["door_key_playroom_right_1"]),
@@ -390,9 +384,7 @@ ROOMS = [
 ROOM_BY_NAME = {r[1]: r for r in ROOMS}
 TOTAL_BALLS = sum(r[2] for r in ROOMS)
 
-# Vanilla key board order: each key needs the previous one (unlock rule fromRoomGate).
 KEY_BOARD = [
-    # (game stat id, item name, vanilla price, previous key item or None)
     ("door_key_playroom_right_2", KEYS["door_key_playroom_right_2"], 1000, None),
     ("door_key_playroom_right_1", KEYS["door_key_playroom_right_1"], 2500, KEYS["door_key_playroom_right_2"]),
     ("door_key_playroom_left_1", KEYS["door_key_playroom_left_1"], 5000, KEYS["door_key_playroom_right_1"]),
@@ -401,7 +393,6 @@ KEY_BOARD = [
     ("door_key_playroom_left_3", KEYS["door_key_playroom_left_3"], 10000, KEYS["door_key_playroom_right_3"]),
 ]
 
-# Ball pits are filled in this order. (game id, display, capacity, vanilla reward item)
 PITS = [
     ("BallPit_1500", "Ball Pit 1", 1500, "Sprint"),
     ("BallPit_2500", "Ball Pit 2", 2500, "Coffee Machine"),
@@ -420,12 +411,7 @@ def pit_location(i: int) -> str:
     return f"{disp} ({cap:,}) Filled"
 
 
-# ---------------------------------------------------------------------------
-# shop.exe purchases. Each copy is one location; "gates" is the key needed per copy,
-# "pit_from" = (copy index, pit id) from which on a full pit is also required.
-# ---------------------------------------------------------------------------
 SHOP = [
-    # (game stat id, item name, prices per copy, gate key per copy, requires item, (from index, pit id))
     ("tool_flashlight", "Flashlight", [500], [None], None, None),
     ("tool_shovel", "Push Broom", [1500], [KEYS["door_key_playroom_right_2"]], None, None),
     ("tool_vacuum", "Ball Vacuum", [2000, 2500, 3450], [KEYS["door_key_playroom_right_1"]] * 3, None, (1, "BallPit_40000_02")),
@@ -439,7 +425,6 @@ SHOP = [
      "Charging Station", (4, "BallPit_40000_01")),
 ]
 
-# In-room fixtures bought with cash. (game id, room display name, price)
 VENTS = [
     ("Vent_WaitingArea_01", "Waiting Area", 100),
     ("Vent_Backroom_01", "Backroom", 500),
@@ -465,47 +450,38 @@ CLOCKS = [
 
 
 def fixture_name(kind: str, gid: str, room: str) -> str:
-    """'Ball Vent (Hotel 2)', 'Wall Clock (Backroom)'."""
     same_room = [g for g, r, _ in (VENTS if kind == "Ball Vent" else CLOCKS) if r == room]
     if len(same_room) > 1:
         return f"{kind} ({room} {same_room.index(gid) + 1})"
     return f"{kind} ({room})"
 
 
-# ---------------------------------------------------------------------------
-# Collectables found in the world. Room assignment was derived from world positions
-# (nearest room light group). Entries marked None could not be placed with confidence
-# and are logically treated as "late" (all door keys) until verified in game.
-# ---------------------------------------------------------------------------
 FINDS = [
-    # (game id, display/item name, room display or None)
     ("armchair", "Armchair", "Poolroom"),
     ("bookshelf", "Bookshelf", "Waiting Area"),
-    ("coffee_table", "Coffee Table", "Waiting Area"),
-    ("copper_icosahedron", "Copper Icosahedron", None),
-    ("couch_three_seat", "Three-Seat Couch", None),
+    ("coffee_table", "Coffee Table", "Backroom"),
+    ("copper_icosahedron", "Copper Icosahedron", "School"),
+    ("couch_three_seat", "Three-Seat Couch", "Backroom"),
     ("feeding_bowl", "Feeding Bowl", "Office"),
-    ("gramophone", "Gramophone", None),
+    ("gramophone", "Gramophone", "Waiting Area"),
     ("plant_desk", "Desk Plant", "Office"),
     ("plant_tall", "Tall Plant", "Office"),
     ("sculpture", "Abstract Sculpture", "Hotel"),
     ("telescope", "Telescope", "Poolroom"),
     ("toy_cube", "Toy Block", "Playroom"),
     ("tv", "Television", "Hotel"),
-    ("wall_clock", "Wall Clock", "Poolroom"),
+    ("wall_clock", "Wall Clock", "School"),
 ]
-# sparrow_04 and sparrow_13 sit in other rooms but can be grabbed from the start, so they count as Playroom.
 SPARROWS = [
     ("sparrow_01", "Hotel"), ("sparrow_02", "Playroom"), ("sparrow_03", "Waiting Area"),
     ("sparrow_04", "Playroom"), ("sparrow_05", "Hotel"), ("sparrow_06", "Office"),
     ("sparrow_07", "Office"), ("sparrow_08", "Office"), ("sparrow_09", "Hotel"),
     ("sparrow_10", "Backroom"), ("sparrow_11", "Backroom"), ("sparrow_12", "Poolroom"),
-    ("sparrow_13", "Playroom"), ("sparrow_14", "School"), ("sparrow_15", None),
+    ("sparrow_13", "Playroom"), ("sparrow_14", "School"), ("sparrow_15", "School"),
     ("sparrow_16", "Waiting Area"), ("sparrow_18", "Backroom"), ("sparrow_19", "Poolroom"),
-    ("sparrow_20", "Hotel"), ("sparrow_21", None),
+    ("sparrow_20", "Hotel"), ("sparrow_21", "School"),
 ]
 
-# Skill category -> item needed to see that category in skills.exe (vanilla unlock rules).
 CATEGORY_TOOL = {
     "flashlight": "Flashlight",
     "shovel": "Push Broom",
@@ -517,12 +493,9 @@ CATEGORY_TOOL = {
     "handvac": "Hand Vacuum",
     "scanner": "Scanner",
 }
-# light: needs 1000 submitted balls (always met from the Playroom); legs: Ball Pit 1 full.
 CATEGORY_PIT = {"legs": "BallPit_1500"}
 
 
-# Horror cues: (cue id, display name, room). The cue's statistic is "horror_cue_" + id.
-# Scripted / inactive cues are left out. "Cleanroom" cues have no known room yet.
 HORROR_CUES = [
     ("backroom_ceiling_head", "Backroom Ceiling Head", 'Backroom'),
     ("backroom_door_behind", "Backroom Door Behind", 'Backroom'),
@@ -607,7 +580,6 @@ HORROR_CUES = [
     ("waitingarea_sitter", "Waiting Area Sitter", 'Waiting Area'),
 ]
 PIT_WATCHERS = [(f"pit_watcher_{p[0]}", f"Ball Pit {i + 1} Watcher", i) for i, p in enumerate(PITS)]
-# Jumpscares: (id, display name, room)
 JUMPSCARES = [
     ("night_grip", "Night Grip", None),
     ("night_fall", "Night Fall", None),
@@ -616,3 +588,122 @@ JUMPSCARES = [
     ("susanne_hall_monitor", "Susanne Hall Monitor", "School"),
     ("susanne_office", "Susanne Office", "School"),
 ]
+
+
+LEFT_POOL_UNLOCK = "Poolroom: Left Pool Unlock"
+CENTRE_POOL_UNLOCK = "Poolroom: Centre Pool Unlock"
+POOL_TOTAL_BALLS = 30000
+POOL_LEFT_BALLS = 5066
+POOL_CENTRE_BALLS = 2843
+UPPER_HALLWAY_UNLOCK = "Poolroom: Upper Hallway Unlock"
+POOL_UPPER_BALLS = 8956
+POOL_AREAS = ((LEFT_POOL_UNLOCK, POOL_LEFT_BALLS), (CENTRE_POOL_UNLOCK, POOL_CENTRE_BALLS),
+              (UPPER_HALLWAY_UNLOCK, POOL_UPPER_BALLS))
+OFFICE_BACK_UNLOCK = "Office: Back Cubicles Unlock"
+OFFICE_TOTAL_BALLS = 50000
+OFFICE_BACK_BALLS = 9215
+OFFICE_ELEVATOR_UNLOCK = "Office: Elevator Hallway Unlock"
+OFFICE_ELEVATOR_BALLS = 6307
+OFFICE_FRONT_UNLOCK = "Office: Front Cubicles Unlock"
+OFFICE_FRONT_BALLS = 26920
+
+WAITING_LEFT_UNLOCK = "Waiting Area: Left Hallway Unlock"
+WAITING_TOTAL_BALLS = 10000
+WAITING_LEFT_BALLS = 0
+
+AREA_LOCKS = (
+    ("Poolroom", POOL_TOTAL_BALLS, ((LEFT_POOL_UNLOCK, "poollock:left", POOL_LEFT_BALLS, None),
+                                    (CENTRE_POOL_UNLOCK, "poollock:centre", POOL_CENTRE_BALLS, None),
+                                    (UPPER_HALLWAY_UNLOCK, "poollock:upper", POOL_UPPER_BALLS, None))),
+    ("Office", OFFICE_TOTAL_BALLS, ((OFFICE_FRONT_UNLOCK, "arealock:office_front", OFFICE_FRONT_BALLS, None),
+                                    (OFFICE_BACK_UNLOCK, "arealock:office_back", OFFICE_BACK_BALLS, OFFICE_FRONT_UNLOCK),
+                                    (OFFICE_ELEVATOR_UNLOCK, "arealock:office_elevator", OFFICE_ELEVATOR_BALLS,
+                                     OFFICE_FRONT_UNLOCK))),
+)
+
+HOTEL_ROOMS = [
+    ("01_01", 684, 7487),
+    ("01_02", 541, 0),
+    ("01_03", 922, 1017),
+    ("01_04", 827, 1072),
+    ("02_01", 19, 985),
+    ("02_02", 638, 0),
+    ("02_03", 257, 1234),
+    ("02_04", 876, 2054),
+    ("03_01", 838, 0),
+    ("03_02", 219, 754),
+    ("03_03", 600, 928),
+    ("03_04", 933, 693),
+    ("04_01", 573, 932),
+    ("04_02", 716, 982),
+    ("04_03", 335, 1149),
+    ("04_04", 478, 1023),
+    ("05_01", 712, 1307),
+    ("05_02", 569, 1360),
+    ("05_03", 950, 1417),
+    ("05_04", 807, 1210),
+    ("06_01", 183, 742),
+    ("06_02", 802, 868),
+    ("06_03", 125, 507),
+    ("06_04", 88, 841),
+    ("07_01", 202, 1224),
+    ("07_02", 583, 1052),
+    ("07_03", 260, 863),
+    ("07_04", 641, 829),
+    ("08_01", 289, 1483),
+    ("08_02", 432, 1041),
+    ("08_03", 51, 977),
+    ("08_04", 146, 815),
+    ("09_01", 148, 808),
+    ("09_02", 5, 628),
+    ("09_03", 386, 560),
+    ("09_04", 291, 1192),
+    ("10_01", 254, 1037),
+    ("10_02", 635, 1585),
+    ("10_03", 16, 750),
+    ("10_04", 349, 1025),
+    ("11_01", 395, 1142),
+    ("11_02", 14, 1929),
+    ("11_03", 633, 1226),
+    ("11_04", 252, 1013),
+    ("12_01", 100, 1398),
+    ("12_02", 957, 1151),
+    ("12_03", 338, 1106),
+    ("12_04", 243, 677),
+    ("13_01", 137, 1591),
+    ("13_02", 280, 1324),
+    ("13_03", 899, 955),
+    ("13_04", 994, 1729),
+    ("14_01", 722, 883),
+    ("14_02", 103, 1061),
+    ("14_03", 484, 1592),
+    ("14_04", 865, 1617),
+]
+HOTEL_TV_ROOM = "10_03"
+HOTEL_TOTAL_BALLS = 100000
+HOTEL_HALLWAY_BALLS = HOTEL_TOTAL_BALLS - 65287 - 1000
+
+
+def hotel_key_item(number: int) -> str:
+    return f"Hotel Room {number} Key"
+
+
+def hotel_clean_location(number: int) -> str:
+    return f"Hotel: Clean Room {number}"
+
+
+SCHOOL_CLASSROOMS = [
+    ("Classroom_1", "Classroom Near Entrance", 3092),
+    ("Classroom_3", "Classroom Near Ball Vent", 3030),
+    ("Classroom_2", "Projector Classroom", 4777),
+]
+SCHOOL_TOTAL_BALLS = 42000
+SCHOOL_HALLWAY_BALLS = 28327 - 500
+
+
+def school_key_item(name: str) -> str:
+    return f"{name} Key"
+
+
+def school_clean_location(name: str) -> str:
+    return f"School: Clean {name}"
